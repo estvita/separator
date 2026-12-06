@@ -62,7 +62,7 @@ def wa_sessions(request):
             return redirect('waweb')
         session_id = request.POST.get("session_id")
         line_id = request.POST.get("line_id")
-        phone = get_object_or_404(Session, id=session_id)
+        phone = get_object_or_404(sessions, id=session_id)
         if not phone.phone:
             messages.error(request, _("You must connect WhatsApp first."))
             return redirect('waweb')
