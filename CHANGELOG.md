@@ -6,10 +6,21 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Changes
 
+### Deploy
+
+### Owner
+
+### Compatibility
+
+## 2.7.0 — 2026-12-24
+
+### Changes
+
 - Twenty: workspace connections now use the app's custom connection flow and a one-time OAuth-verified exchange with Separator. Customers select channels in Separator without copying receiver URLs or API keys. MCP: connection credentials are not exposed.
 - WABA: browser softphone `/waba/phone/` for numbers with the call destinations "To amoCRM" (`call_dest` `amo`) and the new "To Twenty" (`twenty`): WhatsApp calls are answered and placed in the browser over WebRTC (DTLS), without SIP. A number goes to one CRM at a time. Every operator of the number rings at once and the first answer wins: the owner on the softphone page and the users of the chosen amoCRM account in the widget or the members of the chosen Twenty workspace in the Twenty app. Answered calls are recorded (`Phone.web_recording`) and kept on our side for 2 days (`WebCallRecording`); CRMs get them by a signed link. Calls live in `waba.WebCall`. Inside Twenty the page follows the member's language and light or dark theme (`lang`, `theme`) and Twenty's UI; an operator without numbers stays connected and sees a notice instead of reconnecting. A number clicked in Twenty's call history is called from the member's open softphone (`/api/twenty/phone/dial/`; the first open softphone of the member takes it). Twenty: the workspace of a number is `TwentyCallRoute`; the app gets a softphone link from `/api/twenty/phone/ticket/` and the ringing and finished calls through its push. MCP: new tool `get_softphone_calls`; `waba_phones` gains `web_recording`; new section `twenty_call_routes`.
 - amoCRM: the widget is a softphone of `/waba/phone/` (WebSocket `/ws/waba/phone/`, operator `amo:<installation>:<user>`); the call destination "To amoCRM" now rings in the widget of the chosen amoCRM account through the softphone (account chosen under the destination or in the widget). `amo.Call` and `Route.recording` are dropped without moving data (amoCRM calls were not in use); recording is the number's `web_recording`. Responsible-first routing, the incoming call card and the call log with the recording work as before. The widget archive must be rebuilt and uploaded to amoCRM (`taken` carries `operator`). MCP: `get_amo_calls` reads softphone calls (`logged` → `finished`, permission `waba.view_webcall`); `amo_routes` gains `call_dest`.
 - WABA: the call destination "To Bitrix24" no longer needs an open line of the number: the portal is picked under the destination from the user's portals with our app installed (`bitrix.CallRoute`, like the accounts of amoCRM and Twenty). The number is a SIP line of that portal; the SIP line IDs moved from `Phone.voximplant_id`/`voximplant_reg_id` to the route, and numbers with `call_dest` `b24` get the route of their line's portal by migration. Changing the portal adds the line on the new portal, then deletes it on the old one; saving again no longer leaves duplicate SIP lines. The SIP destinations (Bitrix24, SIP trunk, SIP server) send Meta SDES again after a softphone destination left DTLS. The CRM card widget calls from numbers routed to its portal; templates and interactive messages still go only from numbers on its open line. MCP: new section `bitrix_call_routes`; `get_sip_status` `bitrix` and `bitrix_connector` read the route's portal, part error `no_bitrix_line` is now `no_bitrix_route`.
+- Repository: development is back in the public estvita/separator. The private `separator/home` (the gulin.kz site, billing, the staff MCP server, the deploy tools and the runbook) is a separate repository cloned into it; a release is one tag in both, shipped as one tree as before. CI is one reusable workflow: on the production settings without `separator/home`, on the vendor settings when `separator/home` calls it. The strings of `separator/home` moved to its own `locale/`.
 
 ### Deploy
 

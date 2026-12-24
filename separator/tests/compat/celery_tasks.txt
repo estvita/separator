@@ -30,6 +30,7 @@ separator.olx.tasks.send_message
 separator.olx.tasks.sync_olx_dictionaries
 separator.olx.tasks.sync_olx_geo
 separator.telegram.tasks.process_update
+separator.twenty.tasks.push_messages
 separator.users.tasks.get_users_count
 separator.users.tasks.send_allauth_email_task
 separator.voip.tasks.create_extension_task
@@ -39,12 +40,15 @@ separator.waba.tasks.add_phone_number_to_waba
 separator.waba.tasks.add_popup_phone
 separator.waba.tasks.add_waba_phone
 separator.waba.tasks.call_management
+separator.waba.tasks.check_web_call_alive
 separator.waba.tasks.delete_template
 separator.waba.tasks.fallback_subscription
+separator.waba.tasks.finish_web_call
 separator.waba.tasks.force_sync_waba_phones
 separator.waba.tasks.hosted_partner_added
 separator.waba.tasks.prepare_code_message
 separator.waba.tasks.register_phone
+separator.waba.tasks.ring_web_call_all
 separator.waba.tasks.send_ctwa_conversion
 separator.waba.tasks.send_default_template
 separator.waba.tasks.send_message

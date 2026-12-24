@@ -24,26 +24,26 @@ status = "waiting"
 id = "amo-call-table"
 what = "Table amo_call: amoCRM calls live in waba_webcall now; the previous release still reads and writes it"
 kind = "table"
-since = "unreleased"
+since = "2.7.0"
 status = "waiting"
 
 [[item]]
 id = "amo-route-recording"
 what = "Column amo_route.recording (nullable now): recording is waba_phone.web_recording"
 kind = "field"
-since = "unreleased"
+since = "2.7.0"
 status = "waiting"
 
 [[item]]
 id = "amo-call-tasks"
 what = "No-op tasks separator.amo.tasks.ring_all and check_alive for messages sent by the previous release"
 kind = "task"
-since = "unreleased"
+since = "2.7.0"
 status = "waiting"
 
 [[item]]
 id = "phone-voximplant-columns"
 what = "Columns waba_phone.voximplant_id and voximplant_reg_id: the SIP line IDs live in bitrix_callroute now; the previous release still reads and writes them"
 kind = "field"
-since = "unreleased"
+since = "2.7.0"
 status = "waiting"
