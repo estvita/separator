@@ -1,15 +1,22 @@
-{% extends "base.html" %}
-
-{% block title %}
-  Page not found
-{% endblock title %}
-{% block content %}
-  <h1>Page not found</h1>
-  <p>
-    {% if exception %}
-      {{ exception }}
-    {% else %}
-      This is not the page you were looking for.
-    {% endif %}
-  </p>
-{% endblock content %}
+{% load static i18n %}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
+{# Standalone page: no base.html, so no menu, footer or other database work for unknown paths (scanners). #}
+<html lang="{{ LANGUAGE_CODE }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found</title>
+    <link rel="icon" href="{% static 'images/favicons/favicon.ico' %}" />
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" />
+    <link href="{% static 'css/project.css' %}" rel="stylesheet" />
+  </head>
+  <body>
+    <main class="container min-vh-100 d-flex flex-column justify-content-center align-items-center text-center">
+      <p class="display-1 fw-bold text-body-secondary mb-2">404</p>
+      <h1 class="h3 mb-3">Page not found</h1>
+      <p class="mb-4">The page you are looking for does not exist or has been moved.</p>
+      <a class="btn btn-primary" href="{% if LANGUAGE_CODE != DEFAULT_LANGUAGE_CODE %}/{{ LANGUAGE_CODE }}/{% else %}/{% endif %}">Go to the home page</a>
+    </main>
+  </body>
+</html>

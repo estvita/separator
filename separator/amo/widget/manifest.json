@@ -1,0 +1,64 @@
+{
+  "widget": {
+    "name": "widget.name",
+    "description": "widget.description",
+    "short_description": "widget.short_description",
+    "version": "1.1.2",
+    "interface_version": 2,
+    "init_once": true,
+    "locale": [
+      "ru",
+      "en",
+      "es",
+      "id",
+      "pt",
+      "tr"
+    ],
+    "installation": true,
+    "support": {
+      "link": "https://separator.biz",
+      "email": "",
+      "phone": ""
+    }
+  },
+  "locations": [
+    "everywhere",
+    "lead_sources",
+    "ccard-1",
+    "lcard-1",
+    "comcard-1",
+    "clist-1",
+    "llist-1"
+  ],
+  "tour": {
+    "is_tour": true,
+    "tour_images": {
+      "ru": [
+        "/images/tour_1_ru.png"
+      ],
+      "en": [
+        "/images/tour_1_en.png"
+      ],
+      "es": [
+        "/images/tour_1_es.png"
+      ],
+      "id": [
+        "/images/tour_1_id.png"
+      ],
+      "pt": [
+        "/images/tour_1_pt.png"
+      ],
+      "tr": [
+        "/images/tour_1_tr.png"
+      ]
+    },
+    "tour_description": "widget.tour_description"
+  },
+  "settings": {
+    "note": {
+      "name": "settings.note",
+      "type": "text",
+      "required": false
+    }
+  }
+}

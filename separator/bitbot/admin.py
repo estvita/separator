@@ -1,10 +1,10 @@
 from django.contrib import admin
-from django import forms
 from .models import Provider, Connector, ChatBot, Command, CommandLang
 
 class ConnectorInline(admin.TabularInline):
     model = Connector
     extra = 0
+    exclude = ['key']
     show_change_link = True
     per_page = 50 
 
@@ -30,17 +30,9 @@ class ProviderAdmin(admin.ModelAdmin):
     inlines = [ConnectorInline]
     list_per_page = 50
 
-class ConnectorAdminForm(forms.ModelForm):
-    class Meta:
-        model = Connector
-        fields = '__all__'
-        widgets = {
-            'key': forms.PasswordInput(render_value=True),
-        }
-
 @admin.register(Connector)
 class ConnectorAdmin(admin.ModelAdmin):
-    form = ConnectorAdminForm
+    exclude = ['key']
     list_display = ['id', 'owner', 'provider', 'url']
     search_fields = ['id', 'owner__email', 'provider__type', 'url']
     list_filter = ['provider']

@@ -10,9 +10,11 @@ from django.forms import formset_factory
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils.translation import gettext as _
 from .models import ChatBot, Connector, Command, CommandLang
-from .forms import ChatBotForm, ConnectorForm, CommandCreateForm, CommandLangForm
+from .forms import ChatBotForm, ConnectorForm, CommandCreateForm, CommandLangForm, accessible_connectors
 from separator.bitrix.crest import call_method
-from separator.bitrix.models import User as BitrixUser, Bitrix
+from separator.bitrix.models import User as BitrixUser, Bitrix, AppInstance
+from separator.bitrix.tasks import call_api
+from separator.bitrix.utils import register_connector
 
 CommandLangFormSet = formset_factory(CommandLangForm, extra=1, can_delete=True)
 
@@ -66,19 +68,94 @@ class BotListView(LoginRequiredMixin, ListView):
         context['selected_portal'] = self.request.GET.get('portal')
         return context
 
+class MessengersView(LoginRequiredMixin, View):
+    template_name = "bitbot/messengers.html"
+
+    def _get_app_instances(self):
+        admin_portal_ids = BitrixUser.objects.filter(
+            owner=self.request.user, admin=True, active=True
+        ).values_list("bitrix_id", flat=True)
+        return AppInstance.objects.filter(
+            app__bitbot=True, portal__id__in=admin_portal_ids
+        ).select_related("app", "app__site", "portal").order_by("portal__domain")
+
+    def _get_app_instance(self, app_instances, portal_id):
+        if portal_id:
+            return app_instances.filter(portal__id=portal_id).first()
+        return app_instances.first()
+
+    @staticmethod
+    def _has_icon(connector):
+        return bool(connector.icon) and connector.icon.storage.exists(connector.icon.name)
+
+    @staticmethod
+    def _get_registered_codes(app_instance):
+        response = call_method(app_instance, "imconnector.list")
+        result = response.get("result") if isinstance(response, dict) else None
+        if not isinstance(result, dict):
+            raise ValueError(response)
+        return set(result.keys())
+
+    def get(self, request):
+        app_instances = self._get_app_instances()
+        app_instance = self._get_app_instance(app_instances, request.GET.get("portal"))
+        connectors = []
+        if app_instance:
+            try:
+                registered = self._get_registered_codes(app_instance)
+            except Exception:
+                registered = set()
+                messages.error(request, _("Failed to get connectors from Bitrix24."))
+            for connector in app_instance.app.connectors.all().order_by("name"):
+                connector.has_icon = self._has_icon(connector)
+                connector.registered = connector.code in registered
+                connectors.append(connector)
+        return render(request, self.template_name, {
+            "app_instances": app_instances,
+            "app_instance": app_instance,
+            "connectors": connectors,
+        })
+
+    def post(self, request):
+        app_instances = self._get_app_instances()
+        app_instance = self._get_app_instance(app_instances, request.POST.get("portal"))
+        if not app_instance:
+            return redirect("bitbot_messengers")
+        redirect_url = f"{reverse('bitbot_messengers')}?portal={app_instance.portal_id}"
+        try:
+            registered = self._get_registered_codes(app_instance)
+        except Exception:
+            messages.error(request, _("Failed to get connectors from Bitrix24."))
+            return redirect(redirect_url)
+
+        selected_ids = set(request.POST.getlist("connectors"))
+        for connector in app_instance.app.connectors.all():
+            selected = str(connector.id) in selected_ids
+            is_registered = connector.code in registered
+            if selected and not is_registered:
+                if not self._has_icon(connector):
+                    messages.error(request, _("Connector %(name)s has no icon.") % {"name": connector.name})
+                    continue
+                register_connector(app_instance, connector)
+            elif not selected and is_registered:
+                call_api.delay(app_instance.id, "imconnector.unregister", {"ID": connector.code})
+        messages.success(request, _("Changes sent to Bitrix24."))
+        return redirect(redirect_url)
+
+
 class ConnectorListView(LoginRequiredMixin, ListView):
     model = Connector
     template_name = "bitbot/connectors_list.html"
     paginate_by = 20
     def get_queryset(self):
-        return Connector.objects.filter(owner=self.request.user).select_related("provider")
+        return accessible_connectors(self.request.user).select_related("provider")
 
 class ConnectorEditView(LoginRequiredMixin, View):
     template_name = "bitbot/connector_edit.html"
     def _get_connector(self, pk):
         if not pk:
             return None
-        return get_object_or_404(Connector.objects.filter(owner=self.request.user), pk=pk)
+        return get_object_or_404(accessible_connectors(self.request.user), pk=pk)
     def get(self, request, pk=None):
         connector = self._get_connector(pk)
         form = ConnectorForm(instance=connector)
@@ -90,7 +167,8 @@ class ConnectorEditView(LoginRequiredMixin, View):
             form = ConnectorForm(request.POST, instance=connector)
             if form.is_valid():
                 obj = form.save(commit=False)
-                obj.owner = request.user
+                if not connector:
+                    obj.owner = request.user
                 webhook_url = (obj.url or "").strip()
                 if connector and webhook_url != previous_url:
                     failed_bots = []
@@ -113,6 +191,9 @@ class ConnectorEditView(LoginRequiredMixin, View):
             messages.error(request, _("Please fix form errors."))
             return render(request, self.template_name, {"object": connector, "form": form})
         if "delete_connector" in request.POST and connector:
+            if connector.owner_id != request.user.id:
+                messages.error(request, _("Only the connector owner can delete it."))
+                return redirect("connector_edit", pk=connector.pk)
             connector.delete()
             messages.success(request, _("Connector deleted."))
             return redirect("connector_list")

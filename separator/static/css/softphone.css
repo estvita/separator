@@ -1,0 +1,339 @@
+/* WhatsApp softphone page (/waba/phone/), also shown inside CRM frames. */
+.softphone main {
+  max-width: 520px;
+}
+
+.softphone-embedded main {
+  max-width: none;
+}
+
+.sp-ring {
+  animation: sp-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes sp-pulse {
+  50% {
+    box-shadow: 0 0 0 0.35rem rgba(25, 135, 84, 0.25);
+  }
+}
+
+.sp-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sp-title a:hover {
+  text-decoration: underline;
+}
+
+.sp-dial-row .form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Inside Twenty: the page follows Twenty's product UI (13px Inter, gray steps, one blue accent, 32px controls,
+   outlined cards) in its light and dark themes. Values from twenty-ui design tokens. */
+.softphone-twenty {
+  --sp-bg: #fff;
+  --sp-bg-secondary: #fcfcfc;
+  --sp-bg-tertiary: #f1f1f1;
+  --sp-border: #ebebeb;
+  --sp-border-light: #f1f1f1;
+  --sp-text: #333;
+  --sp-text-secondary: #666;
+  --sp-text-tertiary: #999;
+  --sp-text-light: #b3b3b3;
+  --sp-blue: color(display-p3 0.276 0.384 0.837);
+  --sp-red: color(display-p3 0.83 0.329 0.324);
+  --sp-green: color(display-p3 0.332 0.634 0.442);
+  --sp-orange: #d97706;
+  --sp-radius: 8px;
+  background: var(--sp-bg);
+  color: var(--sp-text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+[data-bs-theme="dark"] .softphone-twenty {
+  --sp-bg: #171717;
+  --sp-bg-secondary: #1b1b1b;
+  --sp-bg-tertiary: #1d1d1d;
+  --sp-border: #222;
+  --sp-border-light: #1d1d1d;
+  --sp-text: #ebebeb;
+  --sp-text-secondary: #b3b3b3;
+  --sp-text-tertiary: #818181;
+  --sp-text-light: #666;
+}
+
+/* Twenty's side panel is 320-600px wide: the softphone keeps that size on a full page too. */
+.softphone-twenty main,
+.softphone-twenty.softphone-embedded main {
+  max-width: 440px;
+  margin: 0;
+  padding: 12px !important;
+}
+
+.softphone-twenty header {
+  margin-bottom: 12px !important;
+}
+
+.softphone-twenty .sp-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.softphone-twenty .sp-title h1 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.softphone-twenty .sp-title small,
+.softphone-twenty .text-muted {
+  color: var(--sp-text-tertiary) !important;
+  font-size: 12px;
+}
+
+.softphone-twenty .sp-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.softphone-twenty .h5 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.softphone-twenty .h6 {
+  color: var(--sp-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.softphone-twenty .small {
+  font-size: 12px;
+}
+
+/* Status: a dot and a gray label, as Twenty's Status. */
+.softphone-twenty #sp-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--sp-bg-tertiary) !important;
+  color: var(--sp-text-secondary) !important;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.softphone-twenty #sp-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sp-text-light);
+}
+
+.softphone-twenty #sp-state.text-bg-success::before { background: var(--sp-green); }
+.softphone-twenty #sp-state.text-bg-warning::before { background: var(--sp-orange); }
+.softphone-twenty #sp-state.text-bg-danger::before { background: var(--sp-red); }
+
+.softphone-twenty .card {
+  background: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  color: var(--sp-text);
+}
+
+.softphone-twenty .card-body,
+.softphone-twenty form.card {
+  padding: 12px;
+}
+
+.softphone-twenty .card.border-success {
+  border-color: var(--sp-blue) !important;
+}
+
+.softphone-twenty .text-success {
+  color: var(--sp-blue) !important;
+}
+
+.softphone-twenty .form-control,
+.softphone-twenty .form-select {
+  height: 32px;
+  padding: 0 8px;
+  background-color: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  color: var(--sp-text);
+  font-size: 13px;
+}
+
+.softphone-twenty .form-select {
+  padding-right: 28px;
+}
+
+.softphone-twenty .form-control::placeholder {
+  color: var(--sp-text-light);
+}
+
+.softphone-twenty .form-control:focus,
+.softphone-twenty .form-select:focus {
+  border-color: var(--sp-blue);
+  box-shadow: none;
+}
+
+.softphone-twenty .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--sp-radius);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.softphone-twenty .btn-sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* The main action: accent solid. Others: neutral outline. Destructive: danger outline. */
+.softphone-twenty .btn-success,
+.softphone-twenty .btn-primary {
+  background: var(--sp-blue);
+  border: 1px solid var(--sp-blue);
+  color: #fff;
+}
+
+.softphone-twenty .btn-success:hover,
+.softphone-twenty .btn-primary:hover {
+  background: var(--sp-blue);
+  border-color: var(--sp-blue);
+  color: #fff;
+  filter: brightness(0.92);
+}
+
+.softphone-twenty .btn-success:disabled,
+.softphone-twenty .btn-primary:disabled {
+  background: var(--sp-bg-tertiary);
+  border-color: var(--sp-bg-tertiary);
+  color: var(--sp-text-light);
+  opacity: 1;
+}
+
+.softphone-twenty .btn-outline-secondary {
+  background: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  color: var(--sp-text-secondary);
+}
+
+.softphone-twenty .btn-outline-secondary:hover {
+  background: var(--sp-bg-tertiary);
+  border-color: var(--sp-border);
+  color: var(--sp-text-secondary);
+}
+
+.softphone-twenty .btn-danger,
+.softphone-twenty .btn-outline-danger {
+  background: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  color: var(--sp-red);
+}
+
+.softphone-twenty .btn-danger:hover,
+.softphone-twenty .btn-outline-danger:hover {
+  background: var(--sp-bg-tertiary);
+  border-color: var(--sp-border);
+  color: var(--sp-red);
+}
+
+/* Notices: Twenty's Callout, neutral. */
+.softphone-twenty .alert {
+  padding: 8px 12px;
+  background: var(--sp-bg-secondary);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  color: var(--sp-text-secondary);
+  font-size: 13px;
+}
+
+.softphone-twenty .text-danger {
+  color: var(--sp-red) !important;
+}
+
+.softphone-twenty .sp-ring {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-ring {
+    animation: none;
+  }
+}
+
+/* A CRM frame without media access: the CRM's own «Enable microphone» button sits in the frame's bottom right
+   corner, so the page fills the frame with one call to action pointing there. */
+.sp-sandboxed {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.sp-sandboxed.d-none {
+  display: none;
+}
+
+.sp-sandboxed-icon {
+  color: var(--sp-blue, #0d6efd);
+}
+
+.sp-sandboxed-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sp-sandboxed-text {
+  max-width: 320px;
+  margin: 0;
+  color: var(--sp-text-secondary, #6c757d);
+}
+
+.sp-sandboxed-arrow {
+  position: absolute;
+  right: 24px;
+  bottom: 56px;
+  color: var(--sp-blue, #0d6efd);
+  font-size: 32px;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sp-sandboxed-arrow {
+    animation: sp-nudge 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes sp-nudge {
+  50% {
+    transform: translate(4px, 4px);
+  }
+}

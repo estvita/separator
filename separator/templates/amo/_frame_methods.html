@@ -1,0 +1,40 @@
+{% comment %}
+The buttons of account/method_buttons.html in the amoCRM widget frame, as forms with the frame token instead of
+links: the messengers of the site (one code page signs in and signs up alike), then email: the password form
+(kind="login") or the email link form (kind="signup").
+{% endcomment %}
+<div class="d-flex flex-wrap gap-2">
+  {% if channels.whatsapp %}
+    <form method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="messenger">
+      <input type="hidden" name="channel" value="whatsapp">
+      <button type="submit" class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #008069;">
+        {% include "account/messenger_icon.html" with channel="whatsapp" %}
+        WhatsApp
+      </button>
+    </form>
+  {% endif %}
+  {% if channels.telegram %}
+    <form method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="messenger">
+      <input type="hidden" name="channel" value="telegram">
+      <button type="submit" class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #167ac6;">
+        {% include "account/messenger_icon.html" with channel="telegram" %}
+        Telegram
+      </button>
+    </form>
+  {% endif %}
+  <form method="post">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="step" value="{% if kind == "signup" %}signup_email{% else %}email{% endif %}">
+    <input type="hidden" name="email" value="{{ email }}">
+    <input type="hidden" name="name" value="{{ name }}">
+    <input type="hidden" name="phone" value="{{ phone }}">
+    <button type="submit" class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #495057;">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Email
+    </button>
+  </form>
+</div>

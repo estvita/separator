@@ -93,12 +93,10 @@ After any change to PBX user settings in the application interface, click "Updat
 
 For production use: daphne -b 0.0.0.0 -p 8000 config.asgi:application
 
-## Docker Deployment
-
-The project includes a Docker configuration for running the AsterX ASGI server alongside the main application.
+## Nginx
 
 1.  **Enable AsterX**: Set `ASTERX_SERVER=True` in your `.env` file.
-2.  **Nginx Configuration**: Configure your host Nginx to proxy WebSocket requests to the `asterx` container on port 9000.
+2.  **Nginx Configuration**: Proxy WebSocket requests to the Daphne server on port 9000.
 
 Example Nginx configuration block:
 
@@ -119,8 +117,6 @@ server {
     # ...
 }
 ```
-
-When `ASTERX_SERVER=True`, the `asterx` container will automatically start the Daphne server. If set to `False`, the container will remain idle.
 
 ### WebSocket heartbeat
 

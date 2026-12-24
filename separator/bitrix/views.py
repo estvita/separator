@@ -1,20 +1,15 @@
-import os
 import json
 import uuid
-import time
 import logging
 import requests
 from datetime import timedelta
 
 from django.db.models import Q
-from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
-from django.http import HttpResponse, FileResponse, Http404, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
-from django.core import signing
-from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
+from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -23,15 +18,20 @@ from django.utils.translation import gettext as _
 from redis.exceptions import RedisError
 
 from . import auth as bitrix_auth
+from . import frames
+from . import placement_session
 from .crest import call_method
+from separator.users.tasks import assign_site
 from .tasks import call_api
 from .utils import get_b24_user, get_instances, get_app, get_line_app_instance
 from .forms import BitrixPortalForm, VerificationCodeForm
 import separator.bitrix.placements as placements
-from .models import AppInstance, Bitrix, VerificationCode, Line, Events
+from .models import AppInstance, Bitrix, VerificationCode, Line
+from .events import save_event
 from .models import User as B24_user
 
 from separator.decorators import login_message_required
+from separator.knot import jobs as knot_jobs
 
 from django.contrib.auth import login, logout
 from django.contrib.auth.views import redirect_to_login
@@ -137,30 +137,24 @@ def portals(request):
     )
 
 
-def get_owner(request, app=None, portal=None):
-    """Return the linked local user or a response starting account linking."""
+def get_owner(request, app, install, portal=None):
+    """Return the linked local user or a response starting account linking.
+
+    app and install must come from get_app() for this request's AUTH_ID and member_id.
+    """
     protocol = request.GET.get("PROTOCOL")
-    domain = request.GET.get("DOMAIN")
     data = request.POST
-    member_id = data.get("member_id")
     auth_id = data.get("AUTH_ID")
     refresh_id = data.get("REFRESH_ID")
     proto = "https" if protocol == "1" else "http"
-    try:
-        app = app or get_app(auth_id)
-        if not app.autologin:
-            return None, None
-    except Exception as e:
+    if not app.autologin:
         return None, None
 
-    if not member_id or not auth_id:
-        raise ValueError(_("Bitrix24 authorization data is missing."))
-    
     if not portal:
         portal, created = Bitrix.objects.get_or_create(
-            member_id=member_id,
+            member_id=install["member_id"],
             defaults={
-                "domain": domain,
+                "domain": install["domain"],
                 "protocol": proto,
             }
         )
@@ -187,6 +181,7 @@ def autologin_owner(request, app, user, redirect_url=None):
             logout(request)
         try:
             login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            assign_site(request, user)
         except Exception:
             if redirect_url:
                 return redirect(redirect_url)
@@ -214,65 +209,59 @@ def bitrix_link(request, token):
 
 @csrf_exempt
 def process_placement(request):
+    """Placements of the Bitrix24 app (docs/placements.md): Bitrix24 opens them with AUTH_ID, and their pages post
+    actions with the placement token instead."""
+    service = request.GET.get("service")
+    action = placement_session.is_action(request)
     try:
+        if action:
+            if service == "waba":
+                return placements.WabaPlacementModule.action(request)
+            if service == "templates":
+                return placements.templates_action(request)
+            return placements.settings_connector_action(request)
+
         data = request.POST
-        auth_id = data.get("AUTH_ID")
-        service = request.GET.get("service")
-        is_placement_action = service in ("waba", "templates") and bool(data.get("action"))
         try:
-            app = get_app(auth_id)
+            app, install = get_app(data.get("AUTH_ID"), data.get("member_id"))
         except Exception as e:
-            if is_placement_action:
-                return JsonResponse({"ok": False, "error": str(e)}, status=200)
             messages.error(request, e)
             return redirect("/")
-
-        if app and app.save_events:
-            portal = Bitrix.objects.filter(member_id=data.get("member_id")).first()
-            Events.objects.create(
-                app=app,
-                portal=portal,
-                content=json.dumps(data, ensure_ascii=False, default=str),
-            )
-        else:
-            portal = Bitrix.objects.filter(member_id=data.get("member_id")).first()
-
-        appinstance = None
-        if portal:
-            appinstance = AppInstance.objects.filter(app=app, portal=portal).first()
-        if service == "waba" and is_placement_action:
-            return placements.WabaPlacementModule(app=app, portal=portal, appinstance=appinstance).handle(request)
+        frames.allow_portal(request, install, request.GET.get("PROTOCOL"))
+        portal = Bitrix.objects.filter(member_id=data.get("member_id")).first()
+        if app.save_events:
+            save_event(app, portal, data)
+        appinstance = AppInstance.objects.filter(app=app, portal=portal).first() if portal else None
         if service == "templates":
             return placements.templates(request, appinstance)
+        if service == "waba":
+            return placements.WabaPlacementModule(appinstance).render(request)
 
         try:
-            user, owner_redirect = get_owner(request, app=app, portal=portal)
+            user, owner_redirect = get_owner(request, app, install, portal=portal)
         except Exception as e:
             messages.error(request, e)
             return redirect("/")
-
         if owner_redirect:
             return owner_redirect
         login_redirect = autologin_owner(request, app, user)
         if login_redirect:
             return login_redirect
-
-        if not portal:
-            portal = Bitrix.objects.filter(member_id=data.get("member_id")).first()
-        if portal and not appinstance:
-            appinstance = AppInstance.objects.filter(app=app, portal=portal).first()
-
-        placement = data.get("PLACEMENT")
-        if placement == "SETTING_CONNECTOR":
+        if data.get("PLACEMENT") == "SETTING_CONNECTOR":
             return placements.settings_connector(request, user)
-        if service == "waba":
-            return placements.WabaPlacementModule(app=app, portal=portal, appinstance=appinstance).handle(request)
         return redirect("/")
 
     except Exception as e:
-        if request.GET.get("service") in ("waba", "templates") and request.POST.get("action"):
-            return JsonResponse({"ok": False, "error": str(e)}, status=200)
+        if action and service in ("waba", "templates"):
+            return JsonResponse({"ok": False, "error": str(e)})
         return HttpResponse(str(e))
+
+
+@never_cache
+@require_GET
+def placement_job(request, key):
+    """Outcome of a placement action's Celery job (separator.knot.jobs), polled by static/js/placement.js."""
+    return JsonResponse(knot_jobs.state(key))
 
 @csrf_exempt
 def app_install(request):
@@ -280,15 +269,17 @@ def app_install(request):
         return HttpResponse("ok")
 
     protocol = request.GET.get("PROTOCOL")
-    domain = request.GET.get("DOMAIN")
     data = request.POST
     auth_id = data.get("AUTH_ID")
 
     try:
-        app = get_app(auth_id)
+        # The installation page runs before BX24.installFinish(), so INSTALLED is still false.
+        app, install = get_app(auth_id, data.get("member_id"), require_installed=False)
     except Exception as e:
         messages.error(request, e)
         return redirect("/")
+    frames.allow_portal(request, install, protocol)
+    domain = install["domain"]
 
     payload = {
         "event": "ONAPPINSTALL",
@@ -326,20 +317,20 @@ def app_install(request):
 def app_settings(request):
     if request.method == "POST":
         data = request.POST
-        domain = request.GET.get("DOMAIN")        
         auth_id = data.get("AUTH_ID")
+        member_id = data.get("member_id")
         try:
-            app = get_app(auth_id)
+            app, install = get_app(auth_id, member_id)
         except Exception as e:
             messages.error(request, e)
             return redirect("/")
-        member_id = data.get("member_id")
+        frames.allow_portal(request, install, request.GET.get("PROTOCOL"))
         try:
             portal = Bitrix.objects.filter(member_id=member_id).first()
             # if portal.domain != domain:
             #     portal.domain = domain
             #     portal.save()
-        except Exception as e:
+        except Exception:
             pass
 
         placement = data.get("PLACEMENT")
@@ -351,7 +342,7 @@ def app_settings(request):
         elif placement == "DEFAULT":
             app_url = app.page_url
             try:
-                user, owner_redirect = get_owner(request, app=app, portal=portal)
+                user, owner_redirect = get_owner(request, app, install, portal=portal)
             except Exception as e:
                 messages.error(request, e)
                 return redirect("/")
@@ -383,7 +374,12 @@ def portal_detail(request, portal_id):
     portals, lines = get_instances(request)
     b24_user = B24_user.objects.filter(owner=request.user, bitrix__id=portal_id).first()
     portal = portals.filter(id=portal_id).first()
-    lines = lines.filter(portal=portal)
+    lines = list(lines.filter(portal=portal))
+    connectors = {}
+    for binding in Line.objects.filter(portal=portal, connector__isnull=False).select_related("connector"):
+        connectors.setdefault(binding.line_id, []).append(str(binding.connector))
+    for line in lines:
+        line.connector_names = ", ".join(connectors.get(line.line_id, []))
     app_instances = portal.installations.select_related("app", "owner").order_by("app__name") if portal else []
     feature_grants = portal.feature_grants.select_related("feature").prefetch_related("feature__apps").order_by(
         "feature__name", "feature__code"
@@ -397,12 +393,11 @@ def portal_detail(request, portal_id):
                 if request.POST.get(f"delete_line_{line.id}") == 'on':
                     if app_instance:
                         call_api.delay(app_instance.id, "imopenlines.config.delete", {"CONFIG_ID": line.line_id})
-                    line.delete()
+                    Line.objects.filter(portal=portal, line_id=line.line_id).delete()
                     continue
                 new_name = request.POST.get(f"line_name_{line.id}")
                 if new_name is not None and new_name != line.name:
-                    line.name = new_name
-                    line.save()
+                    Line.objects.filter(portal=portal, line_id=line.line_id).update(name=new_name)
                     if app_instance:
                         payload = {
                             "CONFIG_ID": line.line_id,
@@ -425,108 +420,3 @@ def portal_detail(request, portal_id):
                       'app_instances': app_instances,
                       'feature_grants': feature_grants,
                       })
-
-
-def log_and_serve_temp_file(request, path=None):
-    if not path:
-        from urllib.parse import unquote
-        path = unquote(request.META.get('QUERY_STRING', ''))
-
-    # Verify signature
-    signer = TimestampSigner()
-    ttl = getattr(settings, 'BITRIX_TEMP_FILE_TTL', 1800)
-    try:
-        # Validate signature and check if it's within TTL
-        original_filename = signer.unsign(path, max_age=ttl)
-    except SignatureExpired:
-        return HttpResponseForbidden("Link expired")
-    except BadSignature:
-        return HttpResponseForbidden("Invalid signature")
-
-    file_path = os.path.join(settings.MEDIA_ROOT, 'temp', original_filename)
-    
-    if os.path.exists(file_path):
-        return FileResponse(open(file_path, 'rb'))
-    else:
-        raise Http404("File does not exist")
-
-
-def proxy_waba_media_file(request):
-    token = request.META.get("QUERY_STRING", "")
-    ttl = getattr(settings, "BITRIX_TEMP_FILE_TTL", 1800)
-    try:
-        payload = signing.loads(token, max_age=ttl, salt="waba-media-proxy")
-    except SignatureExpired:
-        return HttpResponseForbidden("Link expired")
-    except BadSignature:
-        return HttpResponseForbidden("Invalid signature")
-
-    media_id = payload.get("media_id")
-    phone_id = payload.get("phone_id")
-    filename = payload.get("filename") or "file"
-    if not media_id or not phone_id:
-        raise Http404("Invalid media link")
-
-    from separator.waba.models import Phone
-    from separator.waba import utils as waba_utils
-
-    phone = Phone.objects.select_related("waba", "waba__app").filter(id=phone_id).first()
-    if not phone or not phone.waba_id:
-        raise Http404("Phone does not exist")
-
-    upstream = None
-    attempts = 3
-    last_error = None
-    for attempt in range(1, attempts + 1):
-        try:
-            media_info = waba_utils.call_api(waba=phone.waba, endpoint=media_id)
-            media_url = media_info.get("url") if isinstance(media_info, dict) else None
-            if not media_url:
-                raise Http404("Media URL does not exist")
-
-            upstream = requests.get(
-                media_url,
-                headers={"Authorization": f"Bearer {phone.waba.access_token}"},
-                timeout=(10, 60),
-                stream=True,
-            )
-            upstream.raise_for_status()
-            break
-        except Http404:
-            raise
-        except requests.RequestException as exc:
-            last_error = exc
-            if upstream is not None:
-                upstream.close()
-                upstream = None
-            if attempt < attempts:
-                time.sleep(attempt)
-
-    if upstream is None:
-        logger.error(
-            "WABA media proxy failed: media_id=%s phone_id=%s filename=%s error=%s",
-            media_id,
-            phone_id,
-            filename,
-            last_error,
-            exc_info=True,
-        )
-        return HttpResponse(f"Media proxy failed", status=502)
-
-    def stream():
-        try:
-            for chunk in upstream.iter_content(chunk_size=64 * 1024):
-                if chunk:
-                    yield chunk
-        finally:
-            upstream.close()
-
-    content_type = upstream.headers.get("Content-Type") or "application/octet-stream"
-    response = StreamingHttpResponse(stream(), content_type=content_type)
-    if upstream.headers.get("Content-Length"):
-        response["Content-Length"] = upstream.headers["Content-Length"]
-    response["Content-Disposition"] = upstream.headers.get(
-        "Content-Disposition",
-        f'attachment; filename="{filename}"',
-    )
-    return response

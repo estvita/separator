@@ -9,6 +9,7 @@ from .models import (
     App,
     AppInstance,
     Bitrix,
+    CallRoute,
     Line,
     ImNotify,
     Connector,
@@ -20,6 +21,8 @@ from .models import (
     Events,
 )
 from .crest import call_method
+from .events import redacted_event_content
+from separator.admin_secrets import WriteOnlySecretsForm
 import separator.bitrix.tasks as bitrix_tasks
 
 
@@ -125,13 +128,12 @@ class ImNotifyAdmin(admin.ModelAdmin):
         return form
 
 
-class AppAdminForm(forms.ModelForm):
+class AppAdminForm(WriteOnlySecretsForm):
+    secret_fields = ("client_secret",)
+
     class Meta:
         model = App
         fields = '__all__'
-        widgets = {
-            'client_secret': forms.PasswordInput(render_value=True),
-        }
 
 
 class FeatureGrantInline(admin.TabularInline):
@@ -214,7 +216,22 @@ class AppInstanceAdmin(admin.ModelAdmin):
     autocomplete_fields = ['owner', "portal"]
     list_display = ("app", "owner", "portal_link", "status")
     search_fields = ("id", "application_token", "app__name", "portal__domain")
+    exclude = ("application_token",)
     list_filter = ("app", "fileAsUrl", "status", "auth_status")
+    actions = ["register_connectors"]
+
+    @admin.action(description="Register app connectors (imconnector.register)")
+    def register_connectors(self, request, queryset):
+        from .utils import register_connector
+
+        count = 0
+        for instance in queryset.select_related("app__site").prefetch_related("app__connectors"):
+            if not instance.app:
+                continue
+            for connector in instance.app.connectors.all():
+                register_connector(instance, connector)
+                count += 1
+        messages.success(request, f"Queued connector registrations: {count}")
 
     def portal_link(self, obj):
         if obj.portal:
@@ -231,6 +248,15 @@ class LineAdmin(admin.ModelAdmin):
     search_fields = ("line_id", "portal__domain")
 
 
+@admin.register(CallRoute)
+class CallRouteAdmin(admin.ModelAdmin):
+    autocomplete_fields = ("phone", "app_instance")
+    list_display = ("phone", "app_instance", "voximplant_id", "voximplant_reg_id", "created_at")
+    list_select_related = ("phone", "app_instance__app", "app_instance__portal")
+    search_fields = ("phone__phone", "phone__phone_id", "app_instance__portal__domain")
+    readonly_fields = ("created_at",)
+
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
     inlines = [CredentialUserInline]
@@ -244,16 +270,6 @@ class UserAdmin(admin.ModelAdmin):
             return format_html('<a href="{}">{}</a>', url, obj.bitrix.domain)
         return "-"
     portal_link.short_description = "Portal"
-
-
-class CredentialAdminForm(forms.ModelForm):
-    class Meta:
-        model = Credential
-        fields = '__all__'
-        widgets = {
-            'access_token': forms.PasswordInput(render_value=True),
-            'refresh_token': forms.PasswordInput(render_value=True),
-        }
 
 
 class ApiCallAdminForm(forms.ModelForm):
@@ -276,7 +292,7 @@ class ApiCallAdminForm(forms.ModelForm):
 
 @admin.register(Credential)
 class CredentialAdmin(admin.ModelAdmin):
-    form = CredentialAdminForm
+    exclude = ("access_token", "refresh_token")
     autocomplete_fields = ['user', 'app_instance']
     list_display = ("id", "app_instance", "user", "refresh_date")
 
@@ -325,5 +341,11 @@ class ApiCallAdmin(admin.ModelAdmin):
 @admin.register(Events)
 class EventsAdmin(admin.ModelAdmin):
     list_display = ("id", "portal", "app")
-    search_fields = ("portal__domain", "content")
+    search_fields = ("portal__domain",)
     autocomplete_fields = ["portal", "app"]
+    fields = ("app", "portal", "content_redacted")
+    readonly_fields = ("content_redacted",)
+
+    @admin.display(description="Content")
+    def content_redacted(self, obj):
+        return format_html("<pre style='white-space:pre-wrap'>{}</pre>", redacted_event_content(obj.content))

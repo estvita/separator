@@ -6,4 +6,5 @@ class BitrixConfig(AppConfig):
     name = "separator.bitrix"
 
     def ready(self):
+        import separator.bitrix.calls  # noqa: F401  CRM route of call_dest b24
         import separator.bitrix.signals

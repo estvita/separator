@@ -88,7 +88,7 @@
   </table>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.getElementById('toggle-token').addEventListener('click', function () {
   const input = document.getElementById('partner-api-token');
   input.type = input.type === 'password' ? 'text' : 'password';

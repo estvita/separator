@@ -1,0 +1,7 @@
+# Development, test and CI tools; never installed on the nodes.
+pip-tools==7.7.0
+pip-audit==2.10.1
+factory-boy==3.3.3
+Faker==40.69.0
+pytest==9.2.0
+pytest-django==4.14.0

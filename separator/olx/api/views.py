@@ -9,7 +9,7 @@ from django.conf import settings
 from rest_framework.views import APIView
 
 from separator.olx.models import OlxApp, OlxUser
-from separator.olx.utils import activate_task
+from separator.olx.utils import activate_task, pop_authorization_state
 
 from .serializers import OlxAuthorizationSerializer
 
@@ -32,13 +32,12 @@ class OlxAuthorizationAPIView(LoginRequiredMixin, APIView):
             return redirect("olx-accounts")
 
         code = serializer.validated_data["code"]
-        state = serializer.validated_data["state"]
-
-        account = get_object_or_404(OlxApp, id=state)
-
-        if not account:
-            messages.error(request, "Account not found")
+        state = pop_authorization_state(serializer.validated_data["state"])
+        if not state or state["user"] != request.user.pk:
+            messages.error(request, "Ссылка авторизации OLX устарела или открыта другим пользователем. Начните подключение заново.")
             return redirect("olx-accounts")
+
+        account = get_object_or_404(OlxApp, id=state["app"])
 
         token_url = f"https://www.{account.client_domain}/api/open/oauth/token"
         payload = {
@@ -50,7 +49,6 @@ class OlxAuthorizationAPIView(LoginRequiredMixin, APIView):
         }
 
         response = requests.post(token_url, json=payload)
-        response.raise_for_status()
         if response.status_code == 200:
             tokens = response.json()
             access_token = tokens.get("access_token")
@@ -99,10 +97,10 @@ class OlxAuthorizationAPIView(LoginRequiredMixin, APIView):
                         refresh_token=refresh_token,
                         owner=request.user,
                     )
-                    if "separator.home" in apps and not olx_acc.date_end:
+                    if "separator.home" in apps and not olx_acc.knot.date_end:
                         from separator.home.utils import get_trial
-                        olx_acc.date_end = get_trial(request.user, "olx")
-                    olx_acc.save()
+                        olx_acc.knot.date_end = get_trial(request.user, "olx")
+                        olx_acc.knot.save(update_fields=["date_end"])
                     messages.success(request, "OLX Account successfully added")
 
                 return redirect("olx-accounts")
@@ -113,7 +111,15 @@ class OlxAuthorizationAPIView(LoginRequiredMixin, APIView):
                 return redirect("olx-accounts")
 
         else:
-            logger.error(f"Failed to obtain tokens: {response.json()}")
-            messages.error(request, f"Failed to obtain tokens: {response.json()}")
+            try:
+                error = response.json()
+                error_text = " — ".join(
+                    part for part in (error.get("error_human_title"), error.get("error_description"), error.get("error"))
+                    if part
+                )
+            except ValueError:
+                error_text = response.text
+            logger.error(f"Failed to obtain tokens: {response.status_code} {error_text}")
+            messages.error(request, f"OLX: не удалось получить токен ({response.status_code}): {error_text}")
             return redirect("olx-accounts")
         

@@ -56,10 +56,24 @@
     </div>
   {% endif %}
 
-  {% if status_json %}
+  {% if status_summary %}
+    <div class="mt-3">
+      {% if status_summary.ok %}
+        <div class="alert alert-success"><strong>OK</strong></div>
+      {% endif %}
+      {% for item in status_summary.items %}
+        <div class="alert alert-{{ item.level }}">
+          <strong>{{ item.title }}</strong><br>
+          {{ item.text|linebreaksbr }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if status_rows %}
     <div class="mt-3">
       <h5>{% trans "Response" %}</h5>
-      <pre class="p-3 bg-light border rounded">{{ status_json }}</pre>
+      {% include "waba/_meta_table.html" with rows=status_rows data=status_data key="waba-status-json" %}
     </div>
   {% endif %}
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% load crispy_forms_tags %}
-{% load i18n %}
+{% load crispy_forms_tags crispy_forms_filters %}
+{% load i18n messenger %}
 
 {% block title %}
   {{ user.name }}
@@ -9,15 +9,55 @@
 {% block content %}
   <h1>{{ user.name }}</h1>
   {% include "users/_actions.html" %}
-  <form class="form-horizontal" style="max-width: 360px;"
+  {% messenger_channels as channels %}
+  <form class="form-horizontal" style="max-width: 420px;"
         method="post"
         action="{% url 'users:update' %}">
     {% csrf_token %}
-    {{ form|crispy }}
+    {{ form.non_field_errors }}
+    {{ form.name|as_crispy_field }}
+    {% with field=form.phone_number %}
+      <div class="mb-3">
+        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+        <div class="input-group{% if field.errors %} is-invalid{% endif %}">
+          {{ field }}
+          {% if not user.phone_verified and channels.any %}
+            {# The verify form is outside: forms cannot be nested. #}
+            <button type="submit" form="verify-phone" class="btn btn-warning">{% trans "Verify" %}</button>
+          {% endif %}
+        </div>
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endwith %}
     <div class="control-group">
       <div class="controls">
         <button type="submit" class="btn btn-primary">{% trans "Update" %}</button>
       </div>
     </div>
   </form>
+  {% if not user.phone_verified and channels.any %}
+    <form method="post" action="{% url 'messenger-verify' %}" id="verify-phone">{% csrf_token %}</form>
+  {% endif %}
+  <div class="mt-4">
+  {% if request.user.telegram_account or channels.telegram %}
+    <div class="mb-3">
+      <h5>Telegram</h5>
+      {% if request.user.telegram_account %}
+        <p class="mb-2">
+          {% blocktrans with name=request.user.telegram_account.name %}Linked: {{ name }}{% endblocktrans %}
+        </p>
+        <form method="post" action="{% url 'telegram-unlink' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm">{% trans "Unlink Telegram" %}</button>
+        </form>
+      {% elif channels.telegram %}
+        <form method="post" action="{% url 'telegram-link' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-primary btn-sm">{% trans "Link Telegram to sign in with it" %}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+  </div>
 {% endblock content %}

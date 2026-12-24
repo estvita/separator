@@ -7,16 +7,20 @@ import tempfile
 import requests
 import logging
 from celery import shared_task
+from urllib3.exceptions import NewConnectionError
 
-from .models import App, PartnerApp, Waba, Phone, Template, Error, Ctwa, CtwaEvents
+from .models import (
+    App, PartnerApp, Waba, Phone, Template, Ctwa, CtwaEvents, TemplateBroadcast, TemplateBroadcastRecipient,
+)
 from .retry import RETRY_KWARGS, TRANSIENT_ERRORS
 import separator.waba.utils as utils
 
 from separator.users.models import User
-import separator.bitrix.tasks as bitrix_tasks
+from separator.knot import crm as knot_crm
+from separator.knot import jobs as knot_jobs
 
 from django.conf import settings
-from django.db import models
+from django.db import DatabaseError, InterfaceError, connection, models
 from django.utils import timezone
 
 
@@ -64,6 +68,7 @@ def _onboard_waba_assets(
         biz_data = utils.call_api(waba=waba, endpoint=f"{phone_id}?fields=is_on_biz_app,platform_type")
         is_on_biz_app = biz_data.get("is_on_biz_app")
 
+        registered = False
         if is_on_biz_app and biz_data.get("platform_type") == "CLOUD_API":
             phone_type = "app"
         elif register:
@@ -73,6 +78,7 @@ def _onboard_waba_assets(
             }
             try:
                 utils.call_api(waba=waba, endpoint=f"{phone_id}/register", method="post", payload=payload)
+                registered = True
             except TRANSIENT_ERRORS:
                 raise
             except Exception as e:
@@ -99,6 +105,12 @@ def _onboard_waba_assets(
             if user and not phone.owner_id:
                 phone.owner = user
                 update_fields.append("owner")
+            if phone.type != phone_type:
+                phone.type = phone_type
+                update_fields.append("type")
+            if registered and phone.pin != pin:
+                phone.pin = pin
+                update_fields.append("pin")
             if update_fields:
                 phone.save(update_fields=update_fields)
         else:
@@ -115,10 +127,10 @@ def _onboard_waba_assets(
                 }
             )
 
-        if user and "separator.home" in settings.INSTALLED_APPS and not phone.date_end:
+        if user and "separator.home" in settings.INSTALLED_APPS and not phone.knot.date_end:
             from separator.home.utils import get_trial
-            phone.date_end = get_trial(user, "waba")
-            phone.save()
+            phone.knot.date_end = get_trial(user, "waba")
+            phone.knot.save(update_fields=["date_end"])
 
     if (target_phone_id or target_phone_number) and not matched_target:
         target = target_phone_id or target_phone_number
@@ -139,10 +151,7 @@ def force_sync_waba_phones(waba_id):
 @shared_task(queue='waba', **RETRY_KWARGS)
 def transcribe_voice_message(
     phone_id,
-    app_instance_id,
     user_phone,
-    connector_code,
-    line_id,
     media_url,
     filename,
     message_id=None,
@@ -153,7 +162,10 @@ def transcribe_voice_message(
     input_path = None
     converted_path = None
     try:
-        phone = Phone.objects.select_related("waba", "waba__app").get(id=phone_id)
+        phone = Phone.objects.select_related("waba", "waba__app", "knot").get(id=phone_id)
+        crm = knot_crm.target(phone.knot)
+        if not crm:
+            return None
         app = phone.waba.app if phone.waba_id and phone.waba else None
         if not app or not app.openai_api_key:
             return None
@@ -219,26 +231,20 @@ def transcribe_voice_message(
                 )
             )
 
-        return bitrix_tasks.send_messages(
-            app_instance_id,
+        return crm.send_message(
             user_phone,
             f"Transcript ({total_tokens} tokens):\n{text}",
-            connector_code,
-            line_id,
+            sync=True,
             pushName=push_name,
             message_id=f"{message_id}:transcription" if message_id else None,
         )
     except Exception as e:
         try:
-            bitrix_tasks.send_messages.delay(
-                app_instance_id,
+            knot_crm.target(phone.knot).send_error(
                 user_phone,
-                f"[color=#ff0000]Transcription error: {e}[/color]",
-                connector_code,
-                line_id,
+                f"Transcription error: {e}",
                 pushName=push_name,
                 message_id=f"{message_id}:transcription:error" if message_id else None,
-                manager_id=0,
             )
         except Exception:
             pass
@@ -437,9 +443,39 @@ def register_phone(phone_id):
     return utils.call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/register", method="post", payload=payload)
 
 
+def _echo_to_crm(phone, echo, error_text=None):
+    """Show the sent message in the CRM chat in any case; a send error follows as a separate message."""
+    crm = knot_crm.target(phone.knot)
+    if not crm:
+        return
+    try:
+        crm.send_message(**echo, sync=True)
+        if error_text:
+            crm.send_error(echo["client"], error_text, chat_id=echo.get("chat_id"), sync=True)
+    except Exception:
+        logger.exception("Failed to send CRM echo for WABA message")
+
+
+def _add_timeline_comment(phone, timeline, message_id):
+    crm = knot_crm.target(phone.knot)
+    if not crm:
+        return
+    lines = [*timeline["lines"], f"id {message_id}"] if message_id else timeline["lines"]
+    try:
+        crm.call("crm.timeline.comment.add", {"fields": {
+            "ENTITY_ID": timeline["entity_id"],
+            "ENTITY_TYPE": timeline["entity_type"],
+            "COMMENT": "\n".join(lines),
+        }})
+    except Exception:
+        logger.exception("Failed to add CRM timeline comment for WABA message")
+
+
 @shared_task(bind=True, queue='waba', **RETRY_KWARGS)
-def send_phone_message(self, phone_id, message, bitrix_echo=None, followup=None):
-    phone = Phone.objects.select_related("waba").get(id=phone_id)
+def send_phone_message(self, phone_id, message, crm_echo=None, followup=None, job_key=None, timeline=None):
+    """job_key: a CRM widget waits for the outcome (knot.jobs). timeline: comment for the CRM timeline of a widget
+    send, {"entity_id", "entity_type", "lines"}, added with the message id on success."""
+    phone = Phone.objects.select_related("waba", "knot").get(id=phone_id)
     try:
         send_result = utils.send_message_from_phone(phone, message)
     except requests.RequestException as exc:
@@ -448,113 +484,206 @@ def send_phone_message(self, phone_id, message, bitrix_echo=None, followup=None)
         send_result = {"error": True, "message": str(exc)}
 
     send_failed = not isinstance(send_result, dict) or send_result.get("error")
-    if bitrix_echo:
-        echo = dict(bitrix_echo)
-        echo.pop("message_id", None)
-    if bitrix_echo and send_failed:
-        from separator.bitrix.utils import format_waba_error
-        error_text = format_waba_error(send_result) or "send failed"
-        echo["text"] = f"[color=#ff0000]{error_text}[/color]"
-        echo.pop("attachments", None)
-    elif bitrix_echo:
+    error_text = (utils.format_waba_error(send_result) or "send failed") if send_failed else None
+    message_id = None
+    if not send_failed:
         messages = send_result.get("messages") or []
         if messages and isinstance(messages[0], dict):
             message_id = messages[0].get("id")
-            if message_id:
-                echo["message_id"] = message_id
-
-    if bitrix_echo:
-        try:
-            bitrix_tasks.send_messages.delay(**echo)
-        except Exception:
-            logger.exception("Failed to queue Bitrix echo for WABA message")
+    if crm_echo:
+        echo = dict(crm_echo)
+        echo.pop("message_id", None)
+        if message_id:
+            echo["message_id"] = message_id
+        _echo_to_crm(phone, echo, error_text)
+    if timeline and not send_failed:
+        _add_timeline_comment(phone, timeline, message_id)
+    if job_key:
+        knot_jobs.done(job_key, error_text)
     if followup and not send_failed:
         try:
-            send_phone_message.delay(phone_id, followup["message"], bitrix_echo=followup["bitrix_echo"])
+            send_phone_message.delay(phone_id, followup["message"], crm_echo=followup["crm_echo"])
         except Exception:
             logger.exception("Failed to queue follow-up WABA message")
     return send_result
 
 
-@shared_task(queue='waba', **RETRY_KWARGS)
-def send_single_message(template, recipient, id, components=None, broadcast_id=None):
-    try:
-        phone = Phone.objects.get(id=id)
-        tmp = Template.objects.get(id=template)
-        is_marketing_template = (tmp.category or "").upper() == "MARKETING"
-        if broadcast_id:
-            from .models import TemplateBroadcast
-            broadcast = TemplateBroadcast.objects.filter(id=broadcast_id).first()
-            if broadcast and broadcast.status == "cancelled":
-                return None
-        payload = {
-            "messaging_product": "whatsapp",
-            "type": "template",
-            "to": recipient,
-            "template": {
-                "name": tmp.name,
-                "language": {"code": tmp.lang},
-            }
-        }
-        if components:
-            payload["template"]["components"] = components
+# A broadcast message goes to Meta at most once. The recipient row is claimed (pending -> sending) before the
+# request, so a retried or redelivered task skips a recipient that is already handled. Only a failure that shows the
+# request never left us releases the claim and retries; after any other failure Meta may have accepted the message.
+BROADCAST_ATTEMPTS = 3
+
+
+def _request_not_sent(exc):
+    """True when the request to Meta failed before it was sent, so a retry cannot duplicate the message."""
+    if isinstance(exc, requests.ConnectTimeout):
+        return True
+    if isinstance(exc, requests.ConnectionError) and exc.args:
+        return isinstance(getattr(exc.args[0], "reason", exc.args[0]), NewConnectionError)
+    return False
+
+
+def _save_broadcast_recipient(broadcast_id, recipient, broadcast_status=None, **fields):
+    """Saves the outcome of a send that has already happened: a database failure is retried here, never the send."""
+    for attempt in range(BROADCAST_ATTEMPTS):
         try:
-            endpoint = f"{phone.phone_id}/marketing_messages" if is_marketing_template else f"{phone.phone_id}/messages"
-            resp = utils.call_api(waba=phone.waba, endpoint=endpoint, method="post", payload=payload)
-            message_id = None
-            messages = resp.get("messages") or []
-            if messages:
-                message_id = messages[0].get("id")
-            if broadcast_id:
-                from .models import TemplateBroadcastRecipient, TemplateBroadcast
-                TemplateBroadcastRecipient.objects.filter(
-                    broadcast_id=broadcast_id,
-                    recipient_phone=recipient,
-                ).update(
-                    wamid=message_id,
-                    status="sent" if message_id else "failed",
-                    error_json=None,
-                )
-                TemplateBroadcast.objects.filter(id=broadcast_id).update(status="sent")
-            return resp
-        except TRANSIENT_ERRORS:
-            raise
-        except Exception as e:
-            err = None
-            if e.args and isinstance(e.args[0], dict):
-                err = e.args[0]
-            if broadcast_id:
-                from .models import TemplateBroadcastRecipient, TemplateBroadcast
-                TemplateBroadcastRecipient.objects.filter(
-                    broadcast_id=broadcast_id,
-                    recipient_phone=recipient,
-                ).update(status="failed", error_json=err or {"error": str(e)})
-                TemplateBroadcast.objects.filter(id=broadcast_id).update(status="failed")
-                return err or {"error": str(e)}
-            raise
-    except Exception:
-        raise
+            TemplateBroadcastRecipient.objects.filter(
+                broadcast_id=broadcast_id, recipient_phone=recipient,
+            ).update(**fields)
+            if broadcast_status:
+                TemplateBroadcast.objects.filter(id=broadcast_id).update(status=broadcast_status)
+            return
+        except (DatabaseError, InterfaceError):
+            if attempt == BROADCAST_ATTEMPTS - 1:
+                logger.exception("Broadcast %s: result for %s not saved: %s", broadcast_id, recipient, fields)
+                return
+            if not connection.in_atomic_block:
+                connection.close_if_unusable_or_obsolete()
+            time.sleep(0.5 * 2 ** attempt)
 
 
-@shared_task(queue='waba', **RETRY_KWARGS)
+@shared_task(queue='waba_bulk', **RETRY_KWARGS)
+def send_single_message(template, recipient, id, components=None, broadcast_id=None):
+    # Loaded here, so call_api makes no database query that could fail after the request.
+    phone = Phone.objects.select_related("waba__app__fallback_app").get(id=id)
+    tmp = Template.objects.get(id=template)
+    is_marketing_template = (tmp.category or "").upper() == "MARKETING"
+    broadcast = None
+    if broadcast_id:
+        broadcast = TemplateBroadcast.objects.filter(id=broadcast_id).first()
+        claimed = TemplateBroadcastRecipient.objects.filter(
+            broadcast_id=broadcast_id, recipient_phone=recipient, status="pending",
+        ).update(status="sending")
+        if not claimed:
+            # Handled by an earlier run of this task, or the broadcast was cancelled.
+            logger.info("Broadcast %s: %s is not pending, not sent again", broadcast_id, recipient)
+            return None
+    payload = {
+        "messaging_product": "whatsapp",
+        "type": "template",
+        "to": recipient,
+        "template": {
+            "name": tmp.name,
+            "language": {"code": tmp.lang},
+        }
+    }
+    if components:
+        payload["template"]["components"] = components
+    # A free broadcast (unpaid knot) goes without the marker, so its statuses are not processed.
+    if broadcast and not broadcast.free:
+        payload["biz_opaque_callback_data"] = utils.BROADCAST_CALLBACK_DATA
+    endpoint = f"{phone.phone_id}/marketing_messages" if is_marketing_template else f"{phone.phone_id}/messages"
+    try:
+        resp = utils.call_api(waba=phone.waba, endpoint=endpoint, method="post", payload=payload)
+    except TRANSIENT_ERRORS as e:
+        if not broadcast_id:
+            raise
+        if _request_not_sent(e):
+            TemplateBroadcastRecipient.objects.filter(
+                broadcast_id=broadcast_id, recipient_phone=recipient, status="sending",
+            ).update(status="pending")
+            raise
+        error = {"error": f"No answer from Meta, the message may have been delivered: {e!r}"}
+        _save_broadcast_recipient(broadcast_id, recipient, "failed", status="failed", error_json=error)
+        return error
+    except Exception as e:
+        if not broadcast_id:
+            raise
+        error = e.args[0] if e.args and isinstance(e.args[0], dict) else {"error": str(e)}
+        _save_broadcast_recipient(broadcast_id, recipient, "failed", status="failed", error_json=error)
+        return error
+    if broadcast_id:
+        message_id = ((resp.get("messages") or [{}])[0]).get("id")
+        _save_broadcast_recipient(
+            broadcast_id, recipient, "sent",
+            wamid=message_id, status="sent" if message_id else "failed", error_json=None,
+        )
+    return resp
+
+
+def _queue_broadcast_recipient(template, recipient, phone_id, components, broadcast_id):
+    """Queues one recipient. A broker failure is retried here: a retry of send_message would queue them all again."""
+    for attempt in range(BROADCAST_ATTEMPTS):
+        try:
+            return send_single_message.delay(
+                template, recipient, phone_id, components=components, broadcast_id=broadcast_id,
+            )
+        except TRANSIENT_ERRORS as exc:
+            if attempt == BROADCAST_ATTEMPTS - 1:
+                logger.exception("Broadcast %s: %s not queued", broadcast_id, recipient)
+                if broadcast_id:
+                    _save_broadcast_recipient(broadcast_id, recipient, status="failed",
+                                              error_json={"error": f"Not queued: {exc!r}"})
+                return None
+            time.sleep(0.5 * 2 ** attempt)
+
+
+@shared_task(queue='waba_bulk', **RETRY_KWARGS)
 def send_message(template, recipients, id, components=None, broadcast_id=None):
+    # A CSV broadcast keeps each recipient's components with the recipient; components holds the shared ones.
+    own_components = {}
+    if broadcast_id:
+        own_components = dict(TemplateBroadcastRecipient.objects.filter(
+            broadcast_id=broadcast_id, components__isnull=False,
+        ).values_list("recipient_phone", "components"))
     task_ids = []
     for recipient in recipients:
-        task = send_single_message.delay(
-            template,
-            recipient,
-            id,
-            components=components,
-            broadcast_id=broadcast_id,
-        )
-        task_ids.append({
-            "recipient": recipient,
-            "task_id": task.id,
-        })
+        task = _queue_broadcast_recipient(template, recipient, id, own_components.get(recipient, components),
+                                          broadcast_id)
+        if task:
+            task_ids.append({"recipient": recipient, "task_id": task.id})
     return {
         "scheduled": len(task_ids),
         "tasks": task_ids,
     }
+
+@shared_task(queue='waba')
+def send_default_template(phone_id, recipient_fields, text, error_code, host=None):
+    from separator.users.models import Message
+
+    phone = Phone.objects.select_related("waba", "knot__line__connector").filter(id=phone_id).first()
+    if not phone or not phone.waba_id:
+        return {"status": "skipped", "reason": "phone not found"}
+    default_template = Template.objects.filter(waba=phone.waba, default=True).first()
+    if not default_template:
+        return {"status": "skipped", "reason": "default template not found"}
+
+    payload = {
+        "messaging_product": "whatsapp",
+        **recipient_fields,
+        "type": "template",
+        "template": {
+            "name": default_template.name,
+            "language": {"code": default_template.lang},
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": utils._build_fallback_body_parameters(
+                        default_template,
+                        utils._sanitize_template_param_text(text),
+                    ),
+                }
+            ],
+        },
+    }
+    try:
+        resp = utils.call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/messages", method="post", payload=payload)
+    except Exception as e:
+        resp = {"error": True, "message": str(e)}
+
+    user_identy = recipient_fields.get("to") or recipient_fields.get("recipient")
+    crm = knot_crm.target(phone.knot)
+    if user_identy and crm and (not phone.skip_errors or "error" not in resp):
+        if "error" in resp:
+            msg = f"[color=#ff0000]Error occurred: {resp}[/color]"
+        else:
+            msg = f"[color=#00ff00]The message was sent using the default template due to error {error_code}[/color]"
+            message_obj = Message.objects.filter(sites__domain=host, code="default_template").first() if host else None
+            if message_obj:
+                msg = f"[color=#00ff00]{message_obj.message} {error_code}[/color]"
+        crm.send_message(user_identy, msg, manager_id=0)
+    return resp
+
 
 @shared_task(queue='waba', **RETRY_KWARGS)
 def call_management(id):
@@ -575,7 +704,7 @@ def call_management(id):
                         "port": phone.sip_port
                     }
                 ]
-            },
+            } if phone.sip_status == "enabled" else {"status": phone.sip_status},
             "audio": {
                 "additional_codecs": ["PCMA", "PCMU"] if phone.additional_codecs else []
             }
@@ -584,8 +713,8 @@ def call_management(id):
     try:
         resp = utils.call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/settings", method="post", payload=payload)
         try:
-            if phone.calling == "enabled":
-                sip_cred = utils.call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/settings?include_sip_credentials=true")
+            if phone.calling == "enabled" and phone.sip_status == "enabled":
+                sip_cred =utils.call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/settings?include_sip_credentials=true")
                 calling_data = sip_cred.get("calling", {})
                 sip_servers = calling_data.get("sip", {}).get("servers", [])
 
@@ -666,14 +795,14 @@ def fallback_subscription(waba_id, primary_app_id, fallback_app_id, subscribe=Tr
 
 @shared_task(queue='waba', **RETRY_KWARGS)
 def delete_template(template_id, owner_id=None):
-    template = Template.objects.filter(id=template_id).first()
+    template = Template.objects.select_related("waba").filter(id=template_id).first()
     if not template:
         return {
             "status": "not_found",
             "template_id": template_id,
         }
 
-    if owner_id and template.owner_id != owner_id:
+    if owner_id and template.waba.owner_id != owner_id:
         raise Exception(f"Template {template_id} does not belong to user {owner_id}")
 
     remote_result = utils.delete_template_remote(template)
@@ -749,3 +878,91 @@ def send_ctwa_conversion(ctwa_id, event="Purchase", custom_data=None):
         raise
     except Exception:
         raise
+
+
+@shared_task(queue='waba', **RETRY_KWARGS)
+def prepare_code_message(phone_id, code, recipient_field, crm_echo, uploaded_media=None):
+    from separator.waba.models import Interactive
+    from separator.waba.outbound import parse_interactive_code, parse_template_code
+
+    phone = Phone.objects.select_related("waba", "knot").get(id=phone_id)
+    try:
+        if code.startswith("template+"):
+            media_header = False
+            if uploaded_media:
+                template_id = code.split("+", 2)[1]
+                template = Template.objects.filter(id=template_id).first()
+                media_header = bool(template) and template.header_format == uploaded_media["type"].upper()
+                if media_header:
+                    code_parts = code.split("+", 2)
+                    if len(code_parts) > 2:
+                        params = [item for item in code_parts[2].split("|") if not item.strip().startswith("file_link:")]
+                        code = "+".join(code_parts[:2]) + ("+" + "|".join(params) if params else "")
+            content = parse_template_code(code, phone=phone)
+        elif code.startswith("interactive+"):
+            media_header = bool(uploaded_media) and Interactive.objects.filter(
+                id=code.split("+", 2)[1], type__in={"button", "cta_url"},
+            ).exists()
+            content = parse_interactive_code(code, phone=None if media_header else phone)
+        else:
+            raise ValueError("Invalid message code")
+    except TRANSIENT_ERRORS:
+        raise
+    except Exception as exc:
+        _echo_to_crm(phone, dict(crm_echo), str(exc))
+        return None
+
+    followup = None
+    if uploaded_media:
+        media_type = uploaded_media["type"]
+        media = {"id": uploaded_media["id"]}
+        if media_type == "document":
+            media["filename"] = uploaded_media["filename"]
+        attachment = {"url": uploaded_media["url"], "name": uploaded_media["filename"]}
+        if media_header:
+            echo = dict(crm_echo)
+            echo["attachments"] = [attachment]
+            crm_echo = echo
+            if content["type"] == "template":
+                components = content["template"].setdefault("components", [])
+                components.insert(0, {"type": "header", "parameters": [{"type": media_type, media_type: media}]})
+            else:
+                content["interactive"]["header"] = {"type": media_type, media_type: media}
+        else:
+            file_echo = dict(crm_echo)
+            file_echo["text"] = uploaded_media["echo_text"]
+            file_echo["attachments"] = [attachment]
+            followup = {
+                "message": {"messaging_product": "whatsapp", **recipient_field, "type": media_type, media_type: media},
+                "crm_echo": file_echo,
+            }
+
+    message = {"messaging_product": "whatsapp", **recipient_field, **content}
+    return send_phone_message.delay(phone_id, message, crm_echo=crm_echo, followup=followup).id
+
+
+@shared_task(queue='waba', **RETRY_KWARGS)
+def finish_web_call(call_id):
+    """A softphone call is over: announce it to subscribers once (separator.waba.softphone.finish)."""
+    from .softphone import finish
+
+    return finish(call_id)
+
+
+@shared_task(queue='waba', **RETRY_KWARGS)
+def check_web_call_alive(call_id):
+    """A softphone closed during an answered call: end the call if no softphone holds it any more."""
+    from .softphone import drop_if_lost
+
+    result = drop_if_lost(call_id)
+    if result["status"] == "terminated":
+        finish_web_call.delay(call_id)
+    return result
+
+
+@shared_task(queue='waba', **RETRY_KWARGS)
+def ring_web_call_all(call_id):
+    """The operators who rang first did not answer in time (separator.waba.softphone.ring_all)."""
+    from .softphone import ring_all
+
+    return ring_all(call_id)

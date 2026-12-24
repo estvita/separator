@@ -2,17 +2,20 @@
 {% load i18n %}
 
 {% block content %}
-<script>
-if (window.top !== window.self) {
-    window.open("{{ auth_link|safe }}", "_blank");
-} else {
-    window.location = "{{ auth_link|safe }}";
-}
-</script>
+{{ auth_link|json_script:"olx-auth-link" }}
 <p>{% trans "If you were not redirected," %}
-    <button type="button" class="btn btn-primary" onclick="window.open('{{ auth_link|safe }}', '_blank')">
+    <button type="button" class="btn btn-primary" id="olx-auth-open">
         {% trans "Click here" %}
     </button>
 </p>
-<p><a href="/olx/accounts/">{% trans "Return to application" %}</a></p>
+<p><a href="{% url 'olx-accounts' %}">{% trans "Return to application" %}</a></p>
+<script nonce="{{ csp_nonce }}">
+const authLink = JSON.parse(document.getElementById("olx-auth-link").textContent);
+document.getElementById("olx-auth-open").addEventListener("click", () => window.open(authLink, "_blank"));
+if (window.top !== window.self) {
+    window.open(authLink, "_blank");
+} else {
+    window.location = authLink;
+}
+</script>
 {% endblock %}

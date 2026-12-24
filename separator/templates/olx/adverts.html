@@ -227,7 +227,7 @@
 {% endblock content %}
 
 {% block inline_javascript %}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     (() => {
       const selects = {
         category: document.getElementById("id_category"),

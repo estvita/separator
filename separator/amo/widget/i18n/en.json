@@ -1,0 +1,37 @@
+{
+  "widget": {
+    "name": "separator.biz — WhatsApp calls",
+    "short_description": "WhatsApp Business calls and chats in Kommo",
+    "description": "The integration is installed. Open its settings and choose a WhatsApp number: on the “Messages” tab to bring chats into Kommo, and on the “Calls” tab to answer calls in the browser. Allow the browser to use the microphone. Instructions: https://separator.biz/docs/",
+    "tour_description": "Connect your WhatsApp Business number (Cloud API) to Kommo. Customer messages arrive in Kommo chats, and managers reply from the lead card. Incoming WhatsApp calls are answered right in the browser: a pop-up call card, talking without a phone, call recording and a call log in the contact card. A call can go to the responsible manager first, then to everyone. Requires a WhatsApp Business number connected in your separator.biz account.",
+    "call_action": "Call on WhatsApp"
+  },
+  "phone": {
+    "incoming": "Incoming WhatsApp call",
+    "answer": "Answer",
+    "decline": "Decline",
+    "hangup": "Hang up",
+    "connecting": "Connecting…",
+    "in_call": "In call",
+    "taken": "The call was answered by a colleague",
+    "failed": "Could not answer the call",
+    "no_mic": "No microphone access",
+    "outgoing": "Outgoing WhatsApp call",
+    "from_line": "From number",
+    "call": "Call",
+    "cancel": "Cancel",
+    "calling": "Calling…",
+    "busy": "A call is already in progress",
+    "no_permission": "The client has not allowed calls from your business",
+    "limit": "WhatsApp call limit exceeded",
+    "rejected": "The client declined the call",
+    "dial_failed": "Could not place the call",
+    "no_lines": "No WhatsApp number for calls: connect a number in the integration settings",
+    "expired": "The calls subscription for this number has expired"
+  },
+  "settings": {
+    "note": "Comment (optional)",
+    "connecting": "Connecting the integration…",
+    "failed": "Could not load the settings. Reload the page"
+  }
+}

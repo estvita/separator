@@ -1,0 +1,4 @@
+# Snapshot of the released state. Rewritten only during release preparation (docs/compatibility.md).
+config/settings/base.py DATABASE_URL
+config/settings/base.py SALT_KEY
+config/settings/local.py CSRF_TRUSTED_ORIGINS

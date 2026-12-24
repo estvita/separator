@@ -3,6 +3,7 @@ import redis
 import uuid
 import base64
 from requests.exceptions import RequestException
+from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -10,7 +11,8 @@ from django.db.models import Count, Q, F
 from django.utils import timezone
 from django.conf import settings
 from django.utils.translation import gettext as _
-import separator.bitrix.utils as bitrix_utils
+from separator.knot import lines as knot_lines
+from separator.knot import search as knot_search
 
 from separator.decorators import login_message_required, user_message
 
@@ -25,73 +27,56 @@ LINK_TTL = 60 * 60 * 24
 @login_message_required(code="waweb")
 def wa_sessions(request):
     connector_service = "waweb"
-    portals, instances, lines = bitrix_utils.get_instances(request, connector_service)
-    b24_data = request.session.get('b24_data')
-    selected_portal = None
-    if b24_data:
-        member_id = b24_data.get("member_id")
-        if member_id:
-            selected_portal = portals.filter(member_id=member_id).first()
-    if selected_portal:
-        sessions = Session.objects.filter(
-            Q(line__portal=selected_portal) | Q(owner=request.user, line__isnull=True)
-        )
-        lines = lines.filter(portal=selected_portal)
-        instances = instances.filter(portal=selected_portal)
-    else:
-        sessions = Session.objects.filter(
-            Q(line__portal__in=portals) | Q(owner=request.user)
-        )
+    portals, instances, lines = knot_lines.available(request, connector_service)
+    sessions = (
+        Session.objects.filter(Q(knot__line__portal__in=portals) | Q(owner=request.user))
+        .select_related("knot", "knot__line", "knot__line__portal", "knot__line__connector")
+        .order_by("phone", "id")
+    )
+    page_obj, q, free = knot_search.channel_page(request, sessions, ("phone", "session", "instanceId"))
 
     if not instances:
         user_message(request, "waweb_install")
     
-    if request.method == "POST":
-        # days поле
-        days = request.POST.get('days')
-        if days:
-            request.session['waweb_days'] = days
-        if "filter_portal_id" in request.POST:
-            filter_portal_id = request.POST.get("filter_portal_id")
-            if filter_portal_id == "all":
-                request.session.pop('b24_data', None)
-            else:
-                portal = portals.filter(id=filter_portal_id).first()
-                if portal:
-                    request.session['b24_data'] = {"member_id": portal.member_id}
-            return redirect('waweb')
-        session_id = request.POST.get("session_id")
-        line_id = request.POST.get("line_id")
-        phone = get_object_or_404(Session, id=session_id)
-        if not phone.phone:
-            messages.error(request, _("You must connect WhatsApp first."))
-            return redirect('waweb')
-        try:
-            bitrix_utils.connect_line(request, line_id, phone, connector_service)
-        except Exception as e:
-            messages.error(request, str(e))
-
-    days = request.session.get('waweb_days', 7)
-    try:
-        days = int(days)
-    except Exception:
-        days = 7
-    expire_notif_dt = timezone.now() + timezone.timedelta(days=days)
-
-    for session in sessions:
+    for session in page_obj:
         session.show_link = session.status == "open"
-        session.expiring_soon = session.date_end and session.date_end <= expire_notif_dt
 
     return render(
         request, 'waweb/wa_sessions.html', {
-            "sessions": sessions,
-            "instances": instances,
-            "wa_lines": lines,
-            "days": days,
-            "portals": portals,
-            "selected_portal_id": selected_portal.id if selected_portal else "all",
+            "page_obj": page_obj,
+            "q": q,
+            "free": free,
         }
     )
+
+
+@login_message_required(code="waweb")
+def session_detail(request, pk):
+    portals, instances, lines = knot_lines.available(request, "waweb")
+    session = get_object_or_404(
+        Session.objects.filter(Q(knot__line__portal__in=portals) | Q(owner=request.user))
+        .select_related("knot__line__portal", "knot__line__connector")
+        .distinct(),
+        pk=pk,
+    )
+    if request.method == "POST" and request.POST.get("action") == "link_line":
+        if not session.phone:
+            messages.error(request, _("You must connect WhatsApp first."))
+        else:
+            try:
+                knot_lines.connect(request, request.POST.get("line_id"), session, "waweb", portals=portals)
+            except Exception as e:
+                messages.error(request, str(e))
+        return redirect("waweb-session", pk=session.pk)
+
+    return render(request, "knot/channel_detail.html", {
+        "title": _("WhatsApp Web number") + f": {session.phone or session.session}",
+        "info": f"Session: {session.session} | {_('Status')}: {session.status or '-'}",
+        "knot": session.knot,
+        "lines": lines,
+        "instances": instances,
+        "back_url": reverse("waweb"),
+    })
 
 
 def get_available_server():
@@ -271,8 +256,8 @@ def share_qr(request, public_id):
 def send_message_view(request, session_id):
     session = get_object_or_404(Session, session=session_id, owner=request.user)
 
-    if session.date_end and timezone.now() > session.date_end:
-        messages.error(request, _('Your tariff expired on %(date)s') % {'date': session.date_end})
+    if session.knot.date_end and timezone.now() > session.knot.date_end:
+        messages.error(request, _('Your tariff expired on %(date)s') % {'date': session.knot.date_end})
         return redirect('waweb')
 
     if request.method == "POST":

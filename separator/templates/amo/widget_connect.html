@@ -1,0 +1,394 @@
+{% load i18n static %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'ru' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>separator.biz</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+  <style>
+    html { background: transparent; }
+    body { padding: 14px 16px; border-radius: 6px; }
+    .entrance { max-width: 360px; }
+  </style>
+</head>
+<body>
+  {% comment %}
+  Not linked yet, the ways to sign in of the site as on its login page: choose (messengers, then email), messenger
+  (the code page of the site), login (email and password), code (2FA). Sign-up as on the site sign-up page: signup
+  (messengers, then email), then messenger, or form (email link) and sent. Every form carries the frame token: the frame has no cookies.
+  {% endcomment %}
+  {% if state == "expired" %}
+    <p class="text-danger">{% trans "The session has expired. Close and reopen the application window." %}</p>
+  {% elif state == "linked" %}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="text-muted small">{% blocktrans %}Linked to {{ email }}{% endblocktrans %}</span>
+      <div class="d-flex gap-2">
+        <form method="POST" action="{% url 'amo:login' %}" target="_blank">
+          <input type="hidden" name="token" value="{{ token }}">
+          <button type="submit" class="btn btn-sm btn-outline-primary">{% trans "Cabinet" %}</button>
+        </form>
+        <form method="POST">
+          <input type="hidden" name="token" value="{{ token }}">
+          <input type="hidden" name="action" value="logout">
+          <button type="submit" class="btn btn-sm btn-outline-secondary">{% trans "Sign out" %}</button>
+        </form>
+      </div>
+    </div>
+    {% if message %}<div class="alert alert-success py-2">{{ message }}</div>{% endif %}
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+
+    {% if view == "phone" and phone %}
+      <p class="mb-2"><a href="#" data-nav="tab=calls">&larr; {% trans "Calls" %}</a></p>
+      <h5 class="mb-1">{{ phone.phone }}</h5>
+      {% if route and phone.call_dest == "amo" %}
+        <p class="text-muted small">{% blocktrans with domain=route.installation.account.domain %}Calls go to {{ domain }}{% endblocktrans %}</p>
+        {% include "amo/_route_settings.html" with route=route can_edit=True widget_token=token %}
+      {% else %}
+        <p>{% trans "Calls of this number do not go to amoCRM yet. Connect it in the list of numbers first." %}</p>
+      {% endif %}
+    {% elif service == "olx" %}
+      <h5>{% trans "OLX accounts" %}</h5>
+      {% if olx_accounts %}
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr><th>{% trans "Account" %}</th><th>{% trans "Subscription until" %}</th><th>{% trans "Messages" %}</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for item in olx_accounts %}
+              <tr>
+                <td>{{ item.label }}</td>
+                <td class="small {% if item.is_expired %}text-danger{% endif %}">{{ item.date_end|date:"d.m.Y"|default:"—" }}</td>
+                <td>
+                  {% if item.line %}
+                    <span class="small">Bitrix24: {{ item.line.name }}</span>
+                  {% else %}
+                    <select name="chat_installation" form="olx-{{ item.pk }}" class="form-select form-select-sm">
+                      <option value="">{% trans "Disabled" %}</option>
+                      {% for account in chat_accounts %}
+                        <option value="{{ account.pk }}" {% if item.amo_source.installation_id == account.pk %}selected{% endif %}>{{ account.account.domain }}</option>
+                      {% endfor %}
+                    </select>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if not item.line %}
+                  <form method="POST" id="olx-{{ item.pk }}">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <input type="hidden" name="action" value="chat">
+                    <input type="hidden" name="account" value="{{ item.pk }}">
+                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">{% trans "Save" %}</button>
+                  </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="text-muted">{% trans "You don't have OLX accounts yet." %}</p>
+      {% endif %}
+    {% else %}
+      {% if telephony %}
+      <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if tab == 'messages' %}active{% endif %}" href="#" data-nav="tab=messages">{% trans "Messages" %}</a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'calls' %}active{% endif %}" href="#" data-nav="tab=calls">{% trans "Calls" %}</a></li>
+      </ul>
+      {% endif %}
+      {% if tab == "calls" %}
+        {% if phones %}
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr><th>{% trans "Number" %}</th><th>{% trans "Calls paid until" %}</th><th>{% trans "amoCRM account" %}</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for item in phones %}
+                <tr>
+                  <td><a href="#" data-nav="tab=calls&amp;view=phone&amp;phone={{ item.pk }}">{{ item.phone }}</a></td>
+                  <td class="small {% if item.calls_expired %}text-danger{% endif %}">{{ item.calls_date_end|date:"d.m.Y"|default:"—" }}</td>
+                  <td>
+                    <select name="installation" form="call-{{ item.pk }}" class="form-select form-select-sm">
+                      <option value="">{% trans "Disabled" %}</option>
+                      {% for account in accounts %}
+                        <option value="{{ account.pk }}" {% if item.call_dest == "amo" and item.amo_route.installation_id == account.pk %}selected{% endif %}>{{ account.account.domain }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td>
+                    <form method="POST" id="call-{{ item.pk }}">
+                      <input type="hidden" name="token" value="{{ token }}">
+                      <input type="hidden" name="tab" value="calls">
+                      <input type="hidden" name="action" value="connect">
+                      <input type="hidden" name="phone" value="{{ item.pk }}">
+                      <button type="submit" class="btn btn-sm btn-primary text-nowrap">{% trans "Save" %}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="text-muted">{% trans "You don't have WhatsApp Cloud numbers yet." %}</p>
+          <form method="POST" action="{% url 'amo:login' %}" target="_blank">
+            <input type="hidden" name="token" value="{{ token }}">
+            <input type="hidden" name="to" value="waba">
+            <button type="submit" class="btn btn-sm btn-primary">{% trans "Add number" %}</button>
+          </form>
+        {% endif %}
+      {% else %}
+        {% if all_phones %}
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr><th>{% trans "Number" %}</th><th>{% trans "Subscription until" %}</th><th>{% trans "amoCRM account" %}</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for item in all_phones %}
+                <tr>
+                  <td>{{ item.phone|default:item.phone_id }}</td>
+                  <td class="small {% if item.knot.is_expired %}text-danger{% endif %}">{{ item.knot.date_end|date:"d.m.Y"|default:"—" }}</td>
+                  <td>
+                    {% if item.knot.line %}
+                      <span class="small">Bitrix24: {{ item.knot.line.name }}</span>
+                    {% else %}
+                      <select name="chat_installation" form="chat-{{ item.pk }}" class="form-select form-select-sm">
+                        <option value="">{% trans "Disabled" %}</option>
+                        {% for account in chat_accounts %}
+                          <option value="{{ account.pk }}" {% if item.knot.amo_source.installation_id == account.pk %}selected{% endif %}>{{ account.account.domain }}</option>
+                        {% endfor %}
+                      </select>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if not item.knot.line %}
+                    <form method="POST" id="chat-{{ item.pk }}">
+                      <input type="hidden" name="token" value="{{ token }}">
+                      <input type="hidden" name="tab" value="messages">
+                      <input type="hidden" name="action" value="connect">
+                      <input type="hidden" name="phone" value="{{ item.pk }}">
+                      <button type="submit" class="btn btn-sm btn-primary text-nowrap">{% trans "Save" %}</button>
+                    </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            {% if default_source %}
+              <tfoot>
+                <tr>
+                  <td colspan="2"><label class="m-0 text-body" for="default-source">{% trans "Default number" %}</label></td>
+                  <td>
+                    <select class="form-select form-select-sm" id="default-source" name="default_source" form="default-source-form" {% if not chat_sources %}disabled{% endif %}>
+                      {% if default_source not in chat_sources %}<option value="" selected>{{ default_source.name }}</option>{% endif %}
+                      {% for source in chat_sources %}
+                        <option value="{{ source.pk }}" {% if source.pk == default_source.pk %}selected{% endif %}>{{ source.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td>
+                    {% if chat_sources %}
+                    <form method="POST" id="default-source-form">
+                      <input type="hidden" name="token" value="{{ token }}">
+                      <input type="hidden" name="tab" value="messages">
+                      <input type="hidden" name="action" value="default_source">
+                      <button type="submit" class="btn btn-sm btn-primary text-nowrap">{% trans "Save" %}</button>
+                    </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              </tfoot>
+            {% endif %}
+          </table>
+          {% if default_source %}
+            <p class="text-muted small mt-1">{% trans "A manager message sent in amoCRM through a source of no number goes out from this number." %}</p>
+          {% endif %}
+        {% else %}
+          <p class="text-muted">{% trans "You don't have WhatsApp Cloud numbers yet." %}</p>
+          <form method="POST" action="{% url 'amo:login' %}" target="_blank">
+            <input type="hidden" name="token" value="{{ token }}">
+            <input type="hidden" name="to" value="waba">
+            <button type="submit" class="btn btn-sm btn-primary">{% trans "Add number" %}</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  {% elif state == "sent" %}
+    <h5>{% trans "Check your email" %}</h5>
+    <p>{% blocktrans %}We sent a link to {{ email }}. Open it to finish connecting {{ domain }} to separator.biz.{% endblocktrans %}</p>
+    <p class="text-muted small" id="waiting"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% trans "Waiting for confirmation…" %}</p>
+    <form method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="email" value="{{ email }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <button type="submit" class="btn btn-primary">{% trans "Send again" %}</button>
+    </form>
+  {% elif state == "choose" %}
+    <h5 class="mb-3">{% trans "Sign in to separator.biz" %}</h5>
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+    <p>{% trans "Choose how to sign in:" %}</p>
+    {% include "amo/_frame_methods.html" with kind="login" %}
+    <form method="post" class="mt-3">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="signup">
+      <input type="hidden" name="email" value="{{ email }}">
+      <input type="hidden" name="name" value="{{ name }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <span class="text-muted small">{% trans "No account yet?" %}</span> <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">{% trans "Sign up" %}</button>
+    </form>
+  {% elif state == "signup" %}
+    <h5 class="mb-3">{% trans "Connect to separator.biz" %}</h5>
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+    <p>{% trans "Choose how to sign up:" %}</p>
+    {% include "amo/_frame_methods.html" with kind="signup" %}
+    <form method="post" class="mt-3">
+      <input type="hidden" name="token" value="{{ token }}">
+      <span class="text-muted small">{% trans "Already have an account?" %}</span> <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">{% trans "Sign in" %}</button>
+    </form>
+  {% elif state == "messenger" %}
+    <h5 class="mb-3">{% trans "Sign in with a messenger" %}</h5>
+    {% include "account/_messenger_code.html" %}
+    <form method="post" class="mt-3">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit" class="btn btn-link btn-sm p-0">{% trans "Other ways to sign in" %}</button>
+    </form>
+  {% elif state == "login" %}
+    <h5 class="mb-3">{% trans "Sign in to separator.biz" %}</h5>
+    <form method="post" class="entrance">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="password">
+      <input type="hidden" name="name" value="{{ name }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <div class="mb-2">
+        <label class="form-label" for="email">Email</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ email }}" autocomplete="username" required>
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="password">{% trans "Password" %}</label>
+        <input type="password" class="form-control{% if error %} is-invalid{% endif %}" id="password" name="password" autocomplete="current-password" required {% if email %}autofocus{% endif %}>
+        {% if error %}<div class="invalid-feedback d-block">{{ error }}</div>{% endif %}
+      </div>
+      <button type="submit" class="btn btn-primary">{% trans "Sign in" %}</button>
+    </form>
+    <p class="small mt-3 mb-1"><a href="{% url 'account_reset_password' %}" target="_blank" rel="noopener">{% trans "Forgot password?" %}</a></p>
+    <form method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="signup">
+      <input type="hidden" name="email" value="{{ email }}">
+      <input type="hidden" name="name" value="{{ name }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <span class="text-muted small">{% trans "No account yet?" %}</span> <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">{% trans "Sign up" %}</button>
+    </form>
+    {% if channels.any %}
+      <form method="post" class="mt-1">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button type="submit" class="btn btn-link btn-sm p-0">{% trans "Other ways to sign in" %}</button>
+      </form>
+    {% endif %}
+  {% elif state == "code" %}
+    <h5>{% trans "Two-factor authentication" %}</h5>
+    <p class="text-muted small">{% trans "Enter the code from your authenticator app or a recovery code." %}</p>
+    <form method="post" class="entrance">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="step" value="code">
+      <input type="hidden" name="mfa" value="{{ mfa }}">
+      <input type="hidden" name="email" value="{{ email }}">
+      <input type="hidden" name="name" value="{{ name }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <div class="mb-2">
+        <label class="form-label" for="code">{% trans "Code" %}</label>
+        <input type="text" class="form-control{% if error %} is-invalid{% endif %}" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+        {% if error %}<div class="invalid-feedback d-block">{{ error }}</div>{% endif %}
+      </div>
+      <button type="submit" class="btn btn-primary">{% trans "Confirm" %}</button>
+    </form>
+    <form method="post" class="mt-2">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit" class="btn btn-link btn-sm p-0">{% trans "Back" %}</button>
+    </form>
+  {% else %}
+    <h5>{% trans "Connect to separator.biz" %}</h5>
+    <p class="text-muted small">{% trans "Enter your email and phone: we will send a link that creates or opens your separator.biz account and links this amoCRM account to it." %}</p>
+    <form method="post" class="entrance">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="name" value="{{ name }}">
+      <div class="mb-2">
+        <label class="form-label" for="email">Email</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ email }}" required>
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="phone">{% trans "Phone" %}</label>
+        <input type="tel" class="form-control" id="phone" name="phone" value="{{ phone }}" placeholder="+77071234567" required>
+      </div>
+      {% if error %}<p class="text-danger small mb-2">{{ error }}</p>{% endif %}
+      <button type="submit" class="btn btn-primary">{% trans "Sign up" %}</button>
+    </form>
+    <form method="post" class="mt-2">
+      <input type="hidden" name="token" value="{{ token }}">
+      <span class="text-muted small">{% trans "Already have an account?" %}</span> <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">{% trans "Sign in" %}</button>
+    </form>
+    {% if channels.any %}
+      <form method="post" class="mt-1">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="step" value="signup">
+        <input type="hidden" name="email" value="{{ email }}">
+        <input type="hidden" name="name" value="{{ name }}">
+        <input type="hidden" name="phone" value="{{ phone }}">
+        <button type="submit" class="btn btn-link btn-sm p-0">{% trans "Other ways to sign up" %}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+  {% if token %}<form method="POST" id="nav"><input type="hidden" name="token" value="{{ token }}"></form>{% endif %}
+  {% if state == "messenger" %}<script nonce="{{ csp_nonce }}" src="{% static 'js/messenger_login.js' %}"></script>{% endif %}
+  <script nonce="{{ csp_nonce }}">
+    // Moving between tabs and numbers: a POST with the frame token, which never goes into a URL.
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest("[data-nav]");
+      if (!link) return;
+      e.preventDefault();
+      var form = document.getElementById("nav");
+      new URLSearchParams(link.getAttribute("data-nav")).forEach(function (value, key) {
+        var input = document.createElement("input");
+        input.type = "hidden";
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+      });
+      form.submit();
+    });
+    // Let the widget size the frame to the content.
+    function reportHeight() {
+      parent.postMessage({separatorFrameHeight: Math.ceil(document.body.getBoundingClientRect().height)}, "*");
+    }
+    window.addEventListener("load", reportHeight);
+    window.addEventListener("resize", reportHeight);
+    {% if state == "sent" %}
+    // Waiting for the email link: once it is confirmed (usually in another tab) open the settings by itself.
+    (function () {
+      var timer = setInterval(check, 5000), done = false;
+      function check() {
+        if (done) return;
+        var body = new URLSearchParams({token: "{{ token|escapejs }}"});
+        fetch("{% url 'amo:widget-linked' %}", {method: "POST", body: body})
+          .then(function (resp) {
+            if (resp.status === 403) { stop(); return null; }
+            return resp.ok ? resp.json() : null;
+          })
+          .then(function (data) {
+            if (data && data.linked && !done) { stop(); document.getElementById("nav").submit(); }
+          })
+          .catch(function () {});
+      }
+      function stop() {
+        done = true;
+        clearInterval(timer);
+        document.getElementById("waiting").remove();
+        reportHeight();
+        document.removeEventListener("visibilitychange", onVisible);
+        window.removeEventListener("focus", check);
+      }
+      function onVisible() { if (!document.hidden) check(); }
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", check);
+    })();
+    {% endif %}
+  </script>
+</body>
+</html>

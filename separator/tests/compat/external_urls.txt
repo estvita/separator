@@ -1,0 +1,66 @@
+# URLs called from outside: external systems, the PBX, the amo widget, browsers with old JS.
+# Never rename or remove them while the previous release runs and external systems are not re-registered
+# (docs/compatibility.md, "External URLs and API"). Removal: a "removing" item with url in
+# docs/compat-pending.toml; the line is deleted here during release preparation.
+#
+# Format: <kind> <path>  # who calls
+#   http         — HTTP, checked with django.urls.resolve
+#   http-vendor  — HTTP, only with separator.home (config.settings.vendor)
+#   ws           — WebSocket, checked against separator/waba/routing.py and separator/asterx/routing.py
+# Path parameters are replaced with sample values. {HEALTH_CHECK_TOKEN} comes from settings.
+
+# Bitrix24
+http /api/bitrix/  # portal event handlers (event.bind, imconnector)
+http /api/bitrix/sms/  # SMS provider (messageservice.sender.add)
+http /api/bitrix/bizproc/  # business process robots (bizproc.robot.add)
+http /app-install/  # app installation
+http /app-settings/  # app page inside the portal
+http /placement/  # placements (placement.bind)
+http /bitrix/link/x/  # portal linking links already given to users
+
+# WhatsApp Business (Meta)
+http /api/waba/  # Meta app webhook
+http /api/waba/partner/1/x  # partner apps: Graph API proxy
+http /api/waba/partner/1  # partner apps: Graph API proxy (object)
+http /waba/callback/  # Facebook Login OAuth redirect_uri in the Meta app settings
+http /waba/popup-callback/  # Embedded Signup redirect_uri in the Meta app settings
+http /media/temp/  # files passed to Bitrix24 and amoCRM by link: temp files and channel media (WABA, Telegram)
+
+# Channels
+http /api/waweb/  # WhatsApp Web gateway events
+http /api/telegram/  # Telegram setWebhook
+http /api/olx/authorization/  # OLX OAuth redirect_uri
+
+# amoCRM
+http /api/amo/  # Chats API hook and integration disconnect hook
+http /amo/oauth/x/  # integration OAuth redirect_uri
+http /amo/widget/session/  # widget
+http /amo/widget/connect/  # widget
+http /amo/widget/linked/  # widget
+http /amo/widget/ticket/  # widget
+http /amo/calls/00000000-0000-0000-0000-000000000000/recording/  # widget: call recording upload
+http /waba/phone/  # softphone page: links in CRMs, the Twenty app frame
+http /waba/phone/api/session/  # softphone page script
+http /waba/phone/api/calls/00000000-0000-0000-0000-000000000000/recording/  # softphone page: call recording upload
+http /waba/phone/api/recording/  # call recording links given to CRMs
+ws /ws/waba/phone/  # softphone: page, amoCRM widget
+
+# PBX
+http /api/asterx/refresh_token/  # PBX: token refresh
+http /api/ext/check_status/  # PBX: number status
+ws /ws/asterx/  # PBX
+
+# Service
+http /api/auth-token/  # DRF token for external clients
+http-vendor /health/{HEALTH_CHECK_TOKEN}/  # origin health check by the Cloudflare load balancer
+http-vendor /api/v3/  # Wagtail API: content editing through MCP
+http-vendor /billing/placement/  # billing placement in Bitrix24
+http-vendor /mcp/  # MCP server
+# Twenty app sends operator replies through this endpoint.
+http /api/twenty/send/  # Twenty app
+http /api/twenty/read/  # Twenty app
+http /api/twenty/templates/  # Twenty app
+http /api/twenty/connect/status/  # Twenty app
+http /api/twenty/phone/ticket/  # Twenty app: softphone link
+http /api/twenty/phone/dial/  # Twenty app: the open softphone calls a clicked number
+http /twenty/  # Separator customer CRM setup page

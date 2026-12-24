@@ -14,18 +14,17 @@ import socket
 from urllib.parse import urljoin, urlparse, urlencode
 from datetime import datetime
 
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.conf import settings
-from celery import shared_task, chain
+from django.http import Http404
+from celery import shared_task
 
-from separator.users.models import Message
-from separator.bitrix.models import Line
-import separator.bitrix.tasks as bitrix_tasks
-import separator.bitrix.utils as bitrix_utils
+from separator.knot import crm as knot_crm
+from separator.knot import media as knot_media
+from separator.waba import login as waba_login
 
-from separator.waba.bot import bot_processor
 from separator.waba.retry import RETRY_KWARGS, TRANSIENT_ERRORS
 
 from .models import (
@@ -36,11 +35,7 @@ from .models import (
     Event,
     Error,
     Ctwa,
-    Bot,
-    TemplateComponent,
-    TemplateComponentButton,
-    TemplateComponentNamedParam,
-    TemplateComponentPositionalParam,
+    MEDIA_FORMATS,
     TemplateBroadcastRecipient,
     TemplateBroadcast,
 )
@@ -89,7 +84,7 @@ def validate_media_url(url):
 
 
 def request_media_url(url, *, method="GET", timeout=20):
-    for _ in range(6):
+    for _attempt in range(6):
         validate_media_url(url)
         response = requests.request(
             method, url, timeout=timeout, stream=True, allow_redirects=False,
@@ -187,51 +182,6 @@ def is_retry_enabled_for_error(data):
     return True if error_obj is None else error_obj.retry
 
 
-def _media_cache_key(phone, kind, value):
-    if not phone or not phone.phone_id or not value:
-        return None
-    if isinstance(value, bytes):
-        value_hash = hashlib.sha256(value).hexdigest()
-    else:
-        value_hash = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
-    return f"waba_media:{phone.phone_id}:{kind}:{value_hash}"
-
-
-def get_cached_media_id_for_phone(phone, source_url=None, file_content=None):
-    cache_key = _media_cache_key(phone, "url", source_url) if source_url else _media_cache_key(phone, "content", file_content)
-    if not cache_key:
-        return None
-    try:
-        cached_id = redis_client.get(cache_key)
-        return cached_id.decode("utf-8") if cached_id else None
-    except Exception:
-        return None
-
-
-def cache_media_id_for_phone(phone, media_id, source_url=None, file_content=None):
-    # Meta media IDs are temporary, so keep the cache below the expected media lifetime.
-    if not media_id:
-        return
-    for cache_key in (
-        _media_cache_key(phone, "url", source_url),
-        _media_cache_key(phone, "content", file_content),
-    ):
-        if not cache_key:
-            continue
-        try:
-            redis_client.set(cache_key, media_id, ex=29 * 24 * 60 * 60)
-        except Exception:
-            pass
-
-
-TEMPLATE_COMPONENT_PREFETCHES = (
-    "components__named_params",
-    "components__positional_params",
-    "components__buttons__named_params",
-    "components__buttons__positional_params",
-)
-
-
 def build_embedded_signup_link(request, user, partner_app=None):
     app, request_id, domain, extras = create_embedded_signup_request(request, user, partner_app=partner_app)
     params = {
@@ -298,63 +248,38 @@ def create_embedded_signup_request(request, user, partner_app=None):
     return app, request_id, domain, extras
 
 
-def prefetch_template_components(queryset):
-    if hasattr(queryset, "prefetch_related"):
-        existing = set(getattr(queryset, "_prefetch_related_lookups", ()) or ())
-        missing = tuple(item for item in TEMPLATE_COMPONENT_PREFETCHES if item not in existing)
-        return queryset.prefetch_related(*missing) if missing else queryset
-    return queryset
-
-
-def _sort_by(*fields):
-    return lambda item: tuple(getattr(item, field) for field in fields)
-
-
 def serialize_templates_for_frontend(templates, stringify_ids=False):
+    """Templates for the send forms; the ids of components and buttons are their indexes, as the form fields name them."""
     data = []
-    for template in prefetch_template_components(templates):
-        components_data = []
-        components = sorted(template.components.all(), key=_sort_by("index", "id"))
-        for component in components:
-            buttons_data = []
-            buttons = sorted(component.buttons.all(), key=_sort_by("index", "id"))
-            for button in buttons:
-                buttons_data.append({
-                    "id": button.id,
-                    "type": button.type,
-                    "index": button.index,
-                    "named_params": [
-                        {"name": p.name}
-                        for p in sorted(button.named_params.all(), key=_sort_by("id"))
-                    ],
-                    "positional_params": [
-                        {"position": p.position}
-                        for p in sorted(button.positional_params.all(), key=_sort_by("position", "id"))
-                    ],
-                })
-            components_data.append({
-                "id": component.id,
-                "type": component.type,
-                "format": component.format,
-                "index": component.index,
-                "text": component.text,
-                "named_params": [
-                    {"name": p.name}
-                    for p in sorted(component.named_params.all(), key=_sort_by("id"))
+    for template in templates:
+        components = [
+            {
+                "id": part["index"],
+                "type": part["type"],
+                "format": part["format"],
+                "index": part["index"],
+                "text": part["text"],
+                "named_params": [{"name": name} for name, _example in part["named"]],
+                "positional_params": [{"position": position} for position in range(1, len(part["positional"]) + 1)],
+                "buttons": [
+                    {
+                        "id": button["index"],
+                        "type": button["type"],
+                        "index": button["index"],
+                        "named_params": [],
+                        "positional_params": [{"position": 1}] if button["dynamic"] else [],
+                    }
+                    for button in part["buttons"]
                 ],
-                "positional_params": [
-                    {"position": p.position}
-                    for p in sorted(component.positional_params.all(), key=_sort_by("position", "id"))
-                ],
-                "buttons": buttons_data,
-            })
-        template_id = str(template.id) if stringify_ids else template.id
+            }
+            for part in template.parts
+        ]
         data.append({
-            "id": template_id,
+            "id": str(template.id) if stringify_ids else template.id,
             "label": f"{template.name} ({template.lang})",
             "widget_label": f"{template.name} ({template.category.lower()}, {template.lang})",
             "lang": template.lang,
-            "components": components_data,
+            "components": components,
         })
     return data
 
@@ -403,6 +328,76 @@ def call_api(app: App=None, waba: Waba=None, endpoint: str=None, method="get", p
         raise
 
 
+WABA_STATUS_FIELDS = (
+    "name,timezone_id,message_template_namespace,account_review_status,"
+    "business_verification_status,country,ownership_type,primary_business_location,"
+    "marketing_messages_onboarding_status,owner_business_info,health_status"
+)
+PHONE_STATUS_FIELDS = (
+    "display_phone_number,verified_name,status,quality_rating,country_code,"
+    "country_dial_code,code_verification_status,account_mode,host_platform,"
+    "is_official_business_account,official_business_account,"
+    "health_status,whatsapp_business_manager_messaging_limit,name_status"
+)
+
+
+class WabaAppNotConnected(Exception):
+    """The WABA has no Meta app, so Graph API cannot be called for it."""
+
+
+def _status_waba(waba):
+    if not waba or not waba.app:
+        raise WabaAppNotConnected
+    return waba
+
+
+def get_waba_status(waba):
+    return call_api(waba=_status_waba(waba), endpoint=waba.waba_id, payload={"fields": WABA_STATUS_FIELDS})
+
+
+def get_waba_subscribed_apps(waba):
+    return call_api(waba=_status_waba(waba), endpoint=f"{waba.waba_id}/subscribed_apps")
+
+
+def get_phone_status(phone):
+    return call_api(waba=_status_waba(phone.waba), endpoint=phone.phone_id, payload={"fields": PHONE_STATUS_FIELDS})
+
+
+ROUTING_NOT_ENABLED = "conversation routing is not enabled"
+
+
+def get_phone_routing_roles(phone):
+    """Our business's Conversation Routing roles on the number: {enabled, roles, is_standby}.
+
+    Meta answers error 100 "Conversation routing is not enabled for this phone number." when the number has no
+    routing: every subscribed app then receives all messages and calls, so it becomes {"enabled": False}.
+    """
+    waba = _status_waba(phone.waba)
+    try:
+        data = call_api(waba=waba, endpoint=f"{phone.phone_id}/routing_roles")
+    except Exception as exc:
+        details = exc.args[0] if exc.args and isinstance(exc.args[0], dict) else {}
+        error = details.get("error")
+        if (isinstance(error, dict) and error.get("code") == 100
+                and ROUTING_NOT_ENABLED in str(error.get("message", "")).lower()):
+            return {"enabled": False}
+        raise
+    return {"enabled": True, **data}
+
+
+def get_phone_call_settings(phone):
+    """Meta calling settings without include_sip_credentials, so the SIP password is never returned."""
+    return call_api(waba=_status_waba(phone.waba), endpoint=f"{phone.phone_id}/settings")
+
+
+def get_call_permissions(phone, user_wa_id):
+    return call_api(
+        waba=_status_waba(phone.waba),
+        endpoint=f"{phone.phone_id}/call_permissions",
+        payload={"user_wa_id": user_wa_id},
+    )
+
+
 def _multipart_stream(boundary, fields, file_name, filename, mime_type, chunks):
     boundary_bytes = boundary.encode("utf-8")
     for name, value in fields.items():
@@ -423,30 +418,29 @@ def _multipart_stream(boundary, fields, file_name, filename, mime_type, chunks):
     yield b"\r\n--" + boundary_bytes + b"--\r\n"
 
 
-def upload_media_url_for_phone(phone, file_url, filename, source_url=None, mime_type=None):
+def upload_media_url_for_phone(phone, file_url, filename, source_url=None, mime_type=None, allowed_origin=None):
     waba = phone.waba if phone else None
     if not phone or not waba:
         return {"error": True, "message": "not phone or not waba"}
 
-    if phone.date_end and timezone.now() > phone.date_end:
+    if phone.knot.date_end and timezone.now() > phone.knot.date_end:
         return {"error": True, "message": "phone tariff expired"}
 
     if not phone.phone_id:
         return {"error": True, "message": "not phone phone_id"}
 
-    source_url = source_url or file_url
     try:
-        cached_id = get_cached_media_id_for_phone(phone, source_url)
-        if cached_id:
-            return {"id": cached_id}
-
         app, access_token = get_api_credentials(waba=waba)
         headers = {"Authorization": f"Bearer {access_token}"}
         base_url = f"{API_URL}/v{app.api_version}.0"
         endpoint = f"{base_url}/{phone.phone_id}/media"
         boundary = f"----separator-{uuid.uuid4().hex}"
 
-        with requests.get(file_url, stream=True, timeout=(10, 60)) as upstream:
+        from separator.twenty.media import get_attachment
+
+        upstream_request = (get_attachment(file_url, allowed_origin, stream=True, timeout=(10, 60))
+                            if allowed_origin else requests.get(file_url, stream=True, timeout=(10, 60)))
+        with upstream_request as upstream:
             upstream.raise_for_status()
             upload_mime_type = mime_type or upstream.headers.get("Content-Type") or "application/octet-stream"
             body = _multipart_stream(
@@ -476,10 +470,7 @@ def upload_media_url_for_phone(phone, file_url, filename, source_url=None, mime_
                 error_details = {"error": response.text}
             raise Exception(error_details) from e
 
-        result = response.json() if response.content else {}
-        if isinstance(result, dict) and result.get("id"):
-            cache_media_id_for_phone(phone, result["id"], source_url=source_url)
-        return result
+        return response.json() if response.content else {}
     except Exception as e:
         return {"error": True, "message": str(e)}
 
@@ -524,54 +515,28 @@ def get_hosted_business_token(app: App, owner_business_id: str):
     return access_token
 
 
-def upload_media_for_phone(phone, file_content, mime_type, filename, source_url=None):
+def upload_media_for_phone(phone, file_content, mime_type, filename, source_url=None, check_tariff=True):
+    """check_tariff=False: the caller has already applied its own rules (free broadcasts within the limit)."""
     waba = phone.waba if phone else None
     if not phone or not waba:
         return {"error": True, "message": "not phone or not waba"}
 
-    if phone.date_end and timezone.now() > phone.date_end:
+    if check_tariff and phone.knot.is_expired():
         return {"error": True, "message": "phone tariff expired"}
 
     if not phone.phone_id:
         return {"error": True, "message": "not phone phone_id"}
 
     try:
-        if source_url:
-            cached_id = get_cached_media_id_for_phone(phone, source_url)
-            if cached_id:
-                return {"id": cached_id}
-
-        cached_id = get_cached_media_id_for_phone(phone, file_content=file_content)
-        if cached_id:
-            cache_media_id_for_phone(phone, cached_id, source_url=source_url)
-            return {"id": cached_id}
-
         files = {
             'file': (filename, file_content, mime_type)
         }
         data = {
             'messaging_product': 'whatsapp'
         }
-        result = call_api(waba=waba, endpoint=f"{phone.phone_id}/media", method="post", files=files, data=data)
-        if isinstance(result, dict) and result.get("id"):
-            cache_media_id_for_phone(phone, result["id"], source_url=source_url, file_content=file_content)
-        return result
+        return call_api(waba=waba, endpoint=f"{phone.phone_id}/media", method="post", files=files, data=data)
     except Exception as e:
         return {"error": True, "message": str(e)}
-
-
-def upload_media(appinstance, file_content, mime_type, filename, line_id=None, phone_num=None, source_url=None):
-    phone = None
-    if phone_num:
-        phone = Phone.objects.filter(phone=f"+{phone_num}").first()
-    elif line_id:
-        line = Line.objects.filter(line_id=line_id, portal=appinstance.portal).first()
-        waba = Waba.objects.filter(phones__line=line).first() if line else None
-        phone = waba.phones.filter(line=line).first() if waba and line else None
-    else:
-        return {"error": True, "message": "phone not found"}
-
-    return upload_media_for_phone(phone, file_content, mime_type, filename, source_url=source_url)
 
 
 def _template_message_endpoint(phone, message, template=None):
@@ -595,11 +560,13 @@ def _template_message_endpoint(phone, message, template=None):
     return endpoint
 
 
-def _cache_outbound_text(message, response):
+def _cache_outbound_text(phone, message, response):
     if message.get("type") != "text":
         return
     text = message.get("text", {}).get("body", "")
     if not text or not response or "messages" not in response or not response["messages"]:
+        return
+    if not Template.objects.filter(waba_id=phone.waba_id, default=True).exists():
         return
     msg_id = response["messages"][0]["id"]
     try:
@@ -612,14 +579,14 @@ def send_message_from_phone(phone, message, template=None):
     waba = phone.waba if phone else None
     if not phone or not waba:
         return {"error": True, "message": "not phone or not waba"}
-    if phone.date_end and timezone.now() > phone.date_end:
+    if phone.knot.date_end and timezone.now() > phone.knot.date_end:
         return {"error": True, "message": f"phone {phone} tariff expired"}
     if not phone.phone_id:
         return {"error": True, "message": f"not {phone} phone_id"}
     try:
         endpoint = _template_message_endpoint(phone, message, template=template)
         response = call_api(waba=waba, endpoint=endpoint, method="post", payload=message)
-        _cache_outbound_text(message, response)
+        _cache_outbound_text(phone, message, response)
         return response
     except requests.RequestException:
         raise
@@ -627,24 +594,8 @@ def send_message_from_phone(phone, message, template=None):
         return {"error": True, "message": str(e)}
 
 
-def send_message(appinstance, message, line_id=None, phone_num=None):
-    phone = None
-    if phone_num:
-        phone = Phone.objects.filter(phone=f"+{phone_num}").first()
-    elif line_id:
-        line = Line.objects.filter(line_id=line_id, portal=appinstance.portal).first()
-        waba = Waba.objects.filter(phones__line=line).first() if line else None
-        phone = waba.phones.filter(line=line).first() if waba and line else None
-    else:
-        return {"error": True, "message": f"phone {phone} not found"}
-    return send_message_from_phone(phone, message)
-
-
 def delete_template_remote(template):
     waba = template.waba
-    if not waba:
-        return {"error": True, "message": "waba not found"}
-
     endpoint = f"{waba.waba_id}/message_templates"
     attempts = [
         {"name": template.name},
@@ -662,20 +613,52 @@ def delete_template_remote(template):
     return {"error": True, "message": str(last_error) if last_error else "delete failed"}
 
 
-def get_file(media_url, filename, appinstance, waba, media_id=None, phone=None):
+def build_media_proxy_url(host, phone, media_id, filename):
+    if not phone or not media_id:
+        return None
+    return knot_media.proxy_url(host, "waba", filename, media_id=media_id, phone_id=phone.id)
+
+
+def open_media(payload):
+    """Streaming response with the media file of a proxy link (separator.knot.media)."""
+    phone = Phone.objects.select_related("waba", "waba__app").filter(id=payload.get("phone_id")).first()
+    media_id = payload.get("media_id")
+    if not phone or not phone.waba_id or not media_id:
+        raise Http404("Media does not exist")
+    # The media URL only opens with the token it was requested with (the fallback app's, if set).
+    _app, access_token = get_api_credentials(waba=phone.waba)
+    media_info = call_api(waba=phone.waba, endpoint=media_id)
+    media_url = media_info.get("url") if isinstance(media_info, dict) else None
+    if not media_url:
+        raise Http404("Media URL does not exist")
+    upstream = requests.get(media_url, headers={"Authorization": f"Bearer {access_token}"}, timeout=(10, 60),
+                            stream=True)
+    try:
+        upstream.raise_for_status()
+    except requests.RequestException:
+        upstream.close()
+        raise
+    return upstream
+
+
+def get_file(media_url, filename, crm, waba, media_id=None, phone=None):
     if phone and phone.file_proxy and media_id:
-        proxy_url = bitrix_utils.build_waba_media_proxy_url(appinstance, phone, media_id, filename)
+        proxy_url = build_media_proxy_url(crm.public_host(), phone, media_id, filename)
         if proxy_url:
             return proxy_url
 
     try:
+        if not media_url and media_id:
+            # Webhooks may come without "url" (Meta rolls it out gradually): resolve it by media ID.
+            media_info = call_api(waba=waba, endpoint=media_id)
+            media_url = media_info.get("url") if isinstance(media_info, dict) else None
+        if not media_url:
+            return None
         download_file = call_api(file_url=media_url, waba=waba)
     except Exception:
         return None
-    
-    # Use centralized logic for temp file handling
-    file_url = bitrix_utils.save_temp_file(download_file.content, filename, appinstance)
-    return file_url
+
+    return crm.file_url(download_file.content, filename)
 
 
 def _resolve_media_extension(mime_type, original_filename=None):
@@ -835,93 +818,68 @@ def _format_nfm_reply(interactive):
     return reply.get("body") or reply.get("name") or response_json
 
 
-def _build_nfm_reply_attachment(appinstance, interactive, message_timestamp):
+def _build_nfm_reply_attachment(crm, interactive, message_timestamp):
     reply = interactive.get("nfm_reply", {})
     response_json = reply.get("response_json")
-    if not response_json or not appinstance:
+    if not response_json or not crm:
         return None
 
     filename = f"{message_timestamp or int(datetime.now().timestamp())}.json"
-    file_url = bitrix_utils.save_temp_file(
-        response_json.encode("utf-8"),
-        filename,
-        appinstance,
-    )
+    file_url = crm.file_url(response_json.encode("utf-8"), filename)
     if not file_url:
         return None
 
     return [{"url": file_url, "name": filename}]
 
 
-def fetch_and_save_template(waba, template_id, template_name, lang, event_status=None, components=None, category=None):
-    status = event_status
-    if components is None:
-        try:
-            temp_data = call_api(waba=waba, endpoint=template_id)
-            components = temp_data.get('components')
-            if not status:
-                status = temp_data.get('status')
-        except Exception:
-            pass
+TEMPLATE_FIELDS = "id,name,language,category,status,components"
 
-    existing_template = Template.objects.filter(id=template_id).only("default", "availableInB24").first()
-    is_default = existing_template.default if existing_template else False
-    is_available_in_b24 = existing_template.availableInB24 if existing_template else True
 
-    Template.objects.filter(id=template_id).delete()
-
-    template = Template.objects.create(
-        id=template_id,
-        waba=waba,
-        owner=waba.owner,
-        category=category or "MARKETING",
-        name=template_name,
-        lang=lang,
-        content=components,
-        status=status,
-        availableInB24=is_available_in_b24,
-        default=is_default,
+def save_template(waba, data):
+    """Create or update a template from Meta's template object; default and availableInB24 stay as they are."""
+    template, _created = Template.objects.update_or_create(
+        id=str(data["id"]),
+        defaults={
+            "waba": waba,
+            "name": data.get("name") or "",
+            "lang": data.get("language") or "",
+            "category": data.get("category") or "MARKETING",
+            "status": data.get("status") or "",
+            "components": data.get("components") or [],
+        },
     )
-    save_template_components(template, components)
     return template
+
+
+def fetch_template(waba, template_id):
+    return save_template(waba, call_api(waba=waba, endpoint=str(template_id), payload={"fields": TEMPLATE_FIELDS}))
 
 
 def message_template_status_update(entry):
     waba_id = entry.get('id')
-    changes = entry.get('changes', [])[0]
-    value = changes.get('value', {})
+    value = entry.get('changes', [])[0].get('value', {})
     event = value.get('event')
     template_id = value.get('message_template_id')
-    template_name = value.get('message_template_name')
-    lang = value.get('message_template_language')
-    category = value.get('message_template_category')
-    if event == "APPROVED":
+    templates = Template.objects.filter(id=template_id, waba__waba_id=waba_id)
+    if event in ("APPROVED", "REINSTATED"):
         waba = Waba.objects.filter(waba_id=waba_id).first()
         if waba:
-            fetch_and_save_template(waba, template_id, template_name, lang, event, category=category)
-
-    elif event == 'PENDING_DELETION':
-        try:
-            template = Template.objects.filter(id=template_id, waba__waba_id=waba_id).first()
-            if template:
-                template.delete()
-        except Template.DoesNotExist:
-            raise Exception(f"Template not found: {entry}")
-
+            fetch_template(waba, template_id)
+    elif event in ("PENDING_DELETION", "DELETED"):
+        templates.delete()
+    elif event:
+        # PAUSED, DISABLED, REJECTED...: the template stays with its settings, only APPROVED ones are offered for sending.
+        templates.update(status=event)
     else:
         raise Exception(entry)
+    return True
+
 
 def message_template_components_update(entry):
-    waba_id = entry.get('id')
-    changes = entry.get('changes', [])[0]
-    value = changes.get('value', {})
-    template_id = value.get('message_template_id')
-    template_name = value.get('message_template_name')
-    lang = value.get('message_template_language')
-    
-    waba = Waba.objects.filter(waba_id=waba_id).first()
-    if waba:
-        fetch_and_save_template(waba, template_id, template_name, lang)
+    waba = Waba.objects.filter(waba_id=entry.get('id')).first()
+    template_id = entry.get('changes', [])[0].get('value', {}).get('message_template_id')
+    if waba and template_id:
+        fetch_template(waba, template_id)
     return True
 
 
@@ -935,13 +893,12 @@ def template_category_update(entry):
     if template_id and new_category:
         Template.objects.filter(id=template_id, waba__waba_id=waba_id).update(category=new_category)
     return True
-    
+
 
 def error_message(data):
     error = extract_error_data(data)
     fb_message = error.get("message") or error.get("title") or ""
     fb_details = (error.get("error_data") or {}).get("details", "")
-    recipient = data.get('recipient_id') or data.get('from')
 
     try:
         error_obj = save_error_data(error)
@@ -949,38 +906,13 @@ def error_message(data):
         if error_obj and error_obj.original:
             return str(data)
         
-        out_message = f"Error for: {recipient}:\n" \
+        out_message = "Error:\n" \
                     f"{error_obj.message if error_obj else fb_message}\n" \
                     f"{error_obj.details if error_obj else fb_details}"
         return out_message
     except Exception:
-        return f"Error for: {recipient}: {fb_message} {fb_details}"
+        return f"Error: {fb_message} {fb_details}"
 
-
-
-def _normalize_type(value):
-    if not value:
-        return None
-    return str(value).upper()
-
-
-def _normalize_format(value):
-    if not value:
-        return None
-    return str(value).upper()
-
-
-def _extract_named_params(component):
-    example = component.get("example") or {}
-    named = []
-    for key in ("header_text_named_params", "body_text_named_params"):
-        items = example.get(key) or []
-        for item in items:
-            name = item.get("param_name")
-            ex = item.get("example")
-            if name:
-                named.append((name, ex))
-    return named
 
 
 def _extract_text_placeholders(text):
@@ -998,94 +930,7 @@ def _extract_text_placeholders(text):
     return placeholders
 
 
-def _extract_positional_params(component):
-    example = component.get("example") or {}
-    values = []
-    for key in ("header_text", "body_text"):
-        item = example.get(key)
-        if not item:
-            continue
-        if isinstance(item, list) and item and isinstance(item[0], list):
-            values.extend(item[0])
-        elif isinstance(item, list):
-            values.extend(item)
-        else:
-            values.append(item)
-    return values
-
-
-def _safe_text(value):
-    if value is None:
-        return None
-    return str(value)
-
-
-def save_template_components(template, components):
-    if components is None:
-        return
-
-    TemplateComponent.objects.filter(template=template).delete()
-
-    for comp_index, comp in enumerate(components):
-        comp_type = _normalize_type(comp.get("type"))
-        comp_format = _normalize_format(comp.get("format"))
-        comp_text = comp.get("text")
-
-        component = TemplateComponent.objects.create(
-            template=template,
-            type=comp_type,
-            format=comp_format,
-            text=comp_text,
-            index=comp_index,
-        )
-
-        for name, ex in _extract_named_params(comp):
-            TemplateComponentNamedParam.objects.create(
-                component=component,
-                name=name,
-                example=_safe_text(ex),
-            )
-
-        for pos_index, ex in enumerate(_extract_positional_params(comp), start=1):
-            TemplateComponentPositionalParam.objects.create(
-                component=component,
-                position=pos_index,
-                example=_safe_text(ex),
-            )
-
-        if comp_type == "BUTTONS":
-            for btn_index, btn in enumerate(comp.get("buttons") or []):
-                btn_type = _normalize_type(btn.get("type"))
-                btn_text = btn.get("text")
-                btn_url = btn.get("url")
-                btn_phone = btn.get("phone_number")
-                btn_example = btn.get("example")
-                if isinstance(btn_example, (list, dict)):
-                    btn_example = json.dumps(btn_example, ensure_ascii=True)
-
-                button = TemplateComponentButton.objects.create(
-                    component=component,
-                    type=btn_type,
-                    text=btn_text,
-                    url=btn_url,
-                    phone_number=btn_phone,
-                    example=_safe_text(btn_example),
-                    index=btn_index,
-                )
-
-                if btn_type == "URL":
-                    ex_list = btn.get("example") or []
-                    if isinstance(ex_list, list) and ex_list:
-                        TemplateComponentPositionalParam.objects.create(
-                            component=component,
-                            button=button,
-                            position=1,
-                            example=_safe_text(ex_list[0]),
-                        )
-
-
 def _media_param_type(fmt):
-    fmt = _normalize_format(fmt)
     if fmt == "IMAGE":
         return "image"
     if fmt == "VIDEO":
@@ -1116,7 +961,6 @@ def _bitrix_param_name(name, default="param"):
 
 
 def _bitrix_file_link_example(fmt):
-    fmt = _normalize_format(fmt)
     if fmt == "IMAGE":
         return "https://example.com/image.jpg"
     if fmt == "VIDEO" or fmt == "GIF":
@@ -1142,142 +986,110 @@ def _extract_button_dynamic_param(button_url, button_example):
 
 
 def build_bitrix_template_code(template):
-    base = f"template+{template.id}"
-    payload_segments = []
-
-    for component in template.components.order_by("index", "id"):
-        comp_type = _normalize_type(component.type)
-        comp_format = _normalize_format(component.format)
-
-        if comp_type in ("HEADER", "BODY"):
-            for named in component.named_params.order_by("id"):
-                payload_segments.append(
-                    f"{_bitrix_param_name(named.name)}:{_bitrix_param_example(named.example)}"
-                )
-            for positional in component.positional_params.order_by("position", "id"):
-                payload_segments.append(_bitrix_param_example(positional.example))
-
-        if comp_type == "HEADER" and comp_format in ("IMAGE", "VIDEO", "DOCUMENT", "GIF"):
-            payload_segments.append(f"file_link:{_bitrix_file_link_example(comp_format)}")
-
-        if comp_type == "BUTTONS":
-            for button in component.buttons.order_by("index", "id"):
-                if _normalize_type(button.type) != "URL":
-                    continue
-
-                has_button_params = (
-                    button.positional_params.exists()
-                    or button.named_params.exists()
-                    or (button.url and "{{" in button.url and "}}" in button.url)
-                )
-                if not has_button_params:
-                    continue
-
-                button_value = None
-                positional = button.positional_params.order_by("position", "id").first()
-                if positional and positional.example:
-                    button_value = positional.example
-                else:
-                    named = button.named_params.order_by("id").first()
-                    if named and named.example:
-                        button_value = named.example
-                    elif button.example:
-                        button_value = button.example
-
-                button_value = _extract_button_dynamic_param(button.url, button_value)
-                payload_segments.append(f"button_param:{_bitrix_param_example(button_value)}")
-                break
-
-    if not payload_segments:
-        return base
-    return f"{base}+{'|'.join(payload_segments)}"
+    """Shortcode with example values for sending the template from Bitrix24: template+<id>+<params>."""
+    segments = []
+    for part in template.parts:
+        if part["type"] in ("HEADER", "BODY"):
+            segments += [f"{_bitrix_param_name(name)}:{_bitrix_param_example(example)}" for name, example in part["named"]]
+            segments += [_bitrix_param_example(example) for example in part["positional"]]
+        if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS:
+            segments.append(f"file_link:{_bitrix_file_link_example(part['format'])}")
+        button = _dynamic_button(part)
+        if button:
+            value = _extract_button_dynamic_param(button["url"], button["example"])
+            segments.append(f"button_param:{_bitrix_param_example(value)}")
+    code = f"template+{template.id}"
+    return f"{code}+{'|'.join(segments)}" if segments else code
 
 
+def _dynamic_button(part):
+    """The first URL button of a BUTTONS part that takes a parameter: shortcodes fill only this one."""
+    if part["type"] != "BUTTONS":
+        return None
+    return next((button for button in part["buttons"] if button["dynamic"]), None)
 
 
-def build_template_components_payload(template, post_data, files_data, phone):
+def _required_value(post_data, key):
+    value = post_data.get(key)
+    if not value:
+        raise ValueError(_("Fill in all template parameters."))
+    return value
+
+
+def upload_header_media(template, post_data, files_data, phone, check_tariff=True):
+    """Uploads the media of the template's media header from the send form to Meta: its header component, or None
+    when the template has no media header or the form gives no media."""
+    part = next((part for part in template.parts if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS), None)
+    if not part:
+        return None
+    media_key = f"media__{part['index']}"
+    file_obj = files_data.get(media_key)
+    file_url = (post_data.get(media_key) or "").strip()
+    media_content = None
+    media_type = None
+    media_name = None
+
+    if file_obj:
+        media_content = read_limited_media(file_obj.chunks(chunk_size=256 * 1024))
+        media_type = file_obj.content_type or "application/octet-stream"
+        media_name = file_obj.name
+    elif file_url:
+        validate_media_url(file_url)
+        try:
+            with request_media_url(file_url, timeout=20) as resp:
+                resp.raise_for_status()
+                media_content = read_limited_media(resp.iter_content(chunk_size=256 * 1024))
+                media_type = resp.headers.get("Content-Type") or "application/octet-stream"
+        except Exception as exc:
+            raise Exception(f"Media download failed: {exc}") from exc
+        media_name = os.path.basename(urlparse(file_url).path or "") or "media"
+
+    if not media_content:
+        return None
+    upload = upload_media_for_phone(
+        phone,
+        media_content,
+        media_type,
+        media_name,
+        source_url=file_url,
+        check_tariff=check_tariff,
+    )
+    if upload.get("error"):
+        raise Exception(upload.get("message") or "Media upload failed")
+    media_id = upload.get("id")
+    if not media_id:
+        raise Exception("Media upload failed: missing id")
+    param_type = _media_param_type(part["format"])
+    return {"type": "header", "parameters": [{"type": param_type, param_type: {"id": media_id}}]}
+
+
+def build_template_components_payload(template, post_data, files_data, phone, check_tariff=True, header_media=None):
+    """Meta components of a template message from the send form (field names use component and button indexes).
+    header_media: a media header component uploaded once for many messages; given, no media is uploaded."""
     components_payload = []
-    for component in template.components.order_by("index", "id"):
-        comp_type = _normalize_type(component.type)
-        comp_format = _normalize_format(component.format)
+    for part in template.parts:
+        index, comp_type, comp_format = part["index"], part["type"], part["format"]
 
-        if comp_type in ("BODY", "HEADER"):
-            params = []
-            for p in component.named_params.order_by("id"):
-                key = f"param__{component.id}__named__{p.name}"
-                val = post_data.get(key)
-                if val:
-                    params.append({"type": "text", "parameter_name": p.name, "text": val})
-            for p in component.positional_params.order_by("position", "id"):
-                key = f"param__{component.id}__pos__{p.position}"
-                val = post_data.get(key)
-                if val:
-                    params.append({"type": "text", "text": val})
+        if comp_type == "BODY" or (comp_type == "HEADER" and comp_format == "TEXT"):
+            params = [
+                {"type": "text", "parameter_name": name, "text": _required_value(post_data, f"param__{index}__named__{name}")}
+                for name, _example in part["named"]
+            ] + [
+                {"type": "text", "text": _required_value(post_data, f"param__{index}__pos__{position}")}
+                for position in range(1, len(part["positional"]) + 1)
+            ]
+            if params:
+                components_payload.append({"type": comp_type.lower(), "parameters": params})
 
-            if comp_type == "BODY" and params:
-                components_payload.append({"type": "body", "parameters": params})
-            if comp_type == "HEADER" and comp_format == "TEXT" and params:
-                components_payload.append({"type": "header", "parameters": params})
-
-        if comp_type == "HEADER" and comp_format in ("IMAGE", "VIDEO", "DOCUMENT", "GIF"):
-            media_key = f"media__{component.id}"
-            file_obj = files_data.get(media_key)
-            file_url = (post_data.get(media_key) or "").strip()
-            media_content = None
-            media_type = None
-            media_name = None
-            media_id = None
-
-            if file_obj:
-                media_content = read_limited_media(file_obj.chunks(chunk_size=256 * 1024))
-                media_type = file_obj.content_type or "application/octet-stream"
-                media_name = file_obj.name
-            elif file_url:
-                validate_media_url(file_url)
-                parsed = urlparse(file_url)
-                # Check URL cache before downloading media from the customer-provided source.
-                media_id = get_cached_media_id_for_phone(phone, file_url)
-                if not media_id:
-                    try:
-                        with request_media_url(file_url, timeout=20) as resp:
-                            resp.raise_for_status()
-                            media_content = read_limited_media(resp.iter_content(chunk_size=256 * 1024))
-                            media_type = resp.headers.get("Content-Type") or "application/octet-stream"
-                    except Exception as exc:
-                        raise Exception(f"Media download failed: {exc}") from exc
-
-                    path = parsed.path or ""
-                    media_name = os.path.basename(path) or "media"
-
-            if media_content and not media_id:
-                upload = upload_media_for_phone(
-                    phone,
-                    media_content,
-                    media_type,
-                    media_name,
-                    source_url=file_url,
-                )
-                if upload.get("error"):
-                    raise Exception(upload.get("message") or "Media upload failed")
-                media_id = upload.get("id")
-                if not media_id:
-                    raise Exception("Media upload failed: missing id")
-
-            if media_id:
-                param_type = _media_param_type(comp_format)
-                if param_type:
-                    components_payload.append({
-                        "type": "header",
-                        "parameters": [
-                            {"type": param_type, param_type: {"id": media_id}}
-                        ]
-                    })
+        if comp_type == "HEADER" and comp_format in MEDIA_FORMATS:
+            if header_media is None:
+                header_media = upload_header_media(template, post_data, files_data, phone, check_tariff=check_tariff)
+            if header_media:
+                components_payload.append(header_media)
 
         if comp_type == "HEADER" and comp_format == "LOCATION":
-            lat = post_data.get(f"location__{component.id}__latitude")
-            lng = post_data.get(f"location__{component.id}__longitude")
-            name = post_data.get(f"location__{component.id}__name")
-            address = post_data.get(f"location__{component.id}__address")
+            lat = post_data.get(f"location__{index}__latitude")
+            lng = post_data.get(f"location__{index}__longitude")
             if lat and lng:
                 components_payload.append({
                     "type": "header",
@@ -1287,104 +1099,67 @@ def build_template_components_payload(template, post_data, files_data, phone):
                             "location": {
                                 "latitude": lat,
                                 "longitude": lng,
-                                "name": name or "",
-                                "address": address or "",
+                                "name": post_data.get(f"location__{index}__name") or "",
+                                "address": post_data.get(f"location__{index}__address") or "",
                             },
                         }
                     ],
                 })
 
-        if comp_type == "BUTTONS":
-            for button in component.buttons.order_by("index", "id"):
-                btn_params = []
-                for p in button.named_params.order_by("id"):
-                    key = f"param__btn__{button.id}__named__{p.name}"
-                    val = post_data.get(key)
-                    if val:
-                        btn_params.append({"type": "text", "parameter_name": p.name, "text": val})
-                for p in button.positional_params.order_by("position", "id"):
-                    key = f"param__btn__{button.id}__pos__{p.position}"
-                    val = post_data.get(key)
-                    if val:
-                        btn_params.append({"type": "text", "text": val})
-                if btn_params:
-                    components_payload.append({
-                        "type": "button",
-                        "sub_type": (button.type or "").lower(),
-                        "index": str(button.index),
-                        "parameters": btn_params,
-                    })
+        for button in part["buttons"]:
+            if button["dynamic"]:
+                components_payload.append({
+                    "type": "button",
+                    "sub_type": "url",
+                    "index": str(button["index"]),
+                    "parameters": [
+                        {"type": "text", "text": _required_value(post_data, f"param__btn__{button['index']}__pos__1")}
+                    ],
+                })
 
     return components_payload
 
 
 def build_broadcast_text(template, post_data):
-    def get_named(comp_id, name):
-        return post_data.get(f"param__{comp_id}__named__{name}")
-
-    def get_pos(comp_id, pos):
-        return post_data.get(f"param__{comp_id}__pos__{pos}")
-
-    def get_btn_named(btn_id, name):
-        return post_data.get(f"param__btn__{btn_id}__named__{name}")
-
-    def get_btn_pos(btn_id, pos):
-        return post_data.get(f"param__btn__{btn_id}__pos__{pos}")
-
-    def replace_named(text, comp):
-        for p in comp.named_params.order_by("id"):
-            val = get_named(comp.id, p.name)
-            if val:
-                text = text.replace("{{" + p.name + "}}", val)
-        return text
-
-    def replace_positional(text, comp):
-        for p in comp.positional_params.order_by("position", "id"):
-            val = get_pos(comp.id, p.position)
-            if val:
-                text = text.replace("{{" + str(p.position) + "}}", val)
-        return text
-
+    """Text of a broadcast for its history: the template with the form values in place of its parameters."""
     lines = []
-    for comp in template.components.order_by("index", "id"):
-        ctype = _normalize_type(comp.type)
-        cformat = _normalize_format(comp.format)
-        text = comp.text or ""
+    for part in template.parts:
+        index, ctype, cformat = part["index"], part["type"], part["format"]
+        text = part["text"] or ""
 
         if ctype in ("HEADER", "BODY", "FOOTER") and text:
-            text = replace_named(text, comp)
-            text = replace_positional(text, comp)
+            for name, _example in part["named"]:
+                value = post_data.get(f"param__{index}__named__{name}")
+                if value:
+                    text = text.replace("{{" + name + "}}", value)
+            for position in range(1, len(part["positional"]) + 1):
+                value = post_data.get(f"param__{index}__pos__{position}")
+                if value:
+                    text = text.replace("{{" + str(position) + "}}", value)
             lines.append(text)
 
-        if ctype == "HEADER" and cformat in ("IMAGE", "VIDEO", "DOCUMENT", "GIF"):
+        if ctype == "HEADER" and cformat in MEDIA_FORMATS:
             lines.append("[HEADER MEDIA]")
 
         if ctype == "HEADER" and cformat == "LOCATION":
-            lat = post_data.get(f"location__{comp.id}__latitude")
-            lng = post_data.get(f"location__{comp.id}__longitude")
-            name = post_data.get(f"location__{comp.id}__name")
-            address = post_data.get(f"location__{comp.id}__address")
-            parts = [p for p in [name, address, lat, lng] if p]
-            if parts:
-                lines.append("LOCATION: " + ", ".join(parts))
+            fields = ("name", "address", "latitude", "longitude")
+            values = [post_data.get(f"location__{index}__{field}") for field in fields]
+            values = [value for value in values if value]
+            if values:
+                lines.append("LOCATION: " + ", ".join(values))
 
-        if ctype == "BUTTONS":
-            for btn in comp.buttons.order_by("index", "id"):
-                btext = btn.text or btn.type or "BUTTON"
-                if btn.url:
-                    url = btn.url
-                    for p in btn.positional_params.order_by("position", "id"):
-                        val = get_btn_pos(btn.id, p.position)
-                        if val:
-                            url = url.replace("{{" + str(p.position) + "}}", val)
-                    for p in btn.named_params.order_by("id"):
-                        val = get_btn_named(btn.id, p.name)
-                        if val:
-                            url = url.replace("{{" + p.name + "}}", val)
-                    btext = f"{btext} {url}"
-                lines.append(f"BUTTON: {btext}")
+        for button in part["buttons"]:
+            label = button["text"] or button["type"] or "BUTTON"
+            if button["url"]:
+                url = button["url"]
+                value = post_data.get(f"param__btn__{button['index']}__pos__1")
+                if button["dynamic"] and value:
+                    url = url.replace("{{1}}", value)
+                label = f"{label} {url}"
+            lines.append(f"BUTTON: {label}")
 
-    return "\n".join([line for line in lines if line])
+    return "\n".join(line for line in lines if line)
+
 
 def _sanitize_template_param_text(text):
     if text is None:
@@ -1395,24 +1170,127 @@ def _sanitize_template_param_text(text):
 
 
 def _build_fallback_body_parameters(template, text):
-    body = template.components.filter(type="BODY").order_by("index", "id").first()
+    body = next((part for part in template.parts if part["type"] == "BODY"), None)
     if body:
-        for placeholder in _extract_text_placeholders(body.text):
+        for placeholder in _extract_text_placeholders(body["text"]):
             if not placeholder.isdigit():
                 return [{"type": "text", "parameter_name": placeholder, "text": text}]
     return [{"type": "text", "text": text}]
 
 
-def _build_wamid_filename(media_id, extension, original_filename=None):
-    display_name = original_filename or f"file.{extension}"
-    return f"wamid.{media_id}-{display_name}"
+def queue_default_template_fallback(phone, recipient_fields, text, error_data, host=None):
+    if not phone or not phone.waba_id or not text:
+        return False
+    error_obj = save_error_data(error_data or {})
+    if not error_obj or not error_obj.fallback:
+        return False
+    if not Template.objects.filter(waba_id=phone.waba_id, default=True).exists():
+        return False
+
+    from separator.waba.tasks import send_default_template
+    send_default_template.delay(
+        phone.id,
+        recipient_fields,
+        text,
+        error_data.get("code"),
+        host,
+    )
+    return True
 
 
-def send_bitrix_message_from_waba(*args, **kwargs):
-    if getattr(settings, "WABA_SEND_BITRIX_MESSAGES_ASYNC", False):
-        task = bitrix_tasks.send_messages.delay(*args, **kwargs)
-        return {"queued": True, "task_id": task.id}
-    return bitrix_tasks.send_messages(*args, **kwargs)
+def _media_filename(media_id, extension, original_filename=None):
+    return original_filename or f"{media_id}.{extension}"
+
+
+def send_to_crm(crm, *args, **kwargs):
+    return crm.send_message(*args, sync=not getattr(settings, "WABA_SEND_BITRIX_MESSAGES_ASYNC", False), **kwargs)
+
+
+def format_waba_error(send_result):
+    if not isinstance(send_result, dict) or "error" not in send_result:
+        return ""
+
+    error_data = extract_error_data(send_result)
+    if error_data:
+        return error_message({"errors": [error_data]})
+    return str(send_result.get("message", "Unknown error"))
+
+
+def is_tariff_expired_error(send_result):
+    return "tariff expired" in str((send_result or {}).get("message", "")).lower()
+
+
+def send_waba_error(crm, client, error_result, phone=None):
+    if (
+        phone
+        and phone.skip_errors
+        and not is_tariff_expired_error(error_result)
+        and extract_error_data(error_result)
+    ):
+        return
+    crm.send_error(client, format_waba_error(error_result))
+
+
+# biz_opaque_callback_data of site broadcast messages: Meta returns it in their status webhooks.
+BROADCAST_CALLBACK_DATA = json.dumps({"broadcast": True})
+
+
+def broadcast_quota(phones, site_id):
+    """Free broadcast quota of the phones this month: {phone.id: (limit, used)}; limit 0 = unlimited.
+
+    The number's own knot.broadcast_limit wins; empty means the default of the owner's site
+    (SiteProfile.broadcast_limit). used counts recipients of free broadcasts (TemplateBroadcast.free) created since
+    the first day of the current month, cancelled recipients excluded: messages already sent stay counted."""
+    from separator.users.models import SiteProfile
+
+    phones = list(phones)
+    site_limit = 0
+    if site_id and any(phone.knot.broadcast_limit is None for phone in phones):
+        site_limit = SiteProfile.objects.filter(site_id=site_id).values_list("broadcast_limit", flat=True).first() or 0
+    limits = {
+        phone.id: site_limit if phone.knot.broadcast_limit is None else phone.knot.broadcast_limit
+        for phone in phones
+    }
+    limited = [phone_id for phone_id, limit in limits.items() if limit]
+    used = {}
+    if limited:
+        month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        used = dict(
+            TemplateBroadcastRecipient.objects.filter(
+                broadcast__phone_id__in=limited, broadcast__free=True, broadcast__created_at__gte=month_start,
+            )
+            .exclude(status="cancelled")
+            .order_by()
+            .values("broadcast__phone_id")
+            .annotate(count=models.Count("id"))
+            .values_list("broadcast__phone_id", "count")
+        )
+    return {phone_id: (limit, used.get(phone_id, 0)) for phone_id, limit in limits.items()}
+
+
+def _is_broadcast_status(item):
+    try:
+        callback_data = json.loads(item.get("biz_opaque_callback_data") or "")
+    except (TypeError, ValueError):
+        return False
+    return isinstance(callback_data, dict) and callback_data.get("broadcast") is True
+
+
+def is_ignored_status_webhook(data):
+    """True when the webhook holds only message statuses from WABA_IGNORED_STATUSES, none of them a broadcast's."""
+    ignored = set(settings.WABA_IGNORED_STATUSES) - {"failed"}
+    changes = [change for entry in data.get("entry") or [] for change in entry.get("changes") or []]
+    if not changes:
+        return False
+    for change in changes:
+        value = change.get("value") or {}
+        statuses = value.get("statuses")
+        if change.get("field") != "messages" or not statuses or value.get("messages") or value.get("errors"):
+            return False
+        for item in statuses:
+            if item.get("status") not in ignored or _is_broadcast_status(item):
+                return False
+    return True
 
 
 @shared_task(
@@ -1517,7 +1395,6 @@ def event_processing(raw_body=None, signature=None, app_id=None, host=None):
                 if result is not None:
                     send_result = result
             except Exception as error:
-                logger.exception("Failed to process WABA webhook change: field=%s", change.get("field"))
                 if first_error is None:
                     first_error = error
     if first_error is not None:
@@ -1561,7 +1438,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
     event = value.get('event')
     ctwa_enabled = False
     phone = None
-    appinstance = None
+    crm = None
     send_result = None
 
     if field == 'account_update':
@@ -1651,12 +1528,20 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
     if field == 'template_category_update':
         return template_category_update(single_entry)
 
+    if field == 'calls':
+        from .softphone import process_calls
+
+        return process_calls(waba, value)
+
     broadcast_recipient_wamids = set()
     if field == 'messages':
         for item in value.get("statuses", []):
             fb_status = item.get("status")
             wamid = item.get("id")
             if not wamid or not fb_status:
+                continue
+            # Only messages of paid broadcasts carry the marker; free ones are not tracked.
+            if not _is_broadcast_status(item):
                 continue
             try:
                 broadcast_recipient = TemplateBroadcastRecipient.objects.filter(wamid=wamid).first()
@@ -1684,22 +1569,15 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
         phone_number_id = metadata.get('phone_number_id')
         try:
             phone = (
-                Phone.objects.select_related("line", "line__connector", "line__portal", "waba", "waba__app")
+                Phone.objects.select_related("knot__line", "knot__line__connector", "knot__line__portal", "waba", "waba__app")
                 .filter(phone_id=phone_number_id, waba=waba)
                 .first()
             )
             if not phone:
                 raise Exception(f"phone_number not found {phone_number}")
-            if phone.line_id:
-                try:
-                    appinstance = bitrix_utils.get_line_app_instance(phone.line, "waba")
-                except bitrix_utils.AppInstance.DoesNotExist:
-                    appinstance = None
-
-                if appinstance:
-                    appinstance.host = host
-                    if appinstance.has_active_feature("separator_ctwa_tracker"):
-                        ctwa_enabled = True
+            crm = knot_crm.target(phone.knot, host=host)
+            if crm and crm.has_feature("separator_ctwa_tracker"):
+                ctwa_enabled = True
         except Exception:
             raise
         
@@ -1712,12 +1590,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 if message.get("type") not in skip_types
             ]
 
-    # ctwa bot
-    bot = Bot.objects.filter(phone=phone).first()
-    if bot and field == 'messages' and not is_standby:
-        bot_processor.delay({"object": data.get("object"), "entry": [single_entry]}, bot.id)
-
-    elif field == 'phone_number_name_update':
+    if field == 'phone_number_name_update':
         display_phone_number = value.get('display_phone_number')
         if display_phone_number and waba:
             
@@ -1756,7 +1629,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             raise
 
     elif field == "user_preferences":
-        if not appinstance or not phone.line_id or not phone.line.connector_id:
+        if not crm:
             return "WABA phone is not connected to Bitrix line"
 
         for index, preference in enumerate(value.get("user_preferences") or []):
@@ -1768,13 +1641,11 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 )
                 continue
 
-            if phone.date_end and timezone.now() > phone.date_end:
-                bitrix_utils.send_waba_error_to_openline(
-                    appinstance.id,
+            if phone.knot.date_end and timezone.now() > phone.knot.date_end:
+                send_waba_error(
+                    crm,
                     user_identy,
                     {"error": True, "message": "tariff expired"},
-                    phone.line.connector.code,
-                    phone.line.line_id,
                     phone=phone,
                 )
                 send_result = "subscription ended"
@@ -1783,19 +1654,17 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             category = preference.get("category") or "preference"
             action = preference.get("value") or "changed"
             detail = preference.get("detail") or f"{category}: {action}"
-            send_result = send_bitrix_message_from_waba(
-                appinstance.id,
+            send_result = send_to_crm(
+                crm,
                 user_identy,
                 f"WhatsApp: {detail}",
-                phone.line.connector.code,
-                phone.line.line_id,
                 message_id=f"user_preferences:{phone.phone_id}:{user_identy}:{preference.get('timestamp')}:{category}:{action}:{index}",
                 manager_id=0,
             )
         return send_result
 
     elif field == "messaging_handovers":
-        if not appinstance or not phone.line_id or not phone.line.connector_id:
+        if not crm:
             return "WABA phone is not connected to Bitrix line"
 
         sender = value.get("sender") or {}
@@ -1807,13 +1676,11 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             )
             return None
 
-        if phone.date_end and timezone.now() > phone.date_end:
-            bitrix_utils.send_waba_error_to_openline(
-                appinstance.id,
+        if phone.knot.date_end and timezone.now() > phone.knot.date_end:
+            send_waba_error(
+                crm,
                 user_identy,
                 {"error": True, "message": "tariff expired"},
-                phone.line.connector.code,
-                phone.line.line_id,
                 phone=phone,
             )
             return "subscription ended"
@@ -1837,32 +1704,33 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
         if summary_text:
             lines.append(str(summary_text))
 
-        return send_bitrix_message_from_waba(
-            appinstance.id,
+        return send_to_crm(
+            crm,
             user_identy,
             "[br]".join(lines),
-            phone.line.connector.code,
-            phone.line.line_id,
             message_id=f"handover:{phone.phone_id}:{user_identy}:{value.get('timestamp')}:{handover_type}",
             manager_id=0,
         )
     
     elif field == 'messages':
-        if not appinstance or not phone.line_id or not phone.line.connector_id:
+        if phone and not is_standby and value.get("messages"):
+            # Sign-in codes on the technical number of a site do not go to the CRM, whatever its tariff.
+            value = {**value, "messages": waba_login.intercept(phone, value)}
+            if not value["messages"]:
+                return "login code"
+        if not crm:
             return "WABA phone is not connected to Bitrix line"
 
-        if phone.date_end and timezone.now() > phone.date_end:
+        if phone.knot.date_end and timezone.now() > phone.knot.date_end:
             if is_standby:
                 contacts = value.get('contacts') or []
                 contact = contacts[0] if contacts else {}
                 user_identy = contact.get('wa_id') or contact.get('user_id')
                 if user_identy:
-                    bitrix_utils.send_waba_error_to_openline(
-                        appinstance.id,
+                    send_waba_error(
+                        crm,
                         user_identy,
                         {'error': 'tariff expired', 'message': 'tariff expired'},
-                        phone.line.connector.code,
-                        phone.line.line_id,
                         phone=phone,
                     )
             return "subscription ended"
@@ -1879,12 +1747,10 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 or first_message.get("from") or first_message.get("from_user_id")
             )
             if summary_recipient:
-                send_result = send_bitrix_message_from_waba(
-                    appinstance.id,
+                send_result = send_to_crm(
+                    crm,
                     summary_recipient,
                     str(summary_text),
-                    phone.line.connector.code,
-                    phone.line.line_id,
                     message_id=f"{first_message['id']}:context",
                     manager_id=0,
                 )
@@ -1901,7 +1767,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             ctwa_id = None
             source_id = None
             referral = None
-            message_manager_id = None
+            message_manager_id = 0 if message.get("errors") or message.get("type") == "unsupported" else None
             sender_id = message.get("from") or message.get("from_user_id")
             contact = next(
                 (
@@ -1959,18 +1825,12 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 media_url = media_data.get("url")
                 original_filename = media_data.get("filename")
                 extension = _resolve_media_extension(media_data.get("mime_type"), original_filename)
-                filename = _build_wamid_filename(media_id, extension, original_filename)
-                           
+                filename = _media_filename(media_id, extension, original_filename)
+
                 caption = media_data.get("caption") or ""
                 caption = caption.strip() if caption else None
                 
-                # Store mapping media_id -> message_id in Redis (expire 30 days)
-                try:
-                    redis_client.set(f"wamid:{media_id}", message_id, ex=30 * 24 * 60 * 60)
-                except Exception:
-                    pass
-
-                file_url = get_file(media_url, filename, appinstance, phone.waba, media_id=media_id, phone=phone)
+                file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
 
             elif message_type == "location":
                 location = message.get("location", {})
@@ -2052,7 +1912,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                         message_manager_id = 0
                     elif interactive_type == "nfm_reply":
                         text = _format_nfm_reply(interactive)
-                        attach = _build_nfm_reply_attachment(appinstance, interactive, message_timestamp)
+                        attach = _build_nfm_reply_attachment(crm, interactive, message_timestamp)
                     elif interactive_type == "button_reply":
                         reply = interactive.get("button_reply", {})
                         title = reply.get("title")
@@ -2092,10 +1952,10 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                     media_url = media_data.get("url")
                     original_filename = media_data.get("filename")
                     extension = _resolve_media_extension(media_data.get("mime_type"), original_filename)
-                    filename = _build_wamid_filename(media_id, extension, original_filename)
+                    filename = _media_filename(media_id, extension, original_filename)
                     caption = media_data.get("caption") or ""
                     caption = f"📝: {caption.strip()}" if caption.strip() else "📝"
-                    file_url = get_file(media_url, filename, appinstance, phone.waba, media_id=media_id, phone=phone)
+                    file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
                 else:
                     text = f"WhatsApp edit: {json.dumps(edit_data, ensure_ascii=False)}"
 
@@ -2129,23 +1989,19 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                     }
                 ]
                 if caption and getattr(settings, "WABA_SEND_MEDIA_CAPTION_SEPARATELY", False):
-                    send_bitrix_message_from_waba(
-                        appinstance.id,
+                    send_to_crm(
+                        crm,
                         user_identy,
                         caption,
-                        phone.line.connector.code,
-                        phone.line.line_id,
                         pushName=user_name,
                         message_id=f"{message_id}:caption",
                         chat_url=source_url,
                     )
                     caption = None
-                send_result = send_bitrix_message_from_waba(
-                    appinstance.id,
+                send_result = send_to_crm(
+                    crm,
                     user_identy,
                     caption,
-                    phone.line.connector.code,
-                    phone.line.line_id,
                     pushName=user_name,
                     message_id=message_id,
                     attachments=attach,
@@ -2153,17 +2009,14 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 )
                 if not is_standby:
                     _queue_waba_read_status(waba, phone, message_id)
-                if message_type == "audio" and media_data.get("voice") is True and media_url:
+                if message_type == "audio" and media_data.get("voice") is True and (media_url or media_id):
                     try:
                         app = phone.waba.app if phone.waba_id and phone.waba else None
                         if app and app.openai_api_key and phone.tokens > 0:
                             from separator.waba.tasks import transcribe_voice_message
                             transcribe_voice_message.delay(
                                 phone.id,
-                                appinstance.id,
                                 user_identy,
-                                phone.line.connector.code,
-                                phone.line.line_id,
                                 media_url,
                                 filename,
                                 media_id=media_id,
@@ -2177,12 +2030,10 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 if not ctwa_enabled:
                     ctwa_id = None
                     source_id = None
-                send_result = send_bitrix_message_from_waba(
-                    appinstance.id,
+                send_result = send_to_crm(
+                    crm,
                     user_identy,
                     text,
-                    phone.line.connector.code,
-                    phone.line.line_id,
                     pushName=user_name,
                     message_id=message_id,
                     attachments=attach,
@@ -2211,68 +2062,40 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 if wamid in broadcast_recipient_wamids:
                     continue
 
+                if fb_status == "read" and crm and item.get("recipient_id"):
+                    try:
+                        knot_crm.message_read(crm, item["recipient_id"], wamid)
+                    except Exception as e:
+                        logger.warning(f"Failed to report read status of {wamid}: {e}")
+
                 fallback_triggered = False
                 if fb_status == "failed":
                     try:
-                        error_data = extract_error_data(item)
-                        error_obj = save_error_data(error_data)
-                        error_code = error_data.get("code")
-                        if error_obj and error_obj.fallback:
-                            saved_text = redis_client.get(f"wamid:{wamid}")
-                            if saved_text:
-                                saved_text = saved_text.decode('utf-8') if isinstance(saved_text, bytes) else saved_text
-                                saved_text = _sanitize_template_param_text(saved_text)
-                                default_template = Template.objects.filter(waba=phone.waba, default=True).first()
-                                if default_template and saved_text:
-                                    user_identy = item.get("recipient_id")
-                                    body_parameters = _build_fallback_body_parameters(default_template, saved_text)
-                                    payload = {
-                                        "messaging_product": "whatsapp",
-                                        "type": "template",
-                                        "to": user_identy,
-                                        "template": {
-                                            "name": default_template.name,
-                                            "language": {"code": default_template.lang},
-                                            "components": [
-                                                {
-                                                    "type": "body",
-                                                    "parameters": body_parameters
-                                                }
-                                            ]
-                                        }
-                                    }
-                                    resp = call_api(waba=phone.waba, endpoint=f"{phone.phone_id}/messages", method="post", payload=payload)
-                                    fallback_triggered = True
-                                    if user_identy and appinstance and (not phone.skip_errors or "error" not in resp):
-                                        if "error" in resp:
-                                            msg = f"[color=#ff0000]Error occurred: {resp}[/color]"
-                                        else:
-                                            msg = f"[color=#00ff00]The message was sent using the default template due to error {error_code}[/color]"
-                                            message_obj = Message.objects.filter(sites__domain=host, code="default_template").first()
-                                            if message_obj:
-                                                msg = f"[color=#00ff00]{message_obj.message} {error_code}[/color]"
-                                        bitrix_tasks.send_messages.delay(
-                                            appinstance.id,
-                                            user_identy,
-                                            msg,
-                                            phone.line.connector.code,
-                                            phone.line.line_id,
-                                            manager_id=0,
-                                        )
+                        saved_text = redis_client.get(f"wamid:{wamid}")
+                        if isinstance(saved_text, bytes):
+                            saved_text = saved_text.decode("utf-8")
+                        recipient_fields = (
+                            {"to": item["recipient_id"]} if item.get("recipient_id")
+                            else {"recipient": item.get("recipient_user_id")}
+                        )
+                        fallback_triggered = queue_default_template_fallback(
+                            phone,
+                            recipient_fields,
+                            saved_text,
+                            extract_error_data(item),
+                            host,
+                        )
                     except Exception:
                         pass
                         
                     if not fallback_triggered:
                         try:
                             out_message = error_message(item)
-                            user_identy = item.get("recipient_id")
-                            if user_identy and appinstance and not phone.skip_errors:
-                                bitrix_tasks.send_messages.delay(
-                                    appinstance.id,
+                            user_identy = item.get("recipient_id") or item.get("recipient_user_id")
+                            if user_identy and crm and not phone.skip_errors:
+                                crm.send_message(
                                     user_identy,
                                     f"[color=#ff0000]{out_message}[/color]",
-                                    phone.line.connector.code,
-                                    phone.line.line_id,
                                     manager_id=0,
                                 )
                         except Exception:
@@ -2282,7 +2105,6 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 if biz_opaque_callback_data:
                     try:
                         callback_data = json.loads(biz_opaque_callback_data)
-                        bitrix_user_id = callback_data.get('bitrix_user_id')
                         sms_message_id = callback_data.get('sms_message_id')
                         
                         # if fb_status == "failed" and bitrix_user_id and not fallback_triggered:
@@ -2291,18 +2113,13 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                         #     payload = {"USER_ID": bitrix_user_id, "MESSAGE": out_message}
                         #     bitrix_tasks.call_api.delay(appinstance.id, "im.notify.system.add", payload)
                         
-                        if sms_message_id and fb_status in ["failed"] and not fallback_triggered:
-                            status_data = {
-                                "CODE": phone.line.connector.code,
-                                "MESSAGE_ID": sms_message_id,
-                                "STATUS": fb_status
-                            }
-                            bitrix_tasks.call_api(appinstance.id, "messageservice.message.status.update", status_data)
+                        if sms_message_id and fb_status in ["failed"] and not fallback_triggered and crm:
+                            crm.update_sms_status(sms_message_id, fb_status)
                     except Exception:
                         pass
 
     elif field == 'smb_message_echoes':
-        if not appinstance or not phone.line_id or not phone.line.connector_id:
+        if not crm:
             return "WABA phone is not connected to Bitrix line"
 
         message_echoes = value.get("message_echoes") or []
@@ -2340,13 +2157,13 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
 
                 original_filename = media_data.get("filename")
                 extension = _resolve_media_extension(media_data.get("mime_type"), original_filename)
-                filename = _build_wamid_filename(media_id, extension, original_filename)
+                filename = _media_filename(media_id, extension, original_filename)
                 
                 text = media_data.get("caption") or ""
                 text = text.strip() if text else None
 
                 try:
-                    file_url = get_file(media_url, filename, appinstance, phone.waba, media_id=media_id, phone=phone)
+                    file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
                 except TRANSIENT_ERRORS:
                     raise
                 except Exception as e:
@@ -2407,12 +2224,10 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                         originator = re.sub(r'[^A-Za-z0-9_-]', '', originator)[:50]
                         if originator:
                             text = f"[b]{originator}:[/b] [br]{text}"
-                send_result = send_bitrix_message_from_waba(
-                    appinstance.id,
+                send_result = send_to_crm(
+                    crm,
                     user_identy,
                     text,
-                    phone.line.connector.code,
-                    phone.line.line_id,
                     attachments=attach,
                     message_id=message.get("id"),
                     manager_id=0,
@@ -2423,38 +2238,32 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                     waba_id, phone.phone_id, message.get("id"),
                 )
     else:
-        raise Exception(f"this event is not handled")
+        raise Exception("this event is not handled")
 
     return send_result
 
 
 @shared_task(queue='waba', **RETRY_KWARGS)
 def save_approved_templates(id):
-    try:
-        waba = Waba.objects.get(id=id)
-        templates_data = call_api(waba=waba, endpoint=f"{waba.waba_id}/message_templates")
+    """Load the WABA's templates from Meta, every page: save the approved ones and refresh the local ones whatever
+    their status; drop the local ones Meta no longer has. Nothing is changed unless every page was read."""
+    waba = Waba.objects.get(id=id)
+    payload = {"fields": TEMPLATE_FIELDS, "limit": 100}
+    items = []
+    while True:
+        page = call_api(waba=waba, endpoint=f"{waba.waba_id}/message_templates", payload=payload)
+        items += page.get("data") or []
+        paging = page.get("paging") or {}
+        after = (paging.get("cursors") or {}).get("after")
+        if not paging.get("next") or not after:
+            break
+        payload = {**payload, "after": after}
 
-        approved_templates = [
-            template for template in templates_data.get("data", [])
-            if template.get("status") == "APPROVED"
-        ]
-        
-        for template in approved_templates:
-            template_id = template.get("id")
-            name = template.get("name")
-            lang = template.get("language")
-            content = template.get("components")
-            status = template.get("status")
-            category = template.get("category")
-
-            fetch_and_save_template(
-                waba,
-                template_id,
-                name,
-                lang,
-                event_status=status,
-                components=content,
-                category=category,
-            )
-    except Exception:
-        raise
+    returned_ids = {str(item["id"]) for item in items}
+    with transaction.atomic():
+        local_ids = set(waba.templates.values_list("id", flat=True))
+        for item in items:
+            if item.get("status") == "APPROVED" or str(item["id"]) in local_ids:
+                save_template(waba, item)
+        waba.templates.exclude(id__in=returned_ids).delete()
+    return len(returned_ids)

@@ -1,5 +1,4 @@
 from django.contrib import admin
-from django import forms
 
 from .models import OlxApp
 from .models import OlxAdvert
@@ -11,46 +10,38 @@ from .models import OlxRegion
 from .models import OlxThread
 from .models import OlxUser
 from .tasks import sync_olx_geo
+from separator.knot.admin import KnotInline
+from separator.admin_secrets import WriteOnlySecretsForm
 
 
-class OlxAppAdminForm(forms.ModelForm):
+class OlxAppAdminForm(WriteOnlySecretsForm):
+    secret_fields = ("client_secret",)
+
     class Meta:
         model = OlxApp
         fields = '__all__'
-        widgets = {
-            'client_secret': forms.PasswordInput(render_value=True),
-        }
 
 
 @admin.register(OlxApp)
 class OlxAppAdmin(admin.ModelAdmin):
     form = OlxAppAdminForm
     list_display = ("name", "client_domain", "owner", "client_id")
-    readonly_fields = ("authorization_link",)
-
-
-class OlxUserAdminForm(forms.ModelForm):
-    class Meta:
-        model = OlxUser
-        fields = '__all__'
-        widgets = {
-            'access_token': forms.PasswordInput(render_value=True),
-            'refresh_token': forms.PasswordInput(render_value=True),
-        }
 
 
 @admin.register(OlxUser)
 class OlxUserAdmin(admin.ModelAdmin):
-    form = OlxUserAdminForm
+    exclude = ("access_token", "refresh_token")
     list_display = (
         "olx_id",
         "owner",
-        "date_end",
+        "knot__date_end",
         "status",
         "attempts",
     )
-    autocomplete_fields = ['owner', 'line']
-    search_fields = ("olx_id", 'line__name')
+    list_select_related = ("owner", "knot")
+    autocomplete_fields = ['owner']
+    inlines = (KnotInline,)
+    search_fields = ("olx_id", "knot__line__name")
     list_filter = ("status", )
     readonly_fields = (
         "olx_id",
@@ -60,7 +51,6 @@ class OlxUserAdmin(admin.ModelAdmin):
         "olxapp",
         "status",
         "attempts",
-        # "line",
     )
 
     # def save_model(self, request, obj, form, change):
@@ -169,13 +159,13 @@ class OlxAdvertAdmin(admin.ModelAdmin):
 
 @admin.register(OlxThread)
 class OlxThreadAdmin(admin.ModelAdmin):
-    list_display = ("olx_user", "thread_id", "last_message_id", "total_count")
+    list_display = ("olx_user", "thread_uuid", "thread_id", "crm_chat_id", "last_message_at", "total_count")
     search_fields = (
         "olx_user__olx_id",
         "olx_user__email",
         "olx_user__name",
+        "thread_uuid",
         "thread_id",
-        "last_message_id",
-        "total_count",
+        "crm_chat_id",
     )
     autocomplete_fields = ("olx_user",)

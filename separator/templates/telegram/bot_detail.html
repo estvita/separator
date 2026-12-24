@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ title }}{% endblock title %}
+{% block content %}
+<div class="container">
+  <h3>{{ title }}</h3>
+  <div class="alert alert-info">
+    {{ bot.first_name }} | ID: {{ bot.bot_id }} |
+    {% if bot.is_active %}{% trans "webhook active" %}{% else %}{% trans "disconnected" %}{% endif %}
+    {% if bot.is_managed %} | {% trans "created via manager bot" %}{% endif %}
+  </div>
+
+  <h5>CRM</h5>
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#telegram-crm-bitrix" type="button" role="tab">Bitrix24</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#telegram-crm-twenty" type="button" role="tab">Twenty</button></li>
+  </ul>
+  <div class="tab-content mb-4">
+    <div class="tab-pane fade show active" id="telegram-crm-bitrix" role="tabpanel">
+      {% include "knot/crm_bitrix.html" %}
+    </div>
+    <div class="tab-pane fade" id="telegram-crm-twenty" role="tabpanel">
+      {% include "knot/crm_twenty.html" with knot=bot.knot %}
+    </div>
+  </div>
+
+  <form method="post" class="mb-4">
+    {% csrf_token %}
+    {% if bot.is_active %}
+      <button type="submit" name="action" value="reconnect" class="btn btn-outline-secondary btn-sm">{% trans "Re-register webhook" %}</button>
+      <button type="submit" name="action" value="disconnect" class="btn btn-outline-danger btn-sm">{% trans "Disconnect bot" %}</button>
+    {% else %}
+      <button type="submit" name="action" value="reconnect" class="btn btn-primary btn-sm">{% trans "Connect bot" %}</button>
+    {% endif %}
+  </form>
+
+  <h5>{% trans "Telegram Business" %}</h5>
+  {% if not bot.can_connect_to_business %}
+    <div class="alert alert-warning">
+      {% trans "Secretary Mode is off for this bot. Enable it in @BotFather (Mode Settings → Secretary Mode), then re-register the webhook." %}
+    </div>
+  {% endif %}
+  <p class="text-muted">
+    {% trans "To answer clients of a business account through this bot: Telegram → Settings → Telegram Business → Chatbots → add" %} @{{ bot.username }}
+    {% trans "and allow it to reply to messages." %}
+  </p>
+  {% if connections %}
+    <table class="table table-bordered">
+      <thead>
+        <tr>
+          <th>{% trans "Business account" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th>{% trans "Rights" %}</th>
+          <th>{% trans "Updated" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for connection in connections %}
+          <tr>
+            <td>{{ connection.name }}</td>
+            <td>{% if connection.is_enabled %}{% trans "connected" %}{% else %}<span class="text-danger">{% trans "disconnected" %}</span>{% endif %}</td>
+            <td>
+              {% for right, value in connection.rights.items %}{% if value %}<span class="badge bg-light text-dark">{{ right }}</span> {% endif %}{% empty %}—{% endfor %}
+            </td>
+            <td>{{ connection.updated|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>{% trans "No business accounts connected." %}</p>
+  {% endif %}
+
+  <a href="{{ back_url }}" class="btn btn-outline-secondary mt-3">{% trans "Back" %}</a>
+</div>
+{% endblock content %}

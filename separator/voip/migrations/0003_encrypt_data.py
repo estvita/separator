@@ -7,7 +7,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('freepbx', '0002_extension_date_end'),
+        ('voip', '0002_extension_date_end'),
     ]
 
     operations = [

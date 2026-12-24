@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n static %}
 {% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% trans "Templates" %}</title>
-    <script src="https://api.bitrix24.com/api/v1/"></script>
+    <script nonce="{{ csp_nonce }}" src="https://api.bitrix24.com/api/v1/"></script>
     <style>
         body { font-family: Arial, sans-serif; margin: 16px; color: #333; }
         .row { margin-bottom: 12px; }
@@ -43,6 +43,8 @@
 {{ templates_data|json_script:"chat-templates-data" }}
 {{ interactives_data|json_script:"chat-interactives-data" }}
 {{ system_messages_data|json_script:"chat-system-messages-data" }}
+{{ placement_token|json_script:"placement-token" }}
+<script nonce="{{ csp_nonce }}" src="{% static 'js/placement.js' %}"></script>
 
 <div class="tabs" role="tablist">
     <button id="templatesTab" type="button" role="tab" aria-controls="templatesPanel" aria-selected="true">{% trans "Templates" %}</button>
@@ -113,7 +115,7 @@
 {% trans "Bitrix24 is unavailable." as message_bitrix_unavailable %}
 {% trans "Sending..." as message_sending_text %}
 {% trans "Message queued for sending." as message_text_queued %}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
     const translations = {
         body: "{{ label_body|escapejs }}",
@@ -132,8 +134,6 @@
         textQueued: "{{ message_text_queued|escapejs }}"
     };
     const dialogId = "{{ dialog_id|escapejs }}";
-    const authId = "{{ auth_id|escapejs }}";
-    const memberId = "{{ member_id|escapejs }}";
     const templates = JSON.parse(document.getElementById('chat-templates-data').textContent);
     const interactives = JSON.parse(document.getElementById('chat-interactives-data').textContent);
     const systemMessages = JSON.parse(document.getElementById('chat-system-messages-data').textContent);
@@ -408,10 +408,6 @@
             clearTimeout(profileTimeout);
             const payload = new FormData();
             payload.append('action', action);
-            payload.append('AUTH_ID', authId);
-            payload.append('member_id', memberId);
-            payload.append('PLACEMENT', 'IM_TEXTAREA');
-            payload.append('PLACEMENT_OPTIONS', JSON.stringify({ dialogId: dialogId }));
             payload.append(action === 'send_text' ? 'text' : 'code', value);
             if (file) {
                 payload.append('file', file);
@@ -421,12 +417,7 @@
                 payload.append('bitrix_user_name', [profile.NAME, profile.LAST_NAME].filter(Boolean).join(' '));
             }
 
-            fetch(window.location.pathname + window.location.search, {
-                method: 'POST',
-                body: payload,
-                credentials: 'same-origin'
-            })
-            .then(function (response) { return response.json(); })
+            Placement.post(payload)
             .then(function (result) {
                 if (!result.ok) {
                     setMessageStatus(result.error || '', true);

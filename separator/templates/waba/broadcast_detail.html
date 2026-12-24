@@ -9,7 +9,12 @@
   <p class="mb-2">
     {% trans "Phone" %}: <a href="{% url 'phone-details' broadcast.phone.phone_id %}">{{ broadcast.phone.phone }}</a>,
     {% trans "Recipients" %}: {{ broadcast.recipients_count }},
-    {% trans "Delivered" %}: {{ broadcast.delivered_count }},
+    {% trans "Delivered" %}:
+    {% if broadcast.free %}
+      <span title="{% trans 'Delivery statistics are available with a paid CRM tariff' %}">—</span>,
+    {% else %}
+      {{ broadcast.delivered_count }},
+    {% endif %}
     {% trans "Status" %}: {{ broadcast.status }}
   </p>
   <p class="mb-2">
@@ -47,6 +52,7 @@
     <thead>
       <tr>
         <th>{% trans "Recipient" %}</th>
+        <th>{% trans "Variables" %}</th>
         <th>{% trans "WAMID" %}</th>
         <th>{% trans "Status" %}</th>
         <th>{% trans "Error JSON" %}</th>
@@ -56,6 +62,7 @@
       {% for item in page_obj %}
       <tr>
         <td>{{ item.recipient_phone }}</td>
+        <td>{{ item.param_texts|join:" | "|default:"-" }}</td>
         <td>{{ item.wamid }}</td>
         <td>{{ item.status }}</td>
         <td style="max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top;">
@@ -71,7 +78,7 @@
       </tr>
       {% empty %}
       <tr>
-        <td colspan="4">{% trans "No recipients found." %}</td>
+        <td colspan="5">{% trans "No recipients found." %}</td>
       </tr>
       {% endfor %}
     </tbody>

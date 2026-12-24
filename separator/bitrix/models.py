@@ -22,6 +22,7 @@ class Connector(models.Model):
         ('olx', 'OLX'),
         ('waweb', 'WhatsApp Web'),
         ('waba', 'WhatsApp Cloud'),
+        ('telegram', 'Telegram'),
     ]
     code = models.CharField(max_length=255, default=generate_uuid, unique=True)
     service = models.CharField(max_length=255, choices=TYPE_CHOICES, blank=True, null=True)
@@ -127,6 +128,10 @@ class AppInstance(models.Model):
     storage_id = models.CharField(max_length=255, blank=True)
     status = models.IntegerField(default=0, blank=True)
     fileAsUrl = models.BooleanField(default=True, help_text="Send file as URL, not base64")
+    portal_app_id = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text="ID of the application on the portal (app.info), for links to its page; reset on reinstall",
+    )
 
     def __str__(self):
         app_name = self.app.name if self.app else "—"
@@ -193,6 +198,17 @@ class Line(models.Model):
     name = models.CharField(max_length=255, default="openline")
     connector = models.ForeignKey(Connector, on_delete=models.SET_NULL, related_name="lines", blank=True, null=True)
     portal = models.ForeignKey(Bitrix, on_delete=models.CASCADE, related_name="lines", blank=True, null=True)
+
+    class Meta:
+        # connector=None: the open line itself (name, line choice); with a connector: a channel binding to the line.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["portal", "line_id", "connector"],
+                nulls_distinct=False,
+                name="bitrix_line_connector_unique",
+            ),
+        ]
+
     def __str__(self):
         return f"Line {self.line_id} for {self.portal}"
 
@@ -248,3 +264,17 @@ class Events(models.Model):
     content = models.TextField(null=True, blank=True)
     def __str__(self):
         return f"{self.id}"
+
+
+class CallRoute(models.Model):
+    """A WhatsApp number with call_dest b24: its calls go to the telephony of this installation's portal, where the
+    number is a SIP line (voximplant.sip.add). The number needs no open line of the portal."""
+
+    phone = models.OneToOneField("waba.Phone", on_delete=models.CASCADE, related_name="bitrix_call_route")
+    app_instance = models.ForeignKey(AppInstance, on_delete=models.CASCADE, related_name="call_routes")
+    voximplant_id = models.PositiveIntegerField(blank=True, null=True, help_text="SIP line ID (voximplant.sip.add ID)")
+    voximplant_reg_id = models.PositiveIntegerField(blank=True, null=True, help_text="SIP registration ID (REG_ID)")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.phone} -> {self.app_instance}"

@@ -1,0 +1,85 @@
+{% load static i18n %}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}"{% if theme %} data-bs-theme="{{ theme }}"{% endif %}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% trans "WhatsApp softphone" %}</title>
+    <link rel="icon" href="{% static 'images/favicons/favicon.ico' %}" />
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/softphone.css' %}?v={{ asset_version }}" />
+    {{ texts|json_script:"softphone-texts" }}
+    <script nonce="{{ csp_nonce }}" defer src="{% static 'js/softphone.js' %}?v={{ asset_version }}"></script>
+  </head>
+  <body class="softphone softphone-{{ crm }}{% if embedded %} softphone-embedded{% endif %}"
+        data-session="{{ session }}"
+        data-session-url="{% url 'waba-phone-session' %}"
+        data-recording-url="{% url 'waba-phone-recording-upload' '00000000-0000-0000-0000-000000000000' %}"
+        data-dial="{{ dial }}">
+    <main class="container-fluid py-3">
+      <header class="d-flex align-items-center justify-content-between mb-3 gap-2">
+        <div class="sp-title">
+          {% if not embedded or crm != "twenty" %}
+          {# The Twenty app links the site above its frame: Twenty sandboxes the frame, and Chrome refuses our pages #}
+          {# (COOP) in a popup opened from it. #}
+          <h1 class="h5 mb-0"><a href="https://{{ site_host }}/" target="_blank" rel="noopener">{{ site_host }}</a></h1>
+          {% endif %}
+          <small class="text-muted">{{ operator.name }}</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span id="sp-state" class="badge text-bg-secondary">{% trans "Connecting…" %}</span>
+        </div>
+      </header>
+
+      <section id="sp-sandboxed" class="sp-sandboxed d-none" role="alert">
+        <svg class="sp-sandboxed-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>
+        </svg>
+        <h2 class="sp-sandboxed-title">{% trans "Turn on the microphone" %}</h2>
+        <p class="sp-sandboxed-text">{% trans "Click «Enable microphone» in the bottom right corner to make and answer calls. Twenty asks to confirm once." %}</p>
+        <span class="sp-sandboxed-arrow" aria-hidden="true">&#8600;</span>
+      </section>
+
+      <div id="sp-no-lines" class="alert alert-warning{% if has_lines %} d-none{% endif %}">
+        {% trans "No WhatsApp number sends calls to the softphone yet. Choose «To amoCRM» or «To Twenty» in the call settings of a number." %}
+      </div>
+
+      <div id="sp-sound" class="alert alert-info d-flex align-items-center justify-content-between gap-2 d-none">
+        <span>{% trans "Allow sound and notifications so that incoming calls ring." %}</span>
+        <button type="button" id="sp-sound-button" class="btn btn-sm btn-primary">{% trans "Allow" %}</button>
+      </div>
+
+      <section id="sp-call" class="card mb-3 d-none">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div id="sp-call-title" class="small text-muted"></div>
+              <div id="sp-call-name" class="h5 mb-0"></div>
+              <div id="sp-call-phone" class="text-muted"></div>
+              <div id="sp-call-line" class="small text-muted"></div>
+            </div>
+            <div id="sp-call-timer" class="h5 mb-0 font-monospace"></div>
+          </div>
+          <div id="sp-call-buttons" class="d-flex gap-2 mt-3"></div>
+        </div>
+      </section>
+
+      <section id="sp-ringing" class="mb-3"></section>
+
+      <form id="sp-dial" class="card card-body mb-3">
+        <h2 class="h6">{% trans "Call a WhatsApp number" %}</h2>
+        <div class="mb-2 d-none" id="sp-line-row">
+          <select id="sp-line" class="form-select" aria-label="{% trans "Line" %}"></select>
+        </div>
+        <div class="sp-dial-row d-flex gap-2">
+          <input type="tel" id="sp-number" class="form-control" placeholder="+7 700 000 00 00" autocomplete="off"
+                 aria-label="{% trans "Phone number" %}" />
+          <button type="submit" class="btn btn-success" id="sp-dial-button" disabled>{% trans "Call" %}</button>
+        </div>
+        <div id="sp-message" class="small mt-2" role="status"></div>
+      </form>
+    </main>
+  </body>
+</html>

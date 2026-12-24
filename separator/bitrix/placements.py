@@ -8,21 +8,26 @@ from django.conf import settings
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from separator.waba.models import Interactive, Phone, Template, TemplateComponent
+from separator.waba.models import MEDIA_FORMATS, Interactive, Phone, Template
 from separator.users.models import Message
-import separator.waba.bitrix as waba_bitrix
-from separator.olx.models import OlxUser
-from separator.waweb.models import Session
 import separator.waba.utils as waba_utils
 import separator.waba.tasks as waba_tasks
 import separator.bitrix.tasks as bitrix_tasks
 
+from . import placement_session
 from .crest import call_method
-from .utils import get_app, connect_line, format_waba_error, parse_interactive_code, build_waba_media_proxy_url
-from .models import AppInstance, Bitrix, Line, Connector
+from .utils import line_for
+from separator.knot import crm as knot_crm
+from separator.knot import jobs as knot_jobs
+from separator.knot import lines as knot_lines
+from separator.knot.models import Knot
+from separator.waba.outbound import parse_interactive_code
+from separator.waba.utils import build_media_proxy_url, format_waba_error
+from .models import AppInstance, Bitrix, CallRoute, Line, Connector
 
 
 WIDGET_FILE_TYPES = {
@@ -42,123 +47,111 @@ WIDGET_FILE_TYPES = {
     ".pptx": ("document", "application/vnd.openxmlformats-officedocument.presentationml.presentation", 25 * 1024 * 1024),
 }
 
-def settings_connector(request, user):
-    data = request.POST
-    domain = request.GET.get("DOMAIN")
-    placement_options = data.get("PLACEMENT_OPTIONS")
-    instance_id = request.GET.get("inst")
+def _connector_channel(service):
+    """(text for a chosen channel that is not found, POST field of its id) of the connector's service, or None."""
+    return {
+        "waba": (_("phone not found"), "phone_id"),
+        "olx": (_("olx user not found"), "olx_id"),
+        "waweb": (_("session not found"), "session_id"),
+        "telegram": (_("bot not found"), "telegram_bot_id"),
+    }.get(service)
 
+
+def settings_connector(request, user):
+    """Connector settings (SETTING_CONNECTOR) opened by Bitrix24: the line goes into the placement token, and choosing
+    a channel is settings_connector_action."""
+    data = request.POST
     placement_data = {}
-    if placement_options:
+    if data.get("PLACEMENT_OPTIONS"):
         try:
-            placement_data = json.loads(placement_options)
+            placement_data = json.loads(data["PLACEMENT_OPTIONS"])
         except (TypeError, ValueError):
             placement_data = {}
+    line_id = placement_data.get("LINE")
 
-    line_id = data.get("line_id") or placement_data.get("LINE")
-    connector_code = data.get("connector_code") or placement_data.get("CONNECTOR")
-    member_id = data.get("member_id")
-
-    app_instance = AppInstance.objects.filter(id=instance_id).first()
+    app_instance = AppInstance.objects.select_related("app", "portal").filter(id=request.GET.get("inst")).first()
     if not app_instance:
         return HttpResponse("app not found")
-    portal = Bitrix.objects.filter(domain=domain).first()
+    portal = Bitrix.objects.filter(domain=request.GET.get("DOMAIN")).first()
     if not portal:
         return HttpResponse("bitrix not found")
-    connector = Connector.objects.filter(code=connector_code).first()
+    connector = Connector.objects.filter(code=placement_data.get("CONNECTOR")).first()
     if not connector:
         return HttpResponse("connector not found")
-    line = Line.objects.filter(line_id=line_id, portal=portal).order_by("id").first()
+    if not line_id:
+        return HttpResponse(_("line not found"), status=404)
+    line = line_for(portal, line_id, connector)
+    channel = _connector_channel(connector.service)
+    if not channel:
+        return HttpResponse(f"Set Line Settings: https://{app_instance.app.site}/portals/")
+
+    current_knot = Knot.objects.filter(line=line).first() if connector.service == "waba" else None
+    knots = sorted(
+        knot_lines.candidates(user, connector.service, portal),
+        key=lambda knot: (str(knot.label), knot.channel.pk),
+    )
+    items = [
+        {
+            "id": knot.channel.pk,
+            "label": knot.label,
+            "selected": knot.line_id == line.id,
+            "has_binding": bool(knot.line_id),
+        }
+        for knot in knots
+        if not (current_knot and knot.pk == current_knot.pk)
+    ]
+    return render(
+        request,
+        "bitrix/placements/setting_connector.html",
+        {
+            "items": items,
+            "item_id_field": channel[1],
+            "placement_token": placement_session.issue(request, "connector", app_instance, user, line=line.pk),
+            "connector_service": connector.service,
+            "line_has_binding": bool(current_knot),
+            "add_number_url": WabaPlacementModule._portal_app_url(app_instance, data.get("AUTH_ID")),
+            "user": user,
+        },
+    )
+
+
+def settings_connector_action(request):
+    """Channel chosen in the connector settings: attach it to the line of the placement token."""
+    try:
+        _app_instance, user, ctx = placement_session.load(request, "connector")
+    except placement_session.PlacementExpired as exc:
+        return HttpResponse(str(exc), status=403)
+    line = Line.objects.select_related("connector", "portal").filter(pk=ctx["line"]).first()
     if not line:
-        line = Line.objects.create(line_id=line_id, portal=portal, connector=connector)
-    elif line.connector_id != connector.id and connector.service != "waba":
-        line.connector = connector
-        line.save(update_fields=["connector"])
-    waba_phones = (
-        Phone.objects.filter(Q(line__portal=portal) | Q(owner=user, line__isnull=True))
-        .select_related("line", "line__portal")
-        .distinct()
-        .order_by("phone", "id")
+        return HttpResponse(_("line not found"), status=404)
+    service = line.connector.service
+    not_found_text, id_field = _connector_channel(service)
+    selected_id = str(request.POST.get(id_field) or "")
+    selected = next(
+        (
+            knot.channel for knot in knot_lines.candidates(user, service, line.portal)
+            if str(knot.channel.pk) == selected_id
+        ),
+        None,
     )
-    current_waba_phone = line.phones.order_by("id").first() if connector.service == "waba" else None
-
-    configs = {
-        "waba": {
-            "queryset": waba_phones,
-            "id_field": "phone_id",
-            "label": lambda obj: obj.phone,
-            "not_found": _("phone not found"),
-        },
-        "olx": {
-            "queryset": OlxUser.objects.filter(owner=user, line__isnull=True).order_by("name", "olx_id"),
-            "id_field": "olx_id",
-            "label": lambda obj: obj.name or obj.olx_id,
-            "not_found": _("olx user not found"),
-        },
-        "waweb": {
-            "queryset": Session.objects.filter(owner=user, line__isnull=True).order_by("phone", "session"),
-            "id_field": "session_id",
-            "label": lambda obj: obj.phone or obj.session,
-            "not_found": _("session not found"),
-        },
-    }
-
-    config = configs.get(connector.service)
-    if config:
-        items = [
-            {
-                "id": obj.id,
-                "label": config["label"](obj),
-                "selected": bool(getattr(obj, "line_id", None) and obj.line_id == line.id),
-                "has_binding": bool(getattr(obj, "line_id", None)),
-            }
-            for obj in config["queryset"]
-            if not (connector.service == "waba" and current_waba_phone and obj.id == current_waba_phone.id)
-        ]
-        selected_id = data.get(config["id_field"])
-        if selected_id:
-            selected = next((obj for obj in config["queryset"] if str(obj.id) == str(selected_id)), None)
-            if not selected:
-                return HttpResponse(config["not_found"], status=404)
-            if not line_id:
-                return HttpResponse(_("line not found"), status=404)
-            if connector.service == "waba":
-                try:
-                    waba_bitrix.relink_waba_phone(selected, line.id)
-                except Exception as exc:
-                    return HttpResponse(str(exc), status=400)
-            else:
-                connect_line(request, line.id, selected, connector.service)
-            return HttpResponse(_("Connected"))
-        return render(
-            request,
-            "bitrix/placements/setting_connector.html",
-            {
-                "items": items,
-                "item_id_field": config["id_field"],
-                "line_id": line_id,
-                "connector_code": connector_code,
-                "auth_id": data.get("AUTH_ID"),
-                "member_id": member_id,
-                "connector_service": connector.service,
-                "line_has_binding": bool(current_waba_phone),
-                "add_number_url": WabaPlacementModule._portal_app_url(app_instance, data.get("AUTH_ID")),
-                "user": user,
-            },
-        )
-
-    return HttpResponse(
-        f"Set Line Settings: https://{app_instance.app.site}/portals/"
-    )
+    if not selected:
+        return HttpResponse(not_found_text, status=404)
+    if service == "waba":
+        try:
+            knot_lines.relink(selected, line.id, request=request)
+        except Exception as exc:
+            return HttpResponse(str(exc), status=400)
+    else:
+        knot_lines.connect(request, line.id, selected, service)
+    return HttpResponse(_("Connected"))
 
 
 def templates(request, appinstance):
+    """Chat placement (IM_TEXTAREA) opened by Bitrix24: one imopenlines.dialog.get finds the line, its WABA number and
+    the client's chat; templates_action gets them from the placement token."""
     template_name = "bitrix/placements/templates.html"
-    action = request.POST.get("action")
 
     def fail(message):
-        if action:
-            return JsonResponse({"ok": False, "error": message})
         return render(request, template_name, {"widget_error": message})
 
     if not appinstance:
@@ -207,146 +200,9 @@ def templates(request, appinstance):
         .order_by("id")
         .first()
     )
-    phone = Phone.objects.filter(line=line).order_by("id").first() if line else None
+    phone = Phone.objects.filter(knot__line=line).order_by("id").first() if line else None
     if not phone or not phone.waba_id:
         return fail(_("The chat is not linked to an available WABA number."))
-
-    if action:
-        if action not in {"send_text", "send_template", "send_interactive"}:
-            return fail(_("Unknown action."))
-        files = request.FILES.getlist("file")
-        if len(files) > 1:
-            return fail(_("Attach one file."))
-        uploaded_file = files[0] if files else None
-
-        if action == "send_text":
-            echo_body = (request.POST.get("text") or "").strip()
-            if (not echo_body and not uploaded_file) or len(echo_body) > 4096:
-                return fail(_("Enter a message of up to 4096 characters."))
-            if uploaded_file and len(echo_body) > 1024:
-                return fail(_("File caption must be up to 1024 characters."))
-        else:
-            echo_body = (request.POST.get("code") or "").strip()
-            parts = echo_body.split("+", 2)
-            kind = action.removeprefix("send_")
-            if len(parts) < 2 or parts[0] != kind or not parts[1] or len(echo_body) > 8192:
-                return fail(_("Invalid message code."))
-            if action == "send_template":
-                allowed = Template.objects.filter(
-                    id=parts[1], waba_id=phone.waba_id,
-                    status="APPROVED", availableInB24=True,
-                ).exists()
-            else:
-                try:
-                    interactive_id = uuid.UUID(parts[1])
-                except ValueError:
-                    return fail(_("Invalid message code."))
-                allowed = WabaPlacementModule._interactives_for_portal(appinstance).filter(
-                    id=interactive_id
-                ).exists()
-            if not allowed:
-                return fail(_("Invalid message code."))
-
-        chat_id = entity_parts[2]
-        if re.fullmatch(r"\+?[1-9]\d{7,14}", chat_id):
-            recipient = chat_id.lstrip("+")
-            recipient_field = {"recipient_type": "individual", "to": recipient}
-        elif re.fullmatch(r"[A-Z]{2}\.(?:ENT\.)?\d+", chat_id):
-            recipient = chat_id
-            recipient_field = {"recipient_type": "individual", "recipient": recipient}
-        else:
-            return fail(_("Failed to identify the recipient."))
-
-        uploaded_media = None
-        if uploaded_file:
-            filename = os.path.basename(uploaded_file.name.replace("\\", "/"))
-            file_type = WIDGET_FILE_TYPES.get(os.path.splitext(filename)[1].lower())
-            if not file_type:
-                return fail(_("Unsupported file type."))
-            media_type, mime_type, max_size = file_type
-            if not uploaded_file.size or uploaded_file.size > max_size:
-                return fail(_("File size exceeds the limit for this type."))
-            if action == "send_template":
-                header_format = TemplateComponent.objects.filter(
-                    template_id=parts[1], type="HEADER",
-                ).values_list("format", flat=True).first()
-                if header_format in {"IMAGE", "VIDEO", "DOCUMENT", "GIF"} and header_format != media_type.upper():
-                    return fail(_("File type does not match the template header."))
-            upload_result = waba_utils.upload_media_for_phone(
-                phone, uploaded_file.read(), mime_type, filename,
-            )
-            media_id = upload_result.get("id") if isinstance(upload_result, dict) else None
-            if not media_id:
-                error_text = format_waba_error(upload_result) or _("Media upload failed.")
-                try:
-                    bitrix_tasks.send_messages.delay(
-                        appinstance.id, recipient, f"[color=#ff0000]{error_text}[/color]",
-                        line.connector.code, line.line_id, chat_id=chat_id, manager_id=0,
-                    )
-                except Exception:
-                    pass
-                return fail(error_text)
-            file_url = build_waba_media_proxy_url(appinstance, phone, media_id, filename)
-            if not file_url:
-                return fail(_("Failed to prepare file attachment for Bitrix24."))
-            uploaded_media = {"id": media_id, "type": media_type, "filename": filename, "url": file_url}
-
-        if action == "send_text" and uploaded_media:
-            media = {"id": uploaded_media["id"]}
-            if echo_body:
-                media["caption"] = echo_body
-            if uploaded_media["type"] == "document":
-                media["filename"] = uploaded_media["filename"]
-            message = {
-                "messaging_product": "whatsapp",
-                **recipient_field,
-                "type": uploaded_media["type"],
-                uploaded_media["type"]: media,
-            }
-            echo_body = echo_body or re.sub(r"[\[\]\r\n]", "", uploaded_media["filename"])
-        elif action == "send_text":
-            message = {
-                "messaging_product": "whatsapp",
-                **recipient_field,
-                "type": "text",
-                "text": {"body": echo_body},
-            }
-
-        attribution = ""
-        bitrix_user_id = str(request.POST.get("bitrix_user_id") or "").strip()
-        if re.fullmatch(r"[1-9][0-9]*", bitrix_user_id):
-            user_name = re.sub(
-                r"[\[\]]", "", " ".join(str(request.POST.get("bitrix_user_name") or "").split())
-            )
-            profile_url = (
-                f"{appinstance.portal.protocol}://{appinstance.portal.domain}"
-                f"/company/personal/user/{bitrix_user_id}/"
-            )
-            attribution = f"[url={profile_url}]{user_name or bitrix_user_id}[/url]:\n\n"
-        bitrix_echo = {
-            "app_instance_id": appinstance.id,
-            "user_phone": recipient,
-            "text": attribution + echo_body,
-            "connector": line.connector.code,
-            "line": line.line_id,
-            "chat_id": chat_id,
-            "manager_id": 0,
-        }
-        if uploaded_media:
-            if action == "send_text":
-                bitrix_echo["attachments"] = [{"url": uploaded_media["url"], "name": uploaded_media["filename"]}]
-            else:
-                uploaded_media["echo_text"] = attribution + re.sub(r"[\[\]\r\n]", "", uploaded_media["filename"])
-        try:
-            if action == "send_text":
-                waba_tasks.send_phone_message.delay(phone.id, message, bitrix_echo=bitrix_echo)
-            else:
-                bitrix_tasks.prepare_waba_message.delay(
-                    phone.id, appinstance.id, line.line_id, echo_body, recipient_field, bitrix_echo, uploaded_media,
-                )
-        except Exception as exc:
-            return fail(str(exc))
-        return JsonResponse({"ok": True}, status=202)
 
     system_messages = {}
     if appinstance.app and appinstance.app.site_id:
@@ -362,11 +218,12 @@ def templates(request, appinstance):
             if message and re.fullmatch(r"#wa_[a-zA-Z0-9_]+", command):
                 system_messages.setdefault(command, message)
 
-    widget = WabaPlacementModule(appinstance=appinstance)
+    widget = WabaPlacementModule(appinstance)
     return render(request, template_name, {
+        "placement_token": placement_session.issue(
+            request, "templates", appinstance, line=line.pk, phone=phone.pk, chat_id=entity_parts[2],
+        ),
         "dialog_id": dialog_id,
-        "auth_id": request.POST.get("AUTH_ID") or "",
-        "member_id": request.POST.get("member_id") or "",
         "portal_app_url": widget._portal_app_url(appinstance, request.POST.get("AUTH_ID"), portal_only=True),
         "system_messages_data": [
             {"id": command, "label": message}
@@ -377,6 +234,158 @@ def templates(request, appinstance):
         ),
         "interactives_data": widget._serialize_interactives(widget._interactives_for_portal(appinstance)),
     })
+
+
+def templates_action(request):
+    """Send from the chat placement: a text, file, template or interactive message to the chat's client, through
+    Celery. The line, its WABA number and the chat come from the placement token."""
+    action = request.POST.get("action")
+
+    def fail(message):
+        return JsonResponse({"ok": False, "error": message})
+
+    try:
+        appinstance, _user, ctx = placement_session.load(request, "templates")
+    except placement_session.PlacementExpired as exc:
+        return fail(str(exc))
+    phone = (
+        Phone.objects.select_related("waba", "knot__line__connector")
+        .filter(pk=ctx["phone"], knot__line_id=ctx["line"])
+        .first()
+    )
+    if not phone or not phone.waba_id:
+        return fail(_("The chat is not linked to an available WABA number."))
+    line = phone.knot.line
+    chat_id = ctx["chat_id"]
+
+    if action not in {"send_text", "send_template", "send_interactive"}:
+        return fail(_("Unknown action."))
+    files = request.FILES.getlist("file")
+    if len(files) > 1:
+        return fail(_("Attach one file."))
+    uploaded_file = files[0] if files else None
+
+    if action == "send_text":
+        echo_body = (request.POST.get("text") or "").strip()
+        if (not echo_body and not uploaded_file) or len(echo_body) > 4096:
+            return fail(_("Enter a message of up to 4096 characters."))
+        if uploaded_file and len(echo_body) > 1024:
+            return fail(_("File caption must be up to 1024 characters."))
+    else:
+        echo_body = (request.POST.get("code") or "").strip()
+        parts = echo_body.split("+", 2)
+        kind = action.removeprefix("send_")
+        if len(parts) < 2 or parts[0] != kind or not parts[1] or len(echo_body) > 8192:
+            return fail(_("Invalid message code."))
+        if action == "send_template":
+            template = Template.objects.filter(
+                id=parts[1], waba_id=phone.waba_id,
+                status="APPROVED", availableInB24=True,
+            ).first()
+            allowed = template is not None
+        else:
+            try:
+                interactive_id = uuid.UUID(parts[1])
+            except ValueError:
+                return fail(_("Invalid message code."))
+            allowed = WabaPlacementModule._interactives_for_portal(appinstance).filter(
+                id=interactive_id
+            ).exists()
+        if not allowed:
+            return fail(_("Invalid message code."))
+
+    if re.fullmatch(r"\+?[1-9]\d{7,14}", chat_id):
+        recipient = chat_id.lstrip("+")
+        recipient_field = {"recipient_type": "individual", "to": recipient}
+    elif re.fullmatch(r"[A-Z]{2}\.(?:ENT\.)?\d+", chat_id):
+        recipient = chat_id
+        recipient_field = {"recipient_type": "individual", "recipient": recipient}
+    else:
+        return fail(_("Failed to identify the recipient."))
+
+    uploaded_media = None
+    if uploaded_file:
+        filename = os.path.basename(uploaded_file.name.replace("\\", "/"))
+        file_type = WIDGET_FILE_TYPES.get(os.path.splitext(filename)[1].lower())
+        if not file_type:
+            return fail(_("Unsupported file type."))
+        media_type, mime_type, max_size = file_type
+        if not uploaded_file.size or uploaded_file.size > max_size:
+            return fail(_("File size exceeds the limit for this type."))
+        if action == "send_template":
+            header_format = template.header_format
+            if header_format in MEDIA_FORMATS and header_format != media_type.upper():
+                return fail(_("File type does not match the template header."))
+        upload_result = waba_utils.upload_media_for_phone(
+            phone, uploaded_file.read(), mime_type, filename,
+        )
+        media_id = upload_result.get("id") if isinstance(upload_result, dict) else None
+        if not media_id:
+            error_text = format_waba_error(upload_result) or _("Media upload failed.")
+            try:
+                bitrix_tasks.send_messages.delay(
+                    appinstance.id, recipient, f"[color=#ff0000]{error_text}[/color]",
+                    line.connector.code, line.line_id, chat_id=chat_id, manager_id=0,
+                )
+            except Exception:
+                pass
+            return fail(error_text)
+        file_url = build_media_proxy_url(knot_crm.target(phone.knot).public_host(), phone, media_id, filename)
+        if not file_url:
+            return fail(_("Failed to prepare file attachment for Bitrix24."))
+        uploaded_media = {"id": media_id, "type": media_type, "filename": filename, "url": file_url}
+
+    if action == "send_text" and uploaded_media:
+        media = {"id": uploaded_media["id"]}
+        if echo_body:
+            media["caption"] = echo_body
+        if uploaded_media["type"] == "document":
+            media["filename"] = uploaded_media["filename"]
+        message = {
+            "messaging_product": "whatsapp",
+            **recipient_field,
+            "type": uploaded_media["type"],
+            uploaded_media["type"]: media,
+        }
+        echo_body = echo_body or re.sub(r"[\[\]\r\n]", "", uploaded_media["filename"])
+    elif action == "send_text":
+        message = {
+            "messaging_product": "whatsapp",
+            **recipient_field,
+            "type": "text",
+            "text": {"body": echo_body},
+        }
+
+    attribution = ""
+    bitrix_user_id = str(request.POST.get("bitrix_user_id") or "").strip()
+    if re.fullmatch(r"[1-9][0-9]*", bitrix_user_id):
+        user_name = re.sub(
+            r"[\[\]]", "", " ".join(str(request.POST.get("bitrix_user_name") or "").split())
+        )
+        profile_url = (
+            f"{appinstance.portal.protocol}://{appinstance.portal.domain}"
+            f"/company/personal/user/{bitrix_user_id}/"
+        )
+        attribution = f"[url={profile_url}]{user_name or bitrix_user_id}[/url]:\n\n"
+    crm_echo = {
+        "client": recipient,
+        "text": attribution + echo_body,
+        "chat_id": chat_id,
+        "manager_id": 0,
+    }
+    if uploaded_media:
+        if action == "send_text":
+            crm_echo["attachments"] = [{"url": uploaded_media["url"], "name": uploaded_media["filename"]}]
+        else:
+            uploaded_media["echo_text"] = attribution + re.sub(r"[\[\]\r\n]", "", uploaded_media["filename"])
+    try:
+        if action == "send_text":
+            waba_tasks.send_phone_message.delay(phone.id, message, crm_echo=crm_echo)
+        else:
+            waba_tasks.prepare_code_message.delay(phone.id, echo_body, recipient_field, crm_echo, uploaded_media)
+    except Exception as exc:
+        return fail(str(exc))
+    return JsonResponse({"ok": True})
 
 
 class WabaPlacementModule:
@@ -393,17 +402,25 @@ class WabaPlacementModule:
     }
     CALL_ACTIONS = {"call_permission_status", "call_start"}
 
-    def __init__(self, app=None, portal=None, appinstance=None):
-        self.app = app
-        self.portal = portal
+    def __init__(self, appinstance):
         self.appinstance = appinstance
 
-    def handle(self, request):
-        return self.send_template(request)
+    def render(self, request):
+        """Opened by Bitrix24: the CRM entity goes into the placement token, and the page reads the client's numbers
+        through BX24 itself."""
+        if not self.appinstance:
+            return HttpResponse(_("appinstance not found"))
+        return self._render_widget(request, request.POST, self.appinstance, self._get_sender_phones(self.appinstance))
 
-    @staticmethod
-    def _request_data(request):
-        return request.POST if request.method == "POST" else request.GET
+    @classmethod
+    def action(cls, request):
+        try:
+            appinstance, _user, ctx = placement_session.load(request, "waba")
+        except placement_session.PlacementExpired as exc:
+            return cls._action_response({"ok": False, "error": str(exc)})
+        widget = cls(appinstance)
+        data = request.POST
+        return widget._dispatch_action(request, data, ctx, widget._get_sender_phones(appinstance), data.get("action"))
 
     @staticmethod
     def _parse_placement_options(raw_value):
@@ -413,127 +430,6 @@ class WabaPlacementModule:
             return json.loads(raw_value)
         except (TypeError, ValueError):
             return {}
-
-    @staticmethod
-    def _extract_phone_candidates(raw_phone):
-        if not raw_phone:
-            return []
-
-        values = []
-        if isinstance(raw_phone, list):
-            for item in raw_phone:
-                if isinstance(item, dict):
-                    value = item.get("VALUE") or item.get("value")
-                    if value:
-                        values.append(str(value))
-                elif item:
-                    values.append(str(item))
-        elif isinstance(raw_phone, dict):
-            value = raw_phone.get("VALUE") or raw_phone.get("value")
-            if value:
-                values.append(str(value))
-        elif raw_phone:
-            values.append(str(raw_phone))
-
-        normalized = []
-        for value in values:
-            digits = re.sub(r"\D", "", value)
-            if digits:
-                normalized.append(digits)
-        return normalized
-
-    @staticmethod
-    def _resolve_appinstance(data):
-        auth_id = data.get("AUTH_ID")
-        member_id = data.get("member_id")
-        app = get_app(auth_id)
-        portal = Bitrix.objects.filter(member_id=member_id).first()
-        if not portal:
-            return None, None, None
-        appinstance = AppInstance.objects.filter(app=app, portal=portal).first()
-        return app, portal, appinstance
-
-    def _resolve_context(self, data):
-        if self.appinstance:
-            return self.app, self.portal, self.appinstance
-
-        app = self.app
-        portal = self.portal
-        if not app:
-            app = get_app(data.get("AUTH_ID"))
-        if not portal:
-            portal = Bitrix.objects.filter(member_id=data.get("member_id")).first()
-        if not portal:
-            return app, None, None
-
-        appinstance = AppInstance.objects.filter(app=app, portal=portal).first()
-        self.app = app
-        self.portal = portal
-        self.appinstance = appinstance
-        return app, portal, appinstance
-
-    def _collect_recipient_phones(self, appinstance, placement, placement_options):
-        entity_id = (
-            placement_options.get("ID")
-            or placement_options.get("ENTITY_ID")
-            or placement_options.get("entityId")
-        )
-        try:
-            entity_id = int(entity_id)
-        except (TypeError, ValueError):
-            entity_id = None
-
-        if not entity_id:
-            return []
-
-        phones = []
-
-        def add_phones(raw_phone):
-            for phone in self._extract_phone_candidates(raw_phone):
-                if phone not in phones:
-                    phones.append(phone)
-
-        def get_contact_phones(contact_id):
-            try:
-                contact = call_method(appinstance, "crm.contact.get", {"id": int(contact_id)}).get("result", {})
-            except Exception:
-                return []
-            return self._extract_phone_candidates(contact.get("PHONE"))
-
-        def get_company_phones(company_id):
-            try:
-                company = call_method(appinstance, "crm.company.get", {"id": int(company_id)}).get("result", {})
-            except Exception:
-                return []
-            return self._extract_phone_candidates(company.get("PHONE"))
-
-        placement = placement or ""
-
-        try:
-            if "_CONTACT_" in placement:
-                add_phones(call_method(appinstance, "crm.contact.get", {"id": entity_id}).get("result", {}).get("PHONE"))
-            elif "_COMPANY_" in placement:
-                add_phones(call_method(appinstance, "crm.company.get", {"id": entity_id}).get("result", {}).get("PHONE"))
-            elif "_LEAD_" in placement:
-                add_phones(call_method(appinstance, "crm.lead.get", {"id": entity_id}).get("result", {}).get("PHONE"))
-            elif "_DEAL_" in placement:
-                deal = call_method(appinstance, "crm.deal.get", {"id": entity_id}).get("result", {})
-                contact_id = deal.get("CONTACT_ID")
-                company_id = deal.get("COMPANY_ID")
-                for phone in get_contact_phones(contact_id) + get_company_phones(company_id):
-                    if phone not in phones:
-                        phones.append(phone)
-            elif "_QUOTE_" in placement:
-                quote = call_method(appinstance, "crm.quote.get", {"id": entity_id}).get("result", {})
-                contact_id = quote.get("CONTACT_ID")
-                company_id = quote.get("COMPANY_ID")
-                for phone in get_contact_phones(contact_id) + get_company_phones(company_id):
-                    if phone not in phones:
-                        phones.append(phone)
-        except Exception:
-            return phones
-
-        return phones
 
     @staticmethod
     def _resolve_entity_context(placement, placement_options):
@@ -578,12 +474,23 @@ class WabaPlacementModule:
 
     @staticmethod
     def _get_sender_phones(appinstance):
+        """Numbers of the portal: on its open line, or with calls going to its telephony (CallRoute)."""
         return Phone.objects.filter(
-            line__portal=appinstance.portal,
-            line__connector__service="waba",
+            Q(knot__line__portal=appinstance.portal, knot__line__connector__service="waba")
+            | Q(bitrix_call_route__app_instance__portal=appinstance.portal, call_dest="b24"),
             waba__isnull=False,
             availableInB24=True,
-        ).select_related("line", "line__connector", "waba", "waba__app").order_by("phone")
+        ).select_related("knot__line", "knot__line__connector", "waba", "waba__app").order_by("phone")
+
+    @staticmethod
+    def _sends_messages(sender_phone, appinstance):
+        """Templates and interactive messages go only from a number on an open line of this portal: the client's
+        reply comes back to that line."""
+        knot = getattr(sender_phone, "knot", None)
+        line = knot.line if knot and knot.line_id else None
+        return bool(
+            line and line.portal_id == appinstance.portal_id and line.connector and line.connector.service == "waba"
+        )
 
     def _get_sender_phone(self, sender_phones, sender_phone_id):
         if not sender_phone_id:
@@ -597,13 +504,11 @@ class WabaPlacementModule:
     def _templates_for_sender(sender_phone):
         if not sender_phone or not sender_phone.waba_id:
             return Template.objects.none()
-        return waba_utils.prefetch_template_components(
-            Template.objects.filter(
-                waba=sender_phone.waba,
-                status="APPROVED",
-                availableInB24=True,
-            ).order_by("name", "lang")
-        )
+        return Template.objects.filter(
+            waba=sender_phone.waba,
+            status="APPROVED",
+            availableInB24=True,
+        ).order_by("name", "lang")
 
     @staticmethod
     def _interactives_for_portal(appinstance):
@@ -645,7 +550,7 @@ class WabaPlacementModule:
             return {"error": _("sender phone not found")}, 400
         if not sender_phone.waba or not sender_phone.waba.app:
             return {"error": _("waba not found")}, 400
-        if sender_phone.date_end and sender_phone.date_end <= timezone.now():
+        if sender_phone.knot.date_end and sender_phone.knot.date_end <= timezone.now():
             return {"error": _("phone tariff expired")}, 400
         if not sender_phone.phone_id:
             return {"error": _("phone_number_id not found")}, 400
@@ -679,7 +584,7 @@ class WabaPlacementModule:
             return {"error": _("sender phone not found")}, 400
         if not sender_phone.waba or not sender_phone.waba.app:
             return {"error": _("waba not found")}, 400
-        if sender_phone.date_end and sender_phone.date_end <= timezone.now():
+        if sender_phone.knot.date_end and sender_phone.knot.date_end <= timezone.now():
             return {"error": _("phone tariff expired")}, 400
         if not sender_phone.phone_id:
             return {"error": _("phone_number_id not found")}, 400
@@ -704,16 +609,20 @@ class WabaPlacementModule:
         return result, response.status_code
 
     def _ensure_voximplant_reg_id(self, appinstance, sender_phone):
+        """REG_ID of the number's SIP line in this portal's telephony, or None."""
         if not sender_phone or not appinstance:
             return None
-        if sender_phone.voximplant_reg_id:
-            return sender_phone.voximplant_reg_id
-        if not sender_phone.voximplant_id:
+        route = CallRoute.objects.filter(phone=sender_phone, app_instance__portal_id=appinstance.portal_id).first()
+        if not route:
+            return None
+        if route.voximplant_reg_id:
+            return route.voximplant_reg_id
+        if not route.voximplant_id:
             return None
 
         result = call_method(appinstance, "voximplant.sip.get", {
             "FILTER": {
-                "ID": sender_phone.voximplant_id,
+                "ID": route.voximplant_id,
             }
         })
         items = result.get("result") or []
@@ -724,9 +633,9 @@ class WabaPlacementModule:
         if not reg_id:
             return None
 
-        sender_phone.voximplant_reg_id = int(reg_id)
-        sender_phone.save(update_fields=["voximplant_reg_id"])
-        return sender_phone.voximplant_reg_id
+        route.voximplant_reg_id = int(reg_id)
+        route.save(update_fields=["voximplant_reg_id"])
+        return route.voximplant_reg_id
 
     @staticmethod
     def _bitrix_telephony_not_connected_error(sender_phone):
@@ -806,14 +715,12 @@ class WabaPlacementModule:
     def _action_response(payload):
         return JsonResponse(payload, status=200)
 
-    @staticmethod
-    def _plain_response(text):
-        return HttpResponse(text, status=200)
-
-    def _send_template_action(self, request, data, appinstance, sender_phones):
+    def _send_template_action(self, request, data, ctx, sender_phones):
         sender_phone = self._get_sender_phone(sender_phones, data.get("sender_phone_id"))
         if not sender_phone:
             return self._action_response({"ok": False, "error": _("sender phone not found")})
+        if not self._sends_messages(sender_phone, self.appinstance):
+            return self._action_response({"ok": False, "error": _("The number is not connected to an open line of this portal")})
 
         recipient_phone = self._normalize_phone(data.get("phone", ""))
         if not recipient_phone:
@@ -845,37 +752,28 @@ class WabaPlacementModule:
         if components_payload:
             message["template"]["components"] = components_payload
 
-        try:
-            send_result = waba_utils.send_message_from_phone(sender_phone, message, template=template)
-        except requests.RequestException as exc:
-            return self._action_response({"ok": False, "error": str(exc)})
+        param_lines = self._template_param_lines(template, data)
+        comment = [
+            _("WABA template sent"),
+            f"{_('Sender')}: {sender_phone.phone}",
+            f"{_('Recipient')}: +{recipient_phone}",
+            f"{_('Template')}: {template.name} ({template.lang})",
+        ]
+        echo_text = " ".join([f"template+{template.id}", *param_lines])
+        return self._queue_send(ctx, sender_phone, recipient_phone, message, comment, param_lines, echo_text)
 
-        if isinstance(send_result, dict) and send_result.get("error"):
-            return self._action_response({"ok": False, "error": format_waba_error(send_result) or _("send failed")})
-
-        self._add_timeline_comment(appinstance, sender_phone, template, recipient_phone, send_result, data)
-        if sender_phone.ChatFromSms and sender_phone.line_id:
-            template_text = " ".join([f"template+{template.id}", *self._template_param_lines(template, data)])
-            bitrix_tasks.send_messages(
-                appinstance.id,
-                recipient_phone,
-                template_text,
-                sender_phone.line.connector.code,
-                sender_phone.line.line_id,
-                manager_id=0,
-            )
-        return self._action_response({"ok": True, "result": send_result})
-
-    def _send_interactive_action(self, data, appinstance, sender_phones):
+    def _send_interactive_action(self, data, ctx, sender_phones):
         sender_phone = self._get_sender_phone(sender_phones, data.get("sender_phone_id"))
         if not sender_phone:
             return self._action_response({"ok": False, "error": _("sender phone not found")})
+        if not self._sends_messages(sender_phone, self.appinstance):
+            return self._action_response({"ok": False, "error": _("The number is not connected to an open line of this portal")})
 
         recipient_phone = self._normalize_phone(data.get("phone", ""))
         if not recipient_phone:
             return self._action_response({"ok": False, "error": _("recipient phone is required")})
 
-        interactive = self._interactives_for_portal(appinstance).filter(id=data.get("interactive_id")).first()
+        interactive = self._interactives_for_portal(self.appinstance).filter(id=data.get("interactive_id")).first()
         if not interactive:
             return self._action_response({"ok": False, "error": _("interactive message not found")})
 
@@ -892,25 +790,37 @@ class WabaPlacementModule:
             bitrix_user_id = data.get("bitrix_user_id")
             if bitrix_user_id:
                 message["biz_opaque_callback_data"] = {"bitrix_user_id": str(bitrix_user_id)}
-            message.update(parse_interactive_code(shortcode, appinstance=appinstance, phone=sender_phone))
-            send_result = waba_utils.send_message_from_phone(sender_phone, message)
+            message.update(parse_interactive_code(shortcode, phone=sender_phone))
         except Exception as exc:
             return self._action_response({"ok": False, "error": str(exc)})
 
-        if isinstance(send_result, dict) and send_result.get("error"):
-            return self._action_response({"ok": False, "error": format_waba_error(send_result) or _("send failed")})
+        comment = [
+            _("WABA interactive message sent"),
+            f"{_('Sender')}: {sender_phone.phone}",
+            f"{_('Recipient')}: +{recipient_phone}",
+            f"{_('Interactive message')}: {interactive.name}",
+        ]
+        return self._queue_send(ctx, sender_phone, recipient_phone, message, comment, param_lines, shortcode)
 
-        self._add_interactive_timeline_comment(appinstance, sender_phone, interactive, recipient_phone, send_result, data)
-        if sender_phone.ChatFromSms and sender_phone.line_id:
-            bitrix_tasks.send_messages(
-                appinstance.id,
-                recipient_phone,
-                shortcode,
-                sender_phone.line.connector.code,
-                sender_phone.line.line_id,
-                manager_id=0,
+    def _queue_send(self, ctx, sender_phone, recipient_phone, message, comment, param_lines, echo_text):
+        """Send through Celery: the task adds the timeline comment with the message id and echoes the message to the
+        number's open line when ChatFromSms is on; the page polls the job URL."""
+        if param_lines:
+            comment = [*comment, "параметры:", *param_lines]
+        timeline = None
+        if ctx["entity_id"] and ctx["entity_type"]:
+            timeline = {"entity_id": ctx["entity_id"], "entity_type": ctx["entity_type"], "lines": comment}
+        crm_echo = None
+        if sender_phone.ChatFromSms and sender_phone.knot.line_id:
+            crm_echo = {"client": recipient_phone, "text": echo_text, "manager_id": 0}
+        job = knot_jobs.new()
+        try:
+            waba_tasks.send_phone_message.delay(
+                sender_phone.id, message, crm_echo=crm_echo, job_key=job, timeline=timeline,
             )
-        return self._action_response({"ok": True, "result": send_result})
+        except Exception as exc:
+            return self._action_response({"ok": False, "error": str(exc)})
+        return self._action_response({"ok": True, "job": reverse("placement_job", args=[job])})
 
     @staticmethod
     def _short_param_value(value, limit=500):
@@ -919,53 +829,35 @@ class WabaPlacementModule:
             return text
         return f"{text[:limit]}..."
 
-    @staticmethod
-    def _message_id_from_send_result(send_result):
-        if not isinstance(send_result, dict):
-            return ""
-        messages = send_result.get("messages") or []
-        if isinstance(messages, list) and messages:
-            return messages[0].get("id") or ""
-        return ""
-
     def _template_param_lines(self, template, data):
         lines = []
-        components = sorted(template.components.all(), key=lambda item: (item.index, item.id))
-        for component in components:
-            component_label = component.type or "COMPONENT"
-            if component.type != "BUTTONS":
-                for param in sorted(component.named_params.all(), key=lambda item: item.id):
-                    value = self._short_param_value(data.get(f"param__{component.id}__named__{param.name}"))
-                    if value:
-                        lines.append(f"{component_label} {param.name}: {value}")
-                for param in sorted(component.positional_params.all(), key=lambda item: (item.position, item.id)):
-                    value = self._short_param_value(data.get(f"param__{component.id}__pos__{param.position}"))
-                    if value:
-                        lines.append(f"{component_label} param {param.position}: {value}")
-
-            if component.type == "HEADER" and component.format in ("IMAGE", "VIDEO", "DOCUMENT", "GIF"):
-                value = self._short_param_value(data.get(f"media__{component.id}"))
+        for part in template.parts:
+            index, label = part["index"], part["type"] or "COMPONENT"
+            for name, _example in part["named"]:
+                value = self._short_param_value(data.get(f"param__{index}__named__{name}"))
                 if value:
-                    lines.append(f"{component_label} media: {value}")
+                    lines.append(f"{label} {name}: {value}")
+            for position in range(1, len(part["positional"]) + 1):
+                value = self._short_param_value(data.get(f"param__{index}__pos__{position}"))
+                if value:
+                    lines.append(f"{label} param {position}: {value}")
 
-            if component.type == "HEADER" and component.format == "LOCATION":
+            if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS:
+                value = self._short_param_value(data.get(f"media__{index}"))
+                if value:
+                    lines.append(f"{label} media: {value}")
+
+            if part["type"] == "HEADER" and part["format"] == "LOCATION":
                 for field in ("latitude", "longitude", "name", "address"):
-                    value = self._short_param_value(data.get(f"location__{component.id}__{field}"))
+                    value = self._short_param_value(data.get(f"location__{index}__{field}"))
                     if value:
-                        lines.append(f"{component_label} {field}: {value}")
+                        lines.append(f"{label} {field}: {value}")
 
-            if component.type == "BUTTONS":
-                buttons = sorted(component.buttons.all(), key=lambda item: (item.index, item.id))
-                for button in buttons:
-                    button_label = f"Button {button.index + 1} {button.type}"
-                    for param in sorted(button.named_params.all(), key=lambda item: item.id):
-                        value = self._short_param_value(data.get(f"param__btn__{button.id}__named__{param.name}"))
-                        if value:
-                            lines.append(f"{button_label} {param.name}: {value}")
-                    for param in sorted(button.positional_params.all(), key=lambda item: (item.position, item.id)):
-                        value = self._short_param_value(data.get(f"param__btn__{button.id}__pos__{param.position}"))
-                        if value:
-                            lines.append(f"{button_label} param {param.position}: {value}")
+            for button in part["buttons"]:
+                if button["dynamic"]:
+                    value = self._short_param_value(data.get(f"param__btn__{button['index']}__pos__1"))
+                    if value:
+                        lines.append(f"Button {button['index'] + 1} {button['type']} param 1: {value}")
         return lines
 
     def _interactive_param_lines(self, interactive, data):
@@ -979,82 +871,6 @@ class WabaPlacementModule:
                 lines.append(f"{name}:{value}")
         return lines
 
-    def _add_timeline_comment(self, appinstance, sender_phone, template, recipient_phone, send_result, data):
-        try:
-            entity_id = int(data.get("entity_id"))
-        except (TypeError, ValueError):
-            return
-
-        entity_type_code = (data.get("entity_type_code") or "").strip().lower()
-        if not entity_type_code:
-            return
-
-        try:
-            comment_lines = [
-                _("WABA template sent"),
-                f"{_('Sender')}: {sender_phone.phone}",
-                f"{_('Recipient')}: +{recipient_phone}",
-                f"{_('Template')}: {template.name} ({template.lang})",
-            ]
-            param_lines = self._template_param_lines(template, data)
-            if param_lines:
-                comment_lines.append("параметры:")
-                comment_lines.extend(param_lines)
-            message_id = self._message_id_from_send_result(send_result)
-            if message_id:
-                comment_lines.append(f"id {message_id}")
-            call_method(
-                appinstance,
-                "crm.timeline.comment.add",
-                {
-                    "fields": {
-                        "ENTITY_ID": entity_id,
-                        "ENTITY_TYPE": entity_type_code,
-                        "COMMENT": "\n".join(comment_lines),
-                    }
-                },
-            )
-        except Exception:
-            pass
-
-    def _add_interactive_timeline_comment(self, appinstance, sender_phone, interactive, recipient_phone, send_result, data):
-        try:
-            entity_id = int(data.get("entity_id"))
-        except (TypeError, ValueError):
-            return
-
-        entity_type_code = (data.get("entity_type_code") or "").strip().lower()
-        if not entity_type_code:
-            return
-
-        try:
-            comment_lines = [
-                _("WABA interactive message sent"),
-                f"{_('Sender')}: {sender_phone.phone}",
-                f"{_('Recipient')}: +{recipient_phone}",
-                f"{_('Interactive message')}: {interactive.name}",
-            ]
-            param_lines = self._interactive_param_lines(interactive, data)
-            if param_lines:
-                comment_lines.append("параметры:")
-                comment_lines.extend(param_lines)
-            message_id = self._message_id_from_send_result(send_result)
-            if message_id:
-                comment_lines.append(f"id {message_id}")
-            call_method(
-                appinstance,
-                "crm.timeline.comment.add",
-                {
-                    "fields": {
-                        "ENTITY_ID": entity_id,
-                        "ENTITY_TYPE": entity_type_code,
-                        "COMMENT": "\n".join(comment_lines),
-                    }
-                },
-            )
-        except Exception:
-            pass
-
     def _block_users_action(self, data, sender_phones, action):
         sender_phone = self._get_sender_phone(sender_phones, data.get("sender_phone_id"))
         method = self.BLOCK_ACTION_METHODS[action]
@@ -1064,70 +880,73 @@ class WabaPlacementModule:
             "result": result,
         })
 
-    def _call_action(self, data, appinstance, sender_phones, action):
+    def _call_action(self, data, sender_phones, action):
         sender_phone = self._get_sender_phone(sender_phones, data.get("sender_phone_id"))
         if action == "call_permission_status":
             result, status_code = self._call_permission_api(sender_phone, data.get("phone"))
         else:
-            result, status_code = self._start_voximplant_callback(appinstance, sender_phone, data.get("phone"))
+            result, status_code = self._start_voximplant_callback(self.appinstance, sender_phone, data.get("phone"))
         return self._action_response({
             "ok": 200 <= status_code < 300 and not (isinstance(result, dict) and result.get("error")),
             "result": result,
         })
 
-    def _dispatch_action(self, request, data, appinstance, sender_phones, action):
+    def _dispatch_action(self, request, data, ctx, sender_phones, action):
         if action == "send":
-            return self._send_template_action(request, data, appinstance, sender_phones)
+            return self._send_template_action(request, data, ctx, sender_phones)
         if action == "send_interactive":
-            return self._send_interactive_action(data, appinstance, sender_phones)
+            return self._send_interactive_action(data, ctx, sender_phones)
         if action in self.BLOCK_ACTION_METHODS:
             return self._block_users_action(data, sender_phones, action)
         if action in self.CALL_ACTIONS:
-            return self._call_action(data, appinstance, sender_phones, action)
+            return self._call_action(data, sender_phones, action)
         return self._action_response({"ok": False, "error": _("unknown action")})
 
     @staticmethod
     def _portal_app_url(appinstance, auth_id=None, portal_only=False):
-        portal_app_id = None
-        if auth_id and appinstance and appinstance.portal:
+        """Page of the application on the portal; its ID is looked up once per installation."""
+        portal = appinstance.portal
+        if not appinstance.portal_app_id:
+            portal_app_id = None
+            if auth_id and portal:
+                try:
+                    endpoint = f"{portal.protocol}://{portal.domain}/rest/app.info"
+                    response = requests.post(endpoint, json={"auth": auth_id}, timeout=10)
+                    if response.status_code == 200:
+                        portal_app_id = (response.json().get("result") or {}).get("ID")
+                except Exception:
+                    portal_app_id = None
+            if not portal_app_id:
+                try:
+                    portal_app_id = (call_method(appinstance, "app.info", {}).get("result") or {}).get("ID")
+                except Exception:
+                    portal_app_id = None
             try:
-                endpoint = f"{appinstance.portal.protocol}://{appinstance.portal.domain}/rest/app.info"
-                response = requests.post(endpoint, json={"auth": auth_id}, timeout=10)
-                if response.status_code == 200:
-                    portal_app_id = (response.json().get("result") or {}).get("ID")
-            except Exception:
-                portal_app_id = None
+                appinstance.portal_app_id = int(portal_app_id)
+            except (TypeError, ValueError):
+                pass
+            else:
+                AppInstance.objects.filter(pk=appinstance.pk).update(portal_app_id=appinstance.portal_app_id)
 
-        if not portal_app_id:
-            try:
-                app_info = call_method(appinstance, "app.info", {})
-                portal_app_id = (app_info.get("result") or {}).get("ID")
-            except Exception:
-                portal_app_id = None
-
-        if portal_app_id and appinstance and appinstance.portal:
-            return f"{appinstance.portal.protocol}://{appinstance.portal.domain}/marketplace/app/{portal_app_id}/"
+        if appinstance.portal_app_id and portal:
+            return f"{portal.protocol}://{portal.domain}/marketplace/app/{appinstance.portal_app_id}/"
         if portal_only:
             return ""
-        return (appinstance.app.page_url if appinstance and appinstance.app else "") or "/"
+        return (appinstance.app.page_url if appinstance.app else "") or "/"
 
     def _render_widget(self, request, data, appinstance, sender_phones):
-        placement = data.get("PLACEMENT")
         placement_options = self._parse_placement_options(data.get("PLACEMENT_OPTIONS"))
-        entity_id, entity_type_code = self._resolve_entity_context(placement, placement_options)
+        entity_id, entity_type_code = self._resolve_entity_context(data.get("PLACEMENT"), placement_options)
+        app_url = self._portal_app_url(appinstance, data.get("AUTH_ID"))
 
         senders = list(sender_phones)
         if not senders:
-            return render(request, "bitrix/placements/waba.html", {
-                "no_sender_app_url": self._portal_app_url(appinstance, data.get("AUTH_ID")),
-            })
+            return render(request, "bitrix/placements/waba.html", {"no_sender_app_url": app_url})
 
-        recipient_phones = self._collect_recipient_phones(appinstance, placement, placement_options)
-        selected_sender = senders[0] if senders else None
         templates_by_waba = {}
         templates_data_by_phone = {}
         for sender in senders:
-            if not sender.waba_id:
+            if not sender.waba_id or not self._sends_messages(sender, appinstance):
                 templates_data_by_phone[str(sender.id)] = []
                 continue
             if sender.waba_id not in templates_by_waba:
@@ -1140,38 +959,16 @@ class WabaPlacementModule:
         interactives_data = self._serialize_interactives(self._interactives_for_portal(appinstance))
 
         context = {
-            "auth_id": data.get("AUTH_ID") or "",
-            "refresh_id": data.get("REFRESH_ID") or "",
-            "member_id": data.get("member_id") or "",
+            "placement_token": placement_session.issue(
+                request, "waba", appinstance, entity_id=entity_id, entity_type=entity_type_code,
+            ),
             "blocks": self.BLOCKS,
             "sender_phones": [{"id": str(item.id), "label": item.phone or str(item.id)} for item in senders],
             "templates_data_by_phone": templates_data_by_phone,
             "interactives_data": interactives_data,
-            "interactive_app_url": self._portal_app_url(appinstance, data.get("AUTH_ID")),
-            "recipient_phones": [{"value": f"+{phone}", "label": f"+{phone}"} for phone in recipient_phones],
-            "initial_sender_phone_id": str(selected_sender.id) if selected_sender else "",
+            "interactive_app_url": app_url,
+            "initial_sender_phone_id": str(senders[0].id),
             "entity_id": entity_id or "",
             "entity_type_code": entity_type_code or "",
         }
         return render(request, "bitrix/placements/waba.html", context)
-
-    def send_template(self, request):
-        data = self._request_data(request)
-        action = data.get("action")
-
-        try:
-            _app, _portal, appinstance = self._resolve_context(data)
-        except Exception as exc:
-            if action:
-                return self._action_response({"ok": False, "error": str(exc)})
-            return self._plain_response(str(exc))
-
-        if not appinstance:
-            if action:
-                return self._action_response({"ok": False, "error": _("appinstance not found")})
-            return self._plain_response(_("appinstance not found"))
-
-        sender_phones = self._get_sender_phones(appinstance)
-        if action:
-            return self._dispatch_action(request, data, appinstance, sender_phones, action)
-        return self._render_widget(request, data, appinstance, sender_phones)

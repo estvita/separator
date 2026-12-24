@@ -33,7 +33,7 @@ class Migration(migrations.Migration):
                 ('number', models.PositiveIntegerField(unique=True)),
                 ('password', models.CharField(max_length=255)),
                 ('owner', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='sip_extensions', to=settings.AUTH_USER_MODEL)),
-                ('server', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='extensions', to='freepbx.server')),
+                ('server', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='extensions', to='voip.server')),
             ],
         ),
     ]

@@ -11,7 +11,6 @@ from django_celery_beat.models import IntervalSchedule
 from django_celery_beat.models import PeriodicTask
 from encrypted_fields.fields import EncryptedCharField
 
-from separator.bitrix.models import Line
 
 logger = logging.getLogger("django")
 
@@ -36,21 +35,9 @@ class OlxApp(models.Model):
     client_domain = models.CharField(max_length=10, choices=CLIENT_DOMAINS)
     client_id = models.CharField(max_length=255)
     client_secret = EncryptedCharField(max_length=255)
-    authorization_link = models.URLField(
-        max_length=500,
-        blank=True,
-        null=True,
-        editable=False,
-    )
 
     def __str__(self):
         return f"{self.name} - {self.client_domain}"
-
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-        if not self.authorization_link:
-            self.authorization_link = f"https://www.{self.client_domain}/oauth/authorize/?client_id={self.client_id}&response_type=code&scope=read+write+v2&state={self.id}"
-        super().save(*args, **kwargs)
 
 
 class OlxUser(models.Model):
@@ -68,18 +55,10 @@ class OlxUser(models.Model):
         blank=True,
         null=True,
     )
-    line = models.ForeignKey(
-        Line,
-        on_delete=models.SET_NULL,
-        related_name="olx_users",
-        blank=True,
-        null=True,
-    )
     periodicity = models.PositiveIntegerField(
         default=10,
         help_text="Frequency of OLX server polling in minutes.",
     )
-    date_end = models.DateTimeField(null=True, blank=True)
     olx_id = models.CharField(max_length=50, unique=True)
     email = models.EmailField(blank=True, null=True)
     name = models.CharField(max_length=255, blank=True, null=True)
@@ -106,9 +85,6 @@ class OlxUser(models.Model):
         if self.periodicity < 10:
             self.periodicity = 10
         super().save(*args, **kwargs)
-
-        if self.line:
-            self.add_shedule_task()
 
     def add_shedule_task(self):
         interval, created = IntervalSchedule.objects.get_or_create(
@@ -296,12 +272,28 @@ class OlxThread(models.Model):
         on_delete=models.CASCADE,
         related_name="threads",
     )
-    thread_id = models.PositiveBigIntegerField()
+    thread_uuid = models.CharField(max_length=64, null=True, blank=True)
+    # Legacy numeric OLX thread ID (deprecated by OLX in favour of thread_uuid).
+    thread_id = models.PositiveBigIntegerField(null=True, blank=True)
+    interlocutor_id = models.PositiveBigIntegerField(null=True, blank=True)
+    # Chat ID in the CRM open line; never parsed, looked up as is.
+    crm_chat_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    last_message_uuid = models.CharField(max_length=64, blank=True, default="")
+    last_message_at = models.DateTimeField(null=True, blank=True)
+    # Legacy numeric message ID of the last processed message, used until last_message_uuid is known.
     last_message_id = models.PositiveBigIntegerField(default=0)
     total_count = models.PositiveIntegerField(default=0)
 
     class Meta:
-        unique_together = ("olx_user", "thread_id")
+        constraints = [
+            models.UniqueConstraint(fields=["olx_user", "thread_uuid"], name="olx_thread_uuid_unique"),
+            models.UniqueConstraint(fields=["olx_user", "thread_id"], name="olx_thread_id_unique"),
+        ]
 
     def __str__(self):
-        return f"{self.olx_user.olx_id}: {self.thread_id}"
+        return f"{self.olx_user.olx_id}: {self.thread_uuid or self.thread_id}"
+
+    @property
+    def api_id(self):
+        """Thread identifier for Partner API paths."""
+        return self.thread_uuid or self.thread_id

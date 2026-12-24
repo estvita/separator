@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n amo_tags %}
 {% block title %}
   {% trans "WhatsApp Cloud number settings" %}
 {% endblock title %}
@@ -35,7 +35,21 @@
         aria-controls="crm-pane"
         aria-selected="{% if active_tab == 'crm' %}true{% else %}false{% endif %}"
       >
-        CRM
+        {% trans "Messages" %}
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button
+        class="nav-link {% if active_tab == 'calls' %}active{% endif %}"
+        id="calls-tab"
+        data-bs-toggle="tab"
+        data-bs-target="#calls-pane"
+        type="button"
+        role="tab"
+        aria-controls="calls-pane"
+        aria-selected="{% if active_tab == 'calls' %}true{% else %}false{% endif %}"
+      >
+        {% trans "Calls" %}
       </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -49,7 +63,7 @@
         aria-controls="templates-pane"
         aria-selected="{% if active_tab == 'templates' %}true{% else %}false{% endif %}"
       >
-        {% trans "Template list" %}
+        {% trans "Templates" %}
       </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -64,20 +78,6 @@
         aria-selected="{% if active_tab == 'ctwa' %}true{% else %}false{% endif %}"
       >
         CTWA list
-      </button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button
-        class="nav-link {% if active_tab == 'calls' %}active{% endif %}"
-        id="calls-tab"
-        data-bs-toggle="tab"
-        data-bs-target="#calls-pane"
-        type="button"
-        role="tab"
-        aria-controls="calls-pane"
-        aria-selected="{% if active_tab == 'calls' %}true{% else %}false{% endif %}"
-      >
-        {% trans "Calling Settings" %}
       </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -128,8 +128,8 @@
                 <th>{% trans "Default" %}</th>
                 <th>{% trans "Template type" %}</th>
                 <th>{% trans "Language" %}</th>
-                <th>{% trans "Bitrix Code" %}</th>
-                <th>{% trans "Available in Bitrix24" %}</th>
+                <th>{% trans "Shortcode" %}</th>
+                <th>{% trans "Available in CRM" %}</th>
                 <th>{% trans "Delete" %}</th>
               </tr>
             </thead>
@@ -284,6 +284,14 @@
             {% trans "Bitrix" %}
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="crm-amo-tab" data-bs-toggle="tab" data-bs-target="#crm-amo-pane"
+                  type="button" role="tab" aria-controls="crm-amo-pane" aria-selected="false">amoCRM</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="crm-twenty-tab" data-bs-toggle="tab" data-bs-target="#crm-twenty-pane"
+                  type="button" role="tab" aria-controls="crm-twenty-pane" aria-selected="false">Twenty</button>
+        </li>
       </ul>
       <div class="tab-content" id="crm-tab-content">
         <div class="tab-pane fade show active" id="crm-bitrix-pane" role="tabpanel" aria-labelledby="crm-bitrix-tab" tabindex="0">
@@ -291,26 +299,30 @@
         <thead>
           <tr>
             <th>{% trans "Line ID" %}</th>
+            <th>{% trans "Expiry Date" %}</th>
             <th>{% trans "Bitrix24 Line" %}</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>
-              {% if phone.line %}
-                {% if phone.line.portal and phone.line.connector %}
-                  <a href="https://{{ phone.line.portal.domain }}/contact_center/connector/?ID={{ phone.line.connector.code }}&LINE={{ phone.line.line_id }}" target="_blank" rel="noopener noreferrer">
-                    {{ phone.line.name }} ({{ phone.line.line_id }})
+              {% if phone.knot.line %}
+                {% if phone.knot.line.portal and phone.knot.line.connector %}
+                  <a href="https://{{ phone.knot.line.portal.domain }}/contact_center/connector/?ID={{ phone.knot.line.connector.code }}&LINE={{ phone.knot.line.line_id }}" target="_blank" rel="noopener noreferrer">
+                    {{ phone.knot.line.name }} ({{ phone.knot.line.line_id }})
                   </a>
                 {% else %}
-                  {{ phone.line.name }} ({{ phone.line.line_id }})
+                  {{ phone.knot.line.name }} ({{ phone.knot.line.line_id }})
                 {% endif %}
               {% else %}
                 {% trans "No line" %}
               {% endif %}
             </td>
+            <td {% if phone.knot.is_expired %}class="text-danger"{% endif %}>
+              {% if phone.knot.date_end %}{{ phone.knot.date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
+            </td>
             <td>
-              <form method="post" id="waba-line-form" data-has-line="{% if phone.line %}1{% else %}0{% endif %}">
+              <form method="post" id="waba-line-form" data-has-line="{% if phone.knot.line %}1{% else %}0{% endif %}">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="link_line">
                 <input type="hidden" name="tab" value="crm">
@@ -318,7 +330,7 @@
                   <select name="line_id" class="form-control" style="max-width: 420px;" required>
                     <option value="" disabled selected>{% trans "Select a line" %}</option>
                     {% for line in waba_lines %}
-                      {% if phone.line_id != line.id %}
+                      {% if not phone.knot.line or phone.knot.line.line_id != line.line_id or phone.knot.line.portal_id != line.portal_id %}
                         <option value="{{ line.id }}">{{ line.status_label }}</option>
                       {% endif %}
                     {% endfor %}
@@ -327,8 +339,17 @@
                     {% endfor %}
                   </select>
                   <button type="submit" class="btn btn-secondary">{% trans "Connect" %}</button>
+                  {% if phone.knot.line %}
+                    <button type="submit" form="waba-unlink-form" class="btn btn-outline-danger">{% trans "Disconnect" %}</button>
+                  {% endif %}
                 </div>
               </form>
+              {% if phone.knot.line %}
+                <form method="post" id="waba-unlink-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="unlink_line">
+                </form>
+              {% endif %}
             </td>
           </tr>
         </tbody>
@@ -390,6 +411,12 @@
         <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
       </form>
         </div>
+        <div class="tab-pane fade" id="crm-amo-pane" role="tabpanel" aria-labelledby="crm-amo-tab" tabindex="0">
+          {% amo_crm_tab phone.knot %}
+        </div>
+        <div class="tab-pane fade" id="crm-twenty-pane" role="tabpanel" aria-labelledby="crm-twenty-tab" tabindex="0">
+          {% include "knot/crm_twenty.html" with knot=phone.knot %}
+        </div>
       </div>
     </div>
     
@@ -407,6 +434,12 @@
       {% else %}
       <h3>{% trans "Calling Settings" %}</h3>
       <p>{% trans "Status" %}: {{phone.calling}}</p>
+      <p>
+        {% trans "Expiry Date" %}:
+        <span {% if phone.calls_expired %}class="text-danger"{% endif %}>
+          {% if phone.calls_date_end %}{{ phone.calls_date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
+        </span>
+      </p>
       <form method="POST" class="mb-4" style="max-width: 420px;">
         {% csrf_token %}
         <input type="hidden" name="action" value="update_calling">
@@ -427,10 +460,47 @@
           <label for="call_dest">{% trans "Call destination" %}</label>
           <select class="form-control" id="call_dest" name="call_dest" required>
             <option value="disabled" {% if phone.call_dest == "disabled" %}selected{% endif %}>{% trans "Disabled" %}</option>
-            <option value="b24" {% if phone.call_dest == "b24" %}selected{% endif %}>{% trans "To Bitrix24" %}</option>
+            {% for crm in crm_routes %}{% if crm.kind == "b24" %}
+            <option value="b24" {% if phone.call_dest == "b24" %}selected{% endif %}{% if not crm.accounts and phone.call_dest != "b24" %} disabled{% endif %}>{% trans "To Bitrix24" %}</option>
+            {% endif %}{% endfor %}
             <option value="ext" {% if phone.call_dest == "ext" %}selected{% endif %}>{% trans "To SIP extension" %}</option>
             {% if not HIDE_PBX or request.user.is_superuser %}<option value="pbx" {% if phone.call_dest == "pbx" %}selected{% endif %}>{% trans "To SIP server" %}</option>{% endif %}
+            {% for crm in crm_routes %}{% if crm.kind != "b24" %}
+            <option value="{{ crm.kind }}" {% if phone.call_dest == crm.kind %}selected{% endif %}{% if not crm.accounts and phone.call_dest != crm.kind %} disabled{% endif %}>{% if crm.kind == "amo" %}{% trans "To amoCRM" %}{% else %}{% trans "To Twenty" %}{% endif %}</option>
+            {% endif %}{% endfor %}
           </select>
+        </div>
+        <div id="crm_block" class="form-group mb-3">
+          {% for crm in crm_routes %}
+          <div class="mb-3" data-crm="{{ crm.kind }}">
+            <label for="crm_account_{{ crm.kind }}">{% if crm.kind == "b24" %}{% trans "Bitrix24 portal" %}{% elif crm.kind == "amo" %}{% trans "amoCRM account" %}{% else %}{% trans "Twenty workspace" %}{% endif %}</label>
+            <select class="form-control" id="crm_account_{{ crm.kind }}" name="crm_account_{{ crm.kind }}">
+              {% if not crm.current %}<option value="" selected disabled>{% trans "Select" %}</option>{% endif %}
+              {% for value, label in crm.accounts %}
+              <option value="{{ value }}" {% if value == crm.current %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="form-text mt-1 mb-0">
+              {% if crm.kind == "b24" %}
+              {% trans "The number becomes a SIP line in the telephony of the selected portal; no open line is needed." %}
+              {% elif crm.kind == "amo" %}
+              {% trans "Calls ring in the amoCRM widget of every user of the selected account and on your softphone page." %}
+              {% if crm.current and phone.call_dest == "amo" %}<a href="{% url 'amo:account' crm.current %}">{% trans "Call settings of this number in amoCRM" %}</a>{% endif %}
+              {% else %}
+              {% trans "Calls ring in the softphone of every member of the selected Twenty workspace and on your softphone page; Twenty gets the call log." %}
+              {% endif %}
+            </p>
+          </div>
+          {% endfor %}
+          <div id="softphone_block">
+          <div class="form-check mb-2">
+            <input type="checkbox" class="form-check-input" id="web_recording" name="web_recording" {% if phone.web_recording %}checked{% endif %}>
+            <label class="form-check-label" for="web_recording">{% trans "Record answered calls" %}</label>
+          </div>
+          {% if phone.call_dest == "amo" or phone.call_dest == "twenty" %}
+          <p class="form-text mb-0"><a href="{% url 'waba-phone' %}" target="_blank" rel="noopener">{% trans "Open the softphone" %}</a></p>
+          {% endif %}
+          </div>
         </div>
         <div id="server_block">
           <div class="form-group mb-3">
@@ -472,10 +542,6 @@
               {% trans "SIP Extension Info" %}
             </div>
             <div class="card-body">
-              <div class="mb-2">
-                <strong>{% trans "Expiry Date" %}:</strong>
-                <span class="text-monospace small">{{ phone.sip_extensions.date_end }}</span>
-              </div>
               <div class="mb-2">
                 <strong>{% trans "Server" %}:</strong>
                 <span class="text-monospace small">{{ phone.sip_extensions.server.domain }}</span>
@@ -528,6 +594,21 @@
 
         <button type="submit" class="btn btn-success connect-btn">{% trans "Send" %}</button>
       </form>
+
+      <form method="POST" action="{% url 'phone-details' phone.phone_id %}?tab=calls" class="mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="check_call_settings">
+        <input type="hidden" name="tab" value="calls">
+        <button type="submit" class="btn btn-primary">{% trans "Check Meta call settings" %}</button>
+      </form>
+      {% if call_settings_error %}
+        <div class="alert alert-danger">
+          <strong>{% trans "Error:" %}</strong> {{ call_settings_error }}
+        </div>
+      {% endif %}
+      {% if call_settings_rows %}
+        {% include "waba/_meta_table.html" with rows=call_settings_rows data=call_settings_data key="call-settings-json" %}
+      {% endif %}
       {% endif %}
 
     </div>
@@ -551,13 +632,13 @@
           <strong>{% trans "Error:" %}</strong> {{ phone_status_error }}
         </div>
       {% endif %}
-      {% if phone_status_json or phone_status_summary or verification_code_requested %}
+      {% if phone_status_rows or phone_status_summary or verification_code_requested %}
         <div class="row g-3 mt-3">
           <div class="col-md-6">
-            {% if phone_status_json %}
-              <pre class="p-3 bg-light border rounded">{{ phone_status_json }}</pre>
+            {% if phone_status_rows %}
+              {% include "waba/_meta_table.html" with rows=phone_status_rows data=phone_status_data key="phone-status-json" %}
             {% else %}
-              <div class="alert alert-info">{% trans "Check phone status to refresh JSON response." %}</div>
+              <div class="alert alert-info">{% trans "Check phone status to refresh the data." %}</div>
             {% endif %}
           </div>
           <div class="col-md-6">
@@ -565,16 +646,19 @@
               <div class="alert alert-success">
                 <strong>OK</strong>
               </div>
-            {% else %}
-              {% if phone_status_summary %}
-                {% for item in phone_status_summary.items %}
-                  <div class="alert alert-warning">
-                    <strong>{{ item.title }}</strong><br>
-                    {{ item.text }}
-                  </div>
-                {% endfor %}
-              {% endif %}
-
+            {% endif %}
+            {% if phone_status_summary.messaging_limit %}
+              <div class="alert alert-info">
+                <strong>{% trans "Messaging limit" %}:</strong> {{ phone_status_summary.messaging_limit }}
+              </div>
+            {% endif %}
+            {% for item in phone_status_summary.items %}
+              <div class="alert alert-{{ item.level }}">
+                <strong>{{ item.title }}</strong><br>
+                {{ item.text|linebreaksbr }}
+              </div>
+            {% endfor %}
+            {% if not phone_status_summary.ok %}
               {% if phone_status_summary.needs_verification %}
                 <form method="POST" action="{% url 'phone-details' phone.phone_id %}?tab=status" class="border rounded p-3 mb-3">
                   {% csrf_token %}
@@ -654,7 +738,7 @@
     </div>
   </div>
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     {% trans "Changing the connected line may desynchronize existing chats. Continue?" as line_change_warning %}
     (function () {
       var lineForm = document.getElementById("waba-line-form");
@@ -693,15 +777,30 @@
         if (!callDestInput || !serverBlock || !extBlock) {
           return;
         }
-
         var callDest = callDestInput.value;
+        var crmBlock = document.getElementById("crm_block");
+        var softphoneBlock = document.getElementById("softphone_block");
+        var isSoftphone = ["amo", "twenty"].includes(callDest);
+        var isCrm = isSoftphone || callDest === "b24";
+        if (crmBlock) {
+          crmBlock.style.display = isCrm ? "" : "none";
+          crmBlock.querySelectorAll("[data-crm]").forEach(function (block) {
+            var active = block.dataset.crm === callDest;
+            block.style.display = active ? "" : "none";
+            block.querySelector("select").required = active;
+          });
+        }
+        if (softphoneBlock) {
+          softphoneBlock.style.display = isSoftphone ? "" : "none";
+        }
+
         var isPbx = callDest === "pbx";
         if (sipHostnameInput && sipPortInput) {
           sipHostnameInput.required = isPbx;
           sipPortInput.required = isPbx;
         }
 
-        if (["b24", "disabled"].includes(callDest)) {
+        if (["b24", "disabled"].includes(callDest) || isSoftphone) {
           serverBlock.style.display = "none";
           extBlock.style.display = "none";
         } else if (callDest === "ext") {

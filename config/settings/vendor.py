@@ -16,6 +16,7 @@ INSTALLED_APPS = [
     "wagtail.search",
     "wagtail.admin",
     "wagtail.locales",
+    "wagtail.api.v3",
     "wagtail",
     "modelcluster",
     "taggit",
@@ -29,6 +30,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = MIDDLEWARE + [
     "separator.home.middleware.FlexibleRedirectMiddleware",
+    "separator.home.middleware.WagtailApiAccessMiddleware",
     "hijack.middleware.HijackUserMiddleware",
 ]
 
@@ -50,6 +52,9 @@ WAGTAIL_SITE_NAME = env("WAGTAIL_SITE_NAME", default="separator Site")
 WAGTAILADMIN_BASE_URL = env("WAGTAILADMIN_BASE_URL", default="https://example.com")
 WAGTAIL_CMS_URL = env("WAGTAIL_CMS_URL", default="cms/")
 WAGTAILEMBEDS_RESPONSIVE_HTML = True
+WAGTAILAPI_BASE_URL = env("WAGTAILAPI_BASE_URL", default=WAGTAILADMIN_BASE_URL)
+WAGTAILAPI_LIMIT_MAX = env.int("WAGTAILAPI_LIMIT_MAX", default=100)
+WAGTAILAPI_DOCS_ENABLED = env.bool("WAGTAILAPI_DOCS_ENABLED", default=True)
 WAGTAIL_FRONTEND_LOGIN_URL = LOGIN_URL
 WAGTAILADMIN_LOGIN_URL = LOGIN_URL
 WAGTAILDOCS_EXTENSIONS = [

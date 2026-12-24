@@ -7,16 +7,13 @@ from redis.exceptions import RedisError
 from rest_framework.authtoken.models import Token
 
 from separator.bitrix import auth as bitrix_auth
-from separator.users.tasks import get_site
+from separator.users.tasks import assign_site
 
 logger = logging.getLogger("django")
 
 @receiver(user_logged_in)
 def set_user_site(sender, request, user, **kwargs):
-    site = get_site(request)
-    if site and not user.site:
-        user.site = site
-        user.save()
+    assign_site(request, user)
 
 @receiver(email_confirmed)
 def email_confirmed_handler(request, email_address, **kwargs):

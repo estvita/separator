@@ -39,3 +39,11 @@ def get_site(request):
         return site
     else:
         return None
+
+
+def assign_site(request, user):
+    """Give a user without a site the site of the current request (any login path)."""
+    site = get_site(request)
+    if site and not user.site_id:
+        user.site = site
+        user.save(update_fields=["site"])

@@ -3,10 +3,12 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.contrib.sites.models import Site
+from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from encrypted_fields.fields import EncryptedCharField
 
-from separator.bitrix.models import Bitrix, Line
+from separator.bitrix.models import Bitrix
 from separator.voip.models import Server, Extension
 
 class App(models.Model):
@@ -123,16 +125,8 @@ class Phone(models.Model):
     )
     waba = models.ForeignKey(Waba, on_delete=models.CASCADE, related_name="phones", null=True, blank=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    line = models.ForeignKey(
-        Line,
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name="phones",
-    )
     availableInB24 = models.BooleanField(default=True)
     availabletoB24admins = models.BooleanField(default=True)
-    date_end = models.DateTimeField(null=True, blank=True)
 
     # Calling settings
     STATUS_CHOICES = [
@@ -148,7 +142,13 @@ class Phone(models.Model):
         ('b24', 'Bitrix24'),
         ('ext', 'SIP Extension'),
         ('pbx', 'SIP Server'),
+        ('amo', 'amoCRM'),
+        ('twenty', 'Twenty'),
     ]
+    # Calls of these destinations ring in the browser softphone (separator.waba.softphone) and in the CRM's route.
+    SOFTPHONE_DESTS = ("amo", "twenty")
+    # Destinations with a CRM account picked on the number page (softphone.crm_route): b24 is the portal's telephony.
+    CRM_DESTS = ("b24", *SOFTPHONE_DESTS)
 
     call_dest = models.CharField(max_length=10, choices=CALL_DEST, default="disabled", blank=True)
     calling = models.CharField(max_length=10, choices=STATUS_CHOICES, default="disabled", blank=True)
@@ -160,9 +160,14 @@ class Phone(models.Model):
     sip_port = models.PositiveIntegerField(default=5061, blank=True)
     additional_codecs = models.BooleanField(default=False, help_text="Enable PCMA, PCMU")
     sip_extensions = models.ForeignKey(Extension, on_delete=models.SET_NULL, null=True, blank=True)
-    voximplant_id = models.PositiveIntegerField(blank=True, null=True)
-    voximplant_reg_id = models.PositiveIntegerField(blank=True, null=True)
-    
+    calls_date_end = models.DateTimeField(null=True, blank=True)
+    web_recording = models.BooleanField(
+        default=True, db_default=True, help_text="Browser softphone records answered calls (call_dest amo or twenty)"
+    )
+
+    def calls_expired(self):
+        return bool(self.calls_date_end and timezone.now() > self.calls_date_end)
+
     def save(self, *args, **kwargs):
         if self.phone:
             self.phone = '+' + ''.join(filter(str.isdigit, self.phone))
@@ -171,20 +176,79 @@ class Phone(models.Model):
         return f"{self.phone} ({self.phone_id})"
     
 
+MEDIA_FORMATS = frozenset({"IMAGE", "VIDEO", "DOCUMENT", "GIF"})
+
+
+def _example_values(example, keys):
+    values = []
+    for key in keys:
+        item = example.get(key)
+        if isinstance(item, list) and item and isinstance(item[0], list):
+            values.extend(item[0])
+        elif isinstance(item, list):
+            values.extend(item)
+        elif item:
+            values.append(item)
+    return values
+
+
 class Template(models.Model):
+    """An approved message template of a WABA; id is Meta's template id, components are stored as Meta returns them."""
     id = models.CharField(primary_key=True, max_length=255)
-    waba = models.ForeignKey(Waba, on_delete=models.CASCADE, related_name="templates", null=True, blank=True)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    waba = models.ForeignKey(Waba, on_delete=models.CASCADE, related_name="templates")
     category = models.CharField(max_length=64, default="MARKETING")
     name = models.CharField(max_length=255)
     lang = models.CharField(max_length=10)
-    content = models.TextField(null=True, blank=True)
     status = models.CharField(max_length=255)
+    components = models.JSONField(default=list, blank=True, help_text="Template components as Meta returns them")
     availableInB24 = models.BooleanField(default=True)
     default = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.name} ({self.lang})"
+
+    @cached_property
+    def parts(self):
+        """Components with their parameters. A part's index is its position in components, a button's index its
+        position in the buttons; named params are (name, example), positional params are examples in order (position
+        = list index + 1). A URL button with {{...}} in its url is dynamic: it takes one parameter, the url suffix."""
+        parts = []
+        for index, component in enumerate(self.components or []):
+            example = component.get("example") or {}
+            buttons = []
+            for button_index, button in enumerate(component.get("buttons") or []):
+                button_type = str(button.get("type") or "").upper()
+                url = button.get("url") or ""
+                button_example = button.get("example")
+                if isinstance(button_example, list):
+                    button_example = button_example[0] if button_example else None
+                buttons.append({
+                    "index": button_index,
+                    "type": button_type,
+                    "text": button.get("text"),
+                    "url": url,
+                    "example": button_example,
+                    "dynamic": button_type == "URL" and "{{" in url,
+                })
+            parts.append({
+                "index": index,
+                "type": str(component.get("type") or "").upper(),
+                "format": str(component.get("format") or "").upper() or None,
+                "text": component.get("text"),
+                "named": [
+                    (item["param_name"], item.get("example"))
+                    for key in ("header_text_named_params", "body_text_named_params")
+                    for item in example.get(key) or []
+                    if item.get("param_name")
+                ],
+                "positional": _example_values(example, ("header_text", "body_text")),
+                "buttons": buttons,
+            })
+        return parts
+
+    @property
+    def header_format(self):
+        return next((part["format"] for part in self.parts if part["type"] == "HEADER"), None)
 
 
 class Interactive(models.Model):
@@ -231,6 +295,10 @@ class TemplateBroadcast(models.Model):
     scheduled_at = models.DateTimeField(null=True, blank=True)
     scheduled_task_id = models.CharField(max_length=255, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    free = models.BooleanField(
+        default=False, db_default=False,
+        help_text="Sent within the free limit with an unpaid knot: no broadcast marker, statuses not tracked",
+    )
 
     def __str__(self):
         return self.name
@@ -243,6 +311,8 @@ class TemplateBroadcast(models.Model):
 class TemplateBroadcastRecipient(models.Model):
     STATUS_CHOICES = [
         ("pending", "pending"),
+        # Taken by a send task: the request to Meta is under way, or its outcome is unknown.
+        ("sending", "sending"),
         ("sent", "sent"),
         ("delivered", "delivered"),
         ("failed", "failed"),
@@ -254,110 +324,28 @@ class TemplateBroadcastRecipient(models.Model):
     wamid = models.CharField(max_length=255, null=True, blank=True)
     status = models.CharField(max_length=128, choices=STATUS_CHOICES, default="pending")
     error_json = models.JSONField(null=True, blank=True)
+    components = models.JSONField(
+        null=True, blank=True,
+        help_text="Meta components of this recipient (CSV broadcast); empty: the broadcast's shared components",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.recipient_phone} ({self.status})"
 
+    @property
+    def param_texts(self):
+        """Values of the text parameters this recipient was sent, in order."""
+        return [
+            parameter["text"]
+            for component in self.components or []
+            for parameter in component.get("parameters") or []
+            if parameter.get("type") == "text"
+        ]
+
     class Meta:
         verbose_name = "Recipient"
         verbose_name_plural = "Recipients"
-
-
-class TemplateComponent(models.Model):
-    TYPE_CHOICES = [
-        ("HEADER", "HEADER"),
-        ("BODY", "BODY"),
-        ("FOOTER", "FOOTER"),
-        ("BUTTONS", "BUTTONS"),
-    ]
-    FORMAT_CHOICES = [
-        ("TEXT", "TEXT"),
-        ("IMAGE", "IMAGE"),
-        ("VIDEO", "VIDEO"),
-        ("GIF", "GIF"),
-        ("DOCUMENT", "DOCUMENT"),
-        ("LOCATION", "LOCATION"),
-    ]
-
-    template = models.ForeignKey(Template, on_delete=models.CASCADE, related_name="components")
-    type = models.CharField(max_length=128, choices=TYPE_CHOICES)
-    format = models.CharField(max_length=128, choices=FORMAT_CHOICES, null=True, blank=True)
-    text = models.TextField(null=True, blank=True)
-    index = models.PositiveSmallIntegerField(default=0)
-
-    def __str__(self):
-        return f"{self.template_id}:{self.type}#{self.index}"
-
-    class Meta:
-        verbose_name = "Component"
-        verbose_name_plural = "Components"
-
-
-class TemplateComponentButton(models.Model):
-    TYPE_CHOICES = [
-        ("QUICK_REPLY", "QUICK_REPLY"),
-        ("URL", "URL"),
-        ("PHONE_NUMBER", "PHONE_NUMBER"),
-        ("VOICE_CALL", "VOICE_CALL"),
-        ("COPY_CODE", "COPY_CODE"),
-        ("MPM", "MPM"),
-        ("SPM", "SPM"),
-        ("OTP", "OTP"),
-    ]
-
-    component = models.ForeignKey(TemplateComponent, on_delete=models.CASCADE, related_name="buttons")
-    type = models.CharField(max_length=128, choices=TYPE_CHOICES)
-    text = models.CharField(max_length=255, null=True, blank=True)
-    url = models.TextField(null=True, blank=True)
-    phone_number = models.CharField(max_length=32, null=True, blank=True)
-    example = models.TextField(null=True, blank=True)
-    index = models.PositiveSmallIntegerField(default=0)
-
-    def __str__(self):
-        return f"{self.component_id}:{self.type}#{self.index}"
-
-    class Meta:
-        verbose_name = "Button"
-        verbose_name_plural = "Buttons"
-
-
-class TemplateComponentNamedParam(models.Model):
-    component = models.ForeignKey(TemplateComponent, on_delete=models.CASCADE, related_name="named_params")
-    button = models.ForeignKey(TemplateComponentButton, on_delete=models.CASCADE, null=True, blank=True, related_name="named_params")
-    name = models.CharField(max_length=255)
-    example = models.TextField(null=True, blank=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["component", "button", "name"], name="uniq_component_named_param"),
-        ]
-
-    def __str__(self):
-        return f"{self.component_id}:{self.name}"
-
-    class Meta:
-        verbose_name = "NamedParam"
-        verbose_name_plural = "NamedParams"
-
-
-class TemplateComponentPositionalParam(models.Model):
-    component = models.ForeignKey(TemplateComponent, on_delete=models.CASCADE, related_name="positional_params")
-    button = models.ForeignKey(TemplateComponentButton, on_delete=models.CASCADE, null=True, blank=True, related_name="positional_params")
-    position = models.PositiveSmallIntegerField()
-    example = models.TextField(null=True, blank=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["component", "button", "position"], name="uniq_component_positional_param"),
-        ]
-
-    def __str__(self):
-        return f"{self.component_id}:{self.position}"
-
-    class Meta:
-        verbose_name = "PosParam"
-        verbose_name_plural = "PosParams"
 
 
 class Event(models.Model):
@@ -408,10 +396,6 @@ class CtwaEvents(models.Model):
         return f"{self.date} - {self.event}"
 
 
-class Bot(models.Model):
-    phone = models.ForeignKey(Phone, on_delete=models.CASCADE, related_name="bots")
-
-
 class ApiCall(models.Model):
     METHOD_CHOICES = [
         ("get", "get"),
@@ -423,3 +407,57 @@ class ApiCall(models.Model):
     method = models.CharField(max_length=16, choices=METHOD_CHOICES)
     endpoint = models.CharField(max_length=1024, null=True, blank=True)
     payload = models.JSONField(blank=True, null=True)
+
+
+class WebCall(models.Model):
+    """WhatsApp call of a number with a softphone call_dest (amo, twenty), answered in the browser softphone (/waba/phone/)."""
+
+    class Direction(models.TextChoices):
+        INBOUND = "inbound", "Inbound"
+        OUTBOUND = "outbound", "Outbound"
+
+    class Status(models.TextChoices):
+        RINGING = "ringing", "Ringing"
+        ANSWERING = "answering", "Answering"
+        ANSWERED = "answered", "Answered"
+        COMPLETED = "completed", "Completed"
+        MISSED = "missed", "Missed"
+        REJECTED = "rejected", "Rejected"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    phone = models.ForeignKey(Phone, on_delete=models.CASCADE, related_name="web_calls")
+    wa_call_id = models.CharField(
+        max_length=255, unique=True, null=True, blank=True,
+        help_text="WhatsApp call id; empty until Meta accepts an outgoing call request",
+    )
+    direction = models.CharField(max_length=10, choices=Direction.choices, default=Direction.INBOUND)
+    client = models.CharField(max_length=64, help_text="WhatsApp user phone or BSUID")
+    client_name = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RINGING)
+    operator = models.CharField(
+        max_length=64, blank=True, help_text="Who answered or placed the call: <kind>:<id>, e.g. user:12, twenty:5"
+    )
+    operator_name = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    duration = models.PositiveIntegerField(default=0)
+    note = models.CharField(max_length=255, blank=True, help_text="Call result text")
+    offer = models.TextField(blank=True, help_text="SDP offer from Meta, kept until the call is answered or ends")
+    finished = models.BooleanField(default=False, help_text="The end of the call was announced to subscribers (CRMs)")
+
+    class Meta:
+        verbose_name = "Voice call"
+        verbose_name_plural = "Voice Calls"
+
+    def __str__(self):
+        return self.wa_call_id or str(self.pk)
+
+
+class WebCallRecording(models.Model):
+    """Softphone recording (webm/opus) kept until subscribers fetch it; old ones are removed on later uploads."""
+
+    call = models.OneToOneField(WebCall, on_delete=models.CASCADE, primary_key=True, related_name="recording")
+    data = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)

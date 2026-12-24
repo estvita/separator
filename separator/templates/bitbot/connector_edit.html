@@ -13,7 +13,7 @@
     <div class="d-flex align-items-center mt-3 gap-2">
       <button class="btn btn-primary connect-btn" type="submit" name="save_connector">{% trans "Save" %}</button>
       <a href="{% url 'connector_list' %}" class="btn btn-secondary">{% trans "Back" %}</a>
-      {% if object %}
+      {% if object and object.owner_id == request.user.id %}
       <button class="btn btn-outline-danger connect-btn" type="submit" name="delete_connector">{% trans "Delete" %}</button>
       {% endif %}
     </div>

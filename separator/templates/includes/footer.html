@@ -12,7 +12,7 @@
     </a>
     <a target="_blank" href="https://gulin.kz">Anton Gulin</a>
     {% endif %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
       window.addEventListener('DOMContentLoaded', () => {
         const internalDomains = JSON.parse(document.getElementById('internal-domains').textContent);
         document.querySelectorAll('a[href^="http"]').forEach(link => {

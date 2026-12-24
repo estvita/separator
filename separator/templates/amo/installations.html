@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+  {% trans "Your amoCRM" %}
+{% endblock title %}
+
+{% block content %}
+<div class="container">
+  <h3>{% trans "Your amoCRM" %}</h3>
+  {% if installations %}
+    <table class="table table-bordered">
+      <thead>
+        <tr>
+          <th>{% trans "Account" %}</th>
+          <th>{% trans "Application (status)" %}</th>
+          <th>{% trans "WhatsApp numbers" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for installation in installations %}
+          <tr>
+            <td><a href="{% url 'amo:account' installation.pk %}">{{ installation.account.domain }}</a></td>
+            <td>
+              <a href="{% url 'waba' %}">{{ installation.app.name }}</a>
+              (<span class="badge {% if installation.active %}bg-success{% else %}bg-danger{% endif %}">{% if installation.active %}{% trans "Connected" %}{% else %}{% trans "Disconnected" %}{% endif %}</span>)
+            </td>
+            <td>
+              {% for route in installation.routes.all %}
+                <a href="{% url 'phone-details' route.phone.phone_id %}?tab=calls">{{ route.phone.phone }}</a>{% if not forloop.last %}, {% endif %}
+              {% empty %}
+                —
+              {% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>{% trans "No amoCRM accounts found." %}</p>
+  {% endif %}
+  <h4>{% trans "Choose application" %}</h4>
+  {% if apps %}
+  {% get_current_language as LANGUAGE_CODE %}
+  <form method="GET" action="{% url 'amo:connect' %}" class="mb-2" style="width: 40%; min-width: 320px;">
+    <select name="app" class="form-control mb-2">
+      {% for app in apps %}
+        <option value="{{ app.pk }}">{{ app.name }}</option>
+      {% endfor %}
+    </select>
+    <div class="d-flex align-items-center">
+      <div class="btn-group" role="group" aria-label="CRM">
+        <input type="radio" class="btn-check" name="platform" id="platform-amocrm" value="amocrm" autocomplete="off" required {% if LANGUAGE_CODE == "ru" %}checked{% endif %}>
+        <label class="btn btn-outline-primary" for="platform-amocrm">amoCRM</label>
+        <input type="radio" class="btn-check" name="platform" id="platform-kommo" value="kommo" autocomplete="off" {% if LANGUAGE_CODE != "ru" %}checked{% endif %}>
+        <label class="btn btn-outline-primary" for="platform-kommo">Kommo</label>
+      </div>
+      <button type="submit" class="btn btn-primary connect-btn ms-2 text-nowrap">{% trans "Connect" %}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="text-muted">{% trans "No amoCRM applications are available on this site." %}</p>
+  {% endif %}
+  <p class="text-muted small" style="max-width: 720px;">
+    {% trans "Or install from amoMarket: in amoCRM open amoMarket, find the application, click Install, then enter your email in the application window and open the link from the email." %}
+  </p>
+</div>
+{% endblock content %}

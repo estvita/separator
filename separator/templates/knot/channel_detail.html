@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load i18n amo_tags %}
+{% block title %}{{ title }}{% endblock title %}
+{% block content %}
+<div class="container">
+  <h3>{{ title }}</h3>
+  <div class="alert alert-info">{{ info }}</div>
+
+  <ul class="nav nav-tabs mb-3" id="channel-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="crm-tab" data-bs-toggle="tab" data-bs-target="#crm-pane"
+              type="button" role="tab" aria-controls="crm-pane" aria-selected="true">CRM</button>
+    </li>
+  </ul>
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="crm-pane" role="tabpanel" aria-labelledby="crm-tab" tabindex="0">
+      <ul class="nav nav-tabs mb-3" id="crm-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="crm-bitrix-tab" data-bs-toggle="tab" data-bs-target="#crm-bitrix-pane"
+                  type="button" role="tab" aria-controls="crm-bitrix-pane" aria-selected="true">{% trans "Bitrix" %}</button>
+        </li>
+        {% if knot.service == "olx" or knot.service == "waba" %}
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="crm-amo-tab" data-bs-toggle="tab" data-bs-target="#crm-amo-pane"
+                  type="button" role="tab" aria-controls="crm-amo-pane" aria-selected="false">amoCRM</button>
+        </li>
+        {% endif %}
+      </ul>
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="crm-bitrix-pane" role="tabpanel" aria-labelledby="crm-bitrix-tab" tabindex="0">
+          {% include "knot/crm_bitrix.html" %}
+        </div>
+        {% if knot.service == "olx" or knot.service == "waba" %}
+        <div class="tab-pane fade" id="crm-amo-pane" role="tabpanel" aria-labelledby="crm-amo-tab" tabindex="0">
+          {% amo_crm_tab knot %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <a href="{{ back_url }}" class="btn btn-outline-secondary mt-3">{% trans "Back" %}</a>
+</div>
+{% endblock content %}

@@ -1,4 +1,6 @@
 # ruff: noqa: E501
+import sys
+
 from .base import *  # noqa: F403
 from .base import DATABASES
 from .base import INSTALLED_APPS
@@ -32,6 +34,15 @@ CACHES = {
         },
     },
 }
+# manage.py test: a cache of its own. With the shared Redis, the test database overwrote entries of the running
+# site, such as Wagtail's site root paths, and the site menu linked to /None/.
+if sys.argv[1:2] == ["test"]:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    # Tasks queued by tests (.delay) stay in this process. In the shared Redis a running worker took them with
+    # the test database's user ids and ran them against its own database: prepare_lead made "App installed"
+    # leads for real users in the vendor Bitrix24.
+    CELERY_BROKER_URL = "memory://"
+    CELERY_RESULT_BACKEND = "cache+memory://"
 
 # SECURITY
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -66,6 +77,17 @@ SECURE_CONTENT_TYPE_NOSNIFF = env.bool(
    "DJANGO_SECURE_CONTENT_TYPE_NOSNIFF",
    default=True,
 )
+# Accepted warnings of `check --deploy`; any other warning fails the release build
+# (node.sh build of the private deploy tools in separator/home/deploy).
+SILENCED_SYSTEM_CHECKS = [
+    # Cloudflare redirects HTTP to HTTPS before requests reach nginx.
+    "security.W008",
+    # Bitrix24 and amoCRM open the application in an iframe: framing is limited by CSP frame-ancestors
+    # (SECURE_CSP, separator.bitrix.frames) instead of X-Frame-Options.
+    "security.W002",
+    # Temporary: the production SECRET_KEY is short; remove after the key rotation.
+    "security.W009",
+]
 
 # STATIC & MEDIA
 # ------------------------

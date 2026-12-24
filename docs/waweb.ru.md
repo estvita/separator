@@ -6,46 +6,17 @@
 
 **### Процесс настройки интеграции**
 
-Для удобства запуска Evolution API вместе с Separator в Docker предусмотрен отдельный файл конфигурации `docker-compose.evolution.yml`.
-
-1.  **Настройка окружения**
-
-    **Вариант А: Автоматическая настройка (Рекомендуется)**
-    Запустите следующую команду для автоматической генерации ключей и файлов конфигурации:
-    ```bash
-    make setup-evolution
-    # ИЛИ вручную: python scripts/init_evolution.py
-    ```
-    Этот скрипт:
-    *   Сгенерирует безопасный `AUTHENTICATION_API_KEY`.
-    *   Создаст единый файл `.env` с настройками для Separator и Evolution.
-
-    **Вариант Б: Ручная настройка**
-    Скопируйте пример конфигурации:
-    ```bash
-    cp docs/example/env.example .env
-    ```
-    Отредактируйте `.env`, задав свой `AUTHENTICATION_API_KEY` в секции настроек Evolution.
-
-2.  **Запустите сервисы**
-    Используйте следующую команду для запуска Separator вместе с Evolution API:
-    ```bash
-    docker compose -f docker-compose.yml -f docker-compose.evolution.yml up -d --build
-    ```
-    
-    *Примечание: Если вы использовали автоматическую настройку, сервер Evolution будет автоматически зарегистрирован в базе данных Separator при запуске.*
+Установите Evolution API по [его документации](https://doc.evolution-api.com/). В настройках Evolution API укажите глобальный вебхук на Separator: `WEBHOOK_GLOBAL_URL=https://<хост-separator>/api/waweb/?api-key=<токен>`, где `<токен>` — API-токен пользователя Separator.
 
 **#### Настройки на стороне separator**
 separator поддерживает работу с несколькими серверами Evolution API.
 
 + В админке separator создайте коннектор waweb.
 + Установите [локальное приложение в Битрикс](bitrix.ru.md).
-+ В разделе waweb/server/ добавьте сервер Evolution API (если он не был создан автоматически).
-  + **Server URL**: `http://evolution:8080` (внутренний адрес в Docker)
-  + **API Key**: Ваш ключ из `AUTHENTICATION_API_KEY` (в файле `.env`)
++ В разделе waweb/server/ добавьте сервер Evolution API.
+  + **Server URL**: адрес сервера Evolution API
+  + **API Key**: ключ Evolution API (`AUTHENTICATION_API_KEY` в настройках Evolution API)
   + **max_connections**: количество сессий WhatsApp на один сервер (по умолчанию 100).
-
-> **Примечание:** Благодаря внутренней сети Docker, Separator автоматически доверяет запросам от Evolution API, поэтому в настройках вебхука (`WEBHOOK_GLOBAL_URL`) не требуется указывать API-ключ.
 
 **### Подключение номера WhatsApp к Битрикс24**
 Подключение осуществляется из пользовательского интерфейса по адресу /waweb/

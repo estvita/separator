@@ -1,0 +1,8 @@
+# Inputs of webhook-buffer (separator/webhook_buffer). Versions follow lock.txt:
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --output-file webhook-buffer.lock webhook-buffer.in
+-c lock.txt
+
+gunicorn
+redis
+requests
+requests-unixsocket

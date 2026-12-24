@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 21:26+0500\n"
+"POT-Creation-Date: 2026-12-24 17:05+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,814 +15,1055 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: config/settings/base.py:62
 msgid "English"
 msgstr "Английский"
 
+#: config/settings/base.py:63
 msgid "Russian"
 msgstr "Русский"
 
+#: separator/admin_secrets.py:36
+msgid "Set. Leave empty to keep the current value."
+msgstr "Задано. Оставьте пустым, чтобы сохранить текущее значение."
+
+#: separator/admin_secrets.py:38
+msgid "Not set."
+msgstr "Не задано."
+
+#: separator/amo/views.py:107
+msgid "This channel belongs to another user."
+msgstr "Этот канал принадлежит другому пользователю."
+
+#: separator/amo/views.py:114
+#, python-format
+msgid "Messages go to %(domain)s"
+msgstr "Сообщения поступают в %(domain)s"
+
+#: separator/amo/views.py:116
+msgid "Messages are disconnected from amoCRM"
+msgstr "Сообщения отключены от amoCRM"
+
+#: separator/amo/views.py:137 separator/amo/views.py:647
+#, python-format
+msgid "%(number)s is the default number for messages from amoCRM"
+msgstr "%(number)s — номер по умолчанию для сообщений из amoCRM"
+
+#: separator/amo/views.py:140
+msgid "Only the number owner can make it the default one."
+msgstr "Сделать номер основным может только его владелец."
+
+#: separator/amo/views.py:147 separator/amo/views.py:678
+#, python-format
+msgid "Settings of %(phone)s saved"
+msgstr "Настройки %(phone)s сохранены"
+
+#: separator/amo/views.py:149 separator/templates/amo/_route_settings.html:34
+msgid "Only the number owner can change these settings."
+msgstr "Изменять эти настройки может только владелец номера."
+
+#: separator/amo/views.py:246 separator/amo/views.py:798
+#, python-format
+msgid "amoCRM account %(domain)s connected"
+msgstr "Аккаунт amoCRM %(domain)s подключён"
+
+#: separator/amo/views.py:441
+msgid "Enter a valid email address."
+msgstr "Введите корректный адрес электронной почты."
+
+#: separator/amo/views.py:445
+msgid "Enter a valid phone number."
+msgstr "Введите корректный номер телефона."
+
+#: separator/amo/views.py:448
+msgid "Too many requests, try again later."
+msgstr "Слишком много запросов, попробуйте позже."
+
+#: separator/amo/views.py:498 separator/users/messenger_login.py:273
+#: separator/users/views.py:105
+msgid "The code has expired: start again."
+msgstr "Срок действия кода истёк: начните заново."
+
+#: separator/amo/views.py:512 separator/amo/views.py:517
+#: separator/users/views.py:110 separator/users/views.py:121
+msgid "Too many sign-in attempts. Try again later."
+msgstr "Слишком много попыток входа. Попробуйте позже."
+
+#: separator/amo/views.py:662
+#, python-format
+msgid "Calls of %(phone)s go to %(domain)s"
+msgstr "Звонки %(phone)s поступают в %(domain)s"
+
+#: separator/amo/views.py:665
+#, python-format
+msgid "%(phone)s is disconnected from amoCRM"
+msgstr "%(phone)s отключён от amoCRM"
+
+#: separator/amo/views.py:667
+#, python-format
+msgid "%(phone)s was not connected to amoCRM"
+msgstr "%(phone)s не был подключён к amoCRM"
+
+#: separator/amo/views.py:670
+#, python-format
+msgid "Could not save %(phone)s: %(error)s"
+msgstr "Не удалось сохранить %(phone)s: %(error)s"
+
+#: separator/amo/views.py:700
+#, python-format
+msgid "Messages of %(channel)s go to %(domain)s"
+msgstr "Сообщения %(channel)s поступают в %(domain)s"
+
+#: separator/amo/views.py:703
+#, python-format
+msgid "Messages of %(channel)s are disconnected from amoCRM"
+msgstr "Сообщения %(channel)s отключены от amoCRM"
+
+#: separator/amo/views.py:706
+#, python-format
+msgid "Could not save %(channel)s: %(error)s"
+msgstr "Не удалось сохранить %(channel)s: %(error)s"
+
+#: separator/amo/views.py:763
+msgid "The link has expired. Request a new one from amoCRM."
+msgstr "Срок действия ссылки истёк. Запросите новую в amoCRM."
+
+#: separator/amo/views.py:777 separator/bitrix/auth.py:119
+#: separator/bitrix/views.py:168 separator/users/messenger_login.py:320
+msgid "This account is inactive."
+msgstr "Эта учётная запись неактивна."
+
+#: separator/amo/views.py:800
+msgid "This amoCRM account is already linked to another user."
+msgstr "Этот аккаунт amoCRM уже привязан к другому пользователю."
+
+#: separator/amo/views.py:811
+msgid "The link has expired. Open it again from amoCRM."
+msgstr "Срок действия ссылки истёк. Откройте её снова из amoCRM."
+
+#: separator/asterx/models.py:14
 msgid "Default b24 user id for call binding"
 msgstr "ID пользователя б24 по умолчанию для привязки звонков"
 
+#: separator/asterx/models.py:18
 msgid "0 - not show, 1 - on call, 2 - on answer"
 msgstr "0 - не показывать, 1 - при звонке, 2 - при ответе"
 
+#: separator/asterx/models.py:21
 msgid "Do not create"
 msgstr "Не создавать"
 
+#: separator/asterx/models.py:22
 msgid "Always create"
 msgstr "Всегда создавать"
 
+#: separator/asterx/models.py:23
 msgid "Only for incoming calls"
 msgstr "Только для входящих звонков"
 
+#: separator/asterx/models.py:24
 msgid "Only for outgoing calls"
 msgstr "Только для исходящих звонков"
 
+#: separator/asterx/models.py:29
 msgid "Rule for creating deals in CRM"
 msgstr "Настройка создания сделки"
 
+#: separator/asterx/models.py:33
 msgid "Send VoiceMail to B24"
 msgstr "Отправлять голосовую почту"
 
+#: separator/asterx/models.py:37
 msgid "Find a manager in Bitrix and connect with him"
 msgstr "Искать отвественного менеджера и соединять с ним"
 
+#: separator/asterx/models.py:42
 msgid "Call first to client, after to operator"
 msgstr "Сначала звонить клиенту, затем оператору"
 
+#: separator/asterx/models.py:45 separator/templates/asterx/settings.html:96
 msgid "Send all failed call statuses to Bitrix"
 msgstr "Отрпавлять расширенные статусы"
 
+#: separator/asterx/models.py:53
 msgid "My PBX"
 msgstr "АТС"
 
+#: separator/asterx/models.py:70
 msgid "Exclude"
 msgstr "Исключить"
 
+#: separator/asterx/models.py:71
 msgid "External"
 msgstr "Внешний"
 
+#: separator/asterx/models.py:72
 msgid "Internal"
 msgstr "Внутренний"
 
+#: separator/asterx/views.py:65
 msgid "Not show"
 msgstr "Не показывать"
 
+#: separator/asterx/views.py:66
 msgid "On call"
 msgstr "При звонке"
 
+#: separator/asterx/views.py:67
 msgid "On answer"
 msgstr "При ответе"
 
+#: separator/asterx/views.py:85
 msgid "Create CRM"
 msgstr "Создавать запись в CRM"
 
+#: separator/asterx/views.py:134
 msgid "Server not found or not yet connected"
 msgstr "Сервер не найден или еще не подключен"
 
+#: separator/asterx/views.py:140
 msgid "User update started."
 msgstr "Обновление пользователей запущено."
 
+#: separator/asterx/views.py:150
 msgid "You already have an unconnected server!"
 msgstr "У вас уже есть неподключённый сервер!"
 
+#: separator/asterx/views.py:321 separator/templates/asterx/settings.html:148
+msgid "No Bitrix24 app is linked to these settings."
+msgstr "К этим настройкам не привязано приложение Bitrix24."
+
+#: separator/asterx/views.py:326
+msgid "Could not load external lines."
+msgstr "Не удалось загрузить внешние линии."
+
+#: separator/asterx/views.py:328
+msgid "External lines loaded."
+msgstr "Внешние линии загружены."
+
+#: separator/asterx/views.py:332
+msgid "Select at least one line to delete."
+msgstr "Выберите хотя бы одну линию для удаления."
+
+#: separator/asterx/views.py:343
+msgid "Could not delete an external line."
+msgstr "Не удалось удалить внешнюю линию."
+
+#: separator/asterx/views.py:348
+msgid "Selected lines were deleted."
+msgstr "Выбранные линии удалены."
+
+#: separator/asterx/views.py:353
+msgid "Could not refresh external lines."
+msgstr "Не удалось обновить внешние линии."
+
+#: separator/asterx/views.py:380
+msgid "Settings updated successfully."
+msgstr "Настройки успешно обновлены."
+
+#: separator/bitbot/forms.py:26
 msgid "Webhook URL is required for Custom API provider."
 msgstr "Для провайдера Custom API требуется URL вебхука."
 
+#: separator/bitbot/forms.py:28
+msgid "Webhook URL is required for registered bots."
+msgstr "Для зарегистрированных ботов требуется URL вебхука."
+
+#: separator/bitbot/forms.py:43 separator/templates/asterx/list.html:16
+#: separator/templates/bitbot/list.html:31
 msgid "Bitrix24"
 msgstr "Битрикс24"
 
+#: separator/bitbot/forms.py:51
+#: separator/templates/bitrix/portal_detail.html:32
 msgid "Open Lines"
 msgstr "Открытые линии"
 
+#: separator/bitbot/forms.py:51
 msgid "Chat Bot"
 msgstr "Чат бот"
 
+#: separator/bitbot/forms.py:51
 msgid "Supervisor"
 msgstr "Супервизор"
 
+#: separator/bitbot/forms.py:76
 msgid "help"
 msgstr "help"
 
+#: separator/bitbot/forms.py:88 separator/templates/bitbot/edit.html:84
+#: separator/templates/bitbot/edit.html:119
+#: separator/templates/olx/adverts.html:24
+#: separator/templates/olx/adverts.html:130
 msgid "Title"
 msgstr "Заголовок"
 
+#: separator/bitbot/forms.py:89 separator/templates/bitbot/edit.html:120
 msgid "Optional"
 msgstr "Необязательно"
 
+#: separator/bitbot/models.py:45
 msgid "bot, openline or supervisor"
 msgstr "bot, openline или supervisor"
 
+#: separator/bitbot/models.py:57 separator/bitbot/models.py:58
+#: separator/bitbot/models.py:59
 msgid "Y or N"
 msgstr "Y или N"
 
+#: separator/bitbot/models.py:67
 msgid "en, ru, de.."
 msgstr "en, ru, de…"
 
+#: separator/bitbot/views.py:108 separator/bitbot/views.py:128
+msgid "Failed to get connectors from Bitrix24."
+msgstr "Не удалось получить коннекторы из Битрикс24."
+
+#: separator/bitbot/views.py:137
+#, python-format
+msgid "Connector %(name)s has no icon."
+msgstr "У коннектора %(name)s нет иконки."
+
+#: separator/bitbot/views.py:142
+msgid "Changes sent to Bitrix24."
+msgstr "Изменения отправлены в Битрикс24."
+
+#: separator/bitbot/views.py:184
+#, python-format
+msgid "Failed to update bots in Bitrix24: %(ids)s"
+msgstr "Не удалось обновить ботов в Bitrix24: %(ids)s"
+
+#: separator/bitbot/views.py:189
 msgid "Connector saved."
 msgstr "Коннектор сохранен."
 
+#: separator/bitbot/views.py:191
 msgid "Please fix form errors."
 msgstr "Пожалуйста, исправьте ошибки в форме."
 
+#: separator/bitbot/views.py:195
+msgid "Only the connector owner can delete it."
+msgstr "Удалить коннектор может только его владелец."
+
+#: separator/bitbot/views.py:198
 msgid "Connector deleted."
 msgstr "Коннектор удален."
 
+#: separator/bitbot/views.py:242
 msgid "Connector URL is required for bot events."
 msgstr "Для событий бота требуется URL коннектора."
 
+#: separator/bitbot/views.py:253
+msgid "Failed to update bot in Bitrix24."
+msgstr "Не удалось обновить бота в Bitrix24."
+
+#: separator/bitbot/views.py:282
 msgid "Bot saved."
 msgstr "Бот сохранен."
 
+#: separator/bitbot/views.py:284
 msgid "Please fix bot form errors."
 msgstr "Пожалуйста, исправьте ошибки в форме бота."
 
+#: separator/bitbot/views.py:290
 msgid "Save the bot first."
 msgstr "Сначала сохраните бота."
 
+#: separator/bitbot/views.py:293
+msgid "Register the bot in Bitrix24 first."
+msgstr "Сначала зарегистрируйте бота в Bitrix24."
+
+#: separator/bitbot/views.py:308
 msgid "Add at least one translation (language and title)."
 msgstr "Добавьте хотя бы один перевод (язык и заголовок)."
 
+#: separator/bitbot/views.py:350
 msgid "Command added."
 msgstr "Команда добавлена."
 
+#: separator/bitbot/views.py:355
 msgid "Please fix command form/translations."
 msgstr "Пожалуйста, исправьте форму команды/переводы."
 
+#: separator/bitbot/views.py:363
 msgid "Command not found."
 msgstr "Команда не найдена."
 
+#: separator/bitbot/views.py:379
+msgid "Command deleted."
+msgstr "Команда удалена."
+
+#: separator/bitrix/auth.py:55
 #, python-brace-format
 msgid "Link Bitrix24 user {user_id} on {portal} to your Separator account."
-msgstr "Привязать пользователя Bitrix24 {user_id} на портале {portal} к вашей учётной записи Separator."
+msgstr ""
+"Привязать пользователя Bitrix24 {user_id} на портале {portal} к вашей "
+"учётной записи Separator."
 
+#: separator/bitrix/auth.py:63
 msgid ""
 "The linking session has expired. Open the application in Bitrix24 again."
 msgstr "Сеанс привязки истёк. Снова откройте приложение в Bitrix24."
 
+#: separator/bitrix/auth.py:67 separator/bitrix/auth.py:98
+#: separator/bitrix/auth.py:113 separator/bitrix/auth.py:137
 msgid ""
 "The linking request has expired. Open the application in Bitrix24 again."
-msgstr "Срок действия запроса на привязку истёк. Снова откройте приложение в Bitrix24."
+msgstr ""
+"Срок действия запроса на привязку истёк. Снова откройте приложение в "
+"Bitrix24."
 
+#: separator/bitrix/auth.py:93
 msgid "This linking request already belongs to another registration."
 msgstr "Этот запрос на привязку уже относится к другой регистрации."
 
-msgid "This account is inactive."
-msgstr "Эта учётная запись неактивна."
-
+#: separator/bitrix/auth.py:123
 msgid "Sign in with the account used for this registration."
 msgstr "Войдите с помощью учётной записи, использованной для этой регистрации."
 
+#: separator/bitrix/auth.py:127
 msgid "Confirm your email address to finish linking Bitrix24."
-msgstr "Подтвердите адрес электронной почты, чтобы завершить привязку Bitrix24."
+msgstr ""
+"Подтвердите адрес электронной почты, чтобы завершить привязку Bitrix24."
 
+#: separator/bitrix/auth.py:135
 msgid "This Bitrix24 linking request is no longer available."
 msgstr "Этот запрос на привязку Bitrix24 больше недоступен."
 
+#: separator/bitrix/auth.py:139
 msgid "This Bitrix24 user is already linked to another account."
 msgstr "Этот пользователь Bitrix24 уже привязан к другой учётной записи."
 
+#: separator/bitrix/auth.py:198
 msgid "Bitrix24 account linked. Open the application in Bitrix24 to continue."
-msgstr "Учётная запись Bitrix24 привязана. Откройте приложение в Bitrix24, чтобы продолжить."
+msgstr ""
+"Учётная запись Bitrix24 привязана. Откройте приложение в Bitrix24, чтобы "
+"продолжить."
 
+#: separator/bitrix/forms.py:12
 msgid "Код подтверждения"
 msgstr "Код подтверждения"
 
+#: separator/bitrix/models.py:53
 msgid "Chek for AsterX connector"
 msgstr "Проверка коннектора AsterX"
 
+#: separator/bitrix/models.py:54
 msgid "Chek for Separator partner App"
 msgstr "Проверка партнерского приложения Separator"
 
+#: separator/bitrix/models.py:55
 msgid "Chek for BitBot App"
 msgstr "Проверка приложения BitBot"
 
+#: separator/bitrix/placement_session.py:25
+msgid "Bitrix24 session expired. Reopen the widget."
+msgstr "Сессия Битрикс24 истекла. Откройте виджет заново."
+
+#: separator/bitrix/placements.py:53
 msgid "phone not found"
 msgstr "Телефон не найден"
 
+#: separator/bitrix/placements.py:54
 msgid "olx user not found"
 msgstr "ОЛХ не найден"
 
+#: separator/bitrix/placements.py:55
 msgid "session not found"
 msgstr "Сессия не найден"
 
+#: separator/bitrix/placements.py:56
+msgid "bot not found"
+msgstr "бот не найден"
+
+#: separator/bitrix/placements.py:82 separator/bitrix/placements.py:126
 msgid "line not found"
 msgstr "Линия не найдена"
 
+#: separator/bitrix/placements.py:146
+#: separator/templates/amo/account_detail.html:12
+#: separator/templates/amo/installations.html:25
+#: separator/templates/asterx/list.html:30
 msgid "Connected"
 msgstr "Подключён"
 
+#: separator/bitrix/placements.py:158
 msgid "Portal application not found."
 msgstr "Приложение портала не найдено."
 
+#: separator/bitrix/placements.py:160
 msgid "Invalid placement."
 msgstr "Недопустимое размещение."
 
+#: separator/bitrix/placements.py:168 separator/bitrix/placements.py:187
 msgid "Chat not found."
 msgstr "Чат не найден."
 
+#: separator/bitrix/placements.py:180 separator/bitrix/placements.py:182
 msgid "Failed to retrieve chat data."
 msgstr "Не удалось получить данные чата."
 
+#: separator/bitrix/placements.py:185
 msgid "This is not an open channel chat."
 msgstr "Это не чат открытой линии."
 
+#: separator/bitrix/placements.py:191
 msgid "Failed to identify the chat line."
 msgstr "Не удалось определить линию чата."
 
+#: separator/bitrix/placements.py:205 separator/bitrix/placements.py:257
 msgid "The chat is not linked to an available WABA number."
 msgstr "Чат не связан с доступным номером WABA."
 
+#: separator/bitrix/placements.py:262
+msgid "Unknown action."
+msgstr "Неизвестное действие."
+
+#: separator/bitrix/placements.py:265
+msgid "Attach one file."
+msgstr "Прикрепите один файл."
+
+#: separator/bitrix/placements.py:271
+msgid "Enter a message of up to 4096 characters."
+msgstr "Введите сообщение длиной до 4096 символов."
+
+#: separator/bitrix/placements.py:273
+msgid "File caption must be up to 1024 characters."
+msgstr "Подпись к файлу должна быть не длиннее 1024 символов."
+
+#: separator/bitrix/placements.py:279 separator/bitrix/placements.py:290
+#: separator/bitrix/placements.py:295
+msgid "Invalid message code."
+msgstr "Неверный код сообщения."
+
+#: separator/bitrix/placements.py:304
+msgid "Failed to identify the recipient."
+msgstr "Не удалось определить получателя."
+
+#: separator/bitrix/placements.py:311
+msgid "Unsupported file type."
+msgstr "Неподдерживаемый тип файла."
+
+#: separator/bitrix/placements.py:314
+msgid "File size exceeds the limit for this type."
+msgstr "Размер файла превышает лимит для этого типа."
+
+#: separator/bitrix/placements.py:318
+msgid "File type does not match the template header."
+msgstr "Тип файла не соответствует заголовку шаблона."
+
+#: separator/bitrix/placements.py:324
+msgid "Media upload failed."
+msgstr "Не удалось загрузить медиафайл."
+
+#: separator/bitrix/placements.py:335
+msgid "Failed to prepare file attachment for Bitrix24."
+msgstr "Не удалось подготовить вложение для Bitrix24."
+
+#: separator/bitrix/placements.py:393
+#: separator/templates/bitrix/placements/templates.html:8
+#: separator/templates/bitrix/placements/templates.html:50
+#: separator/templates/waba/phone.html:66
 msgid "Templates"
 msgstr "Шаблоны"
 
+#: separator/bitrix/placements.py:394 separator/bitrix/placements.py:801
+#: separator/templates/bitrix/placements/templates.html:58
+#: separator/templates/bitrix/placements/templates.html:67
+#: separator/templates/bitrix/placements/waba.html:143
+#: separator/templates/bitrix/placements/waba.html:214
+#: separator/templates/waba/interactive_form.html:4
+#: separator/templates/waba/interactive_form.html:9
 msgid "Interactive message"
 msgstr "Интерактивное сообщение"
 
+#: separator/bitrix/placements.py:395
 msgid "Block users"
 msgstr "Блокировка"
 
+#: separator/bitrix/placements.py:396
+#: separator/templates/amo/widget_connect.html:42
+#: separator/templates/amo/widget_connect.html:95
+#: separator/templates/waba/list.html:17 separator/templates/waba/phone.html:52
 msgid "Calls"
 msgstr "Звонки"
 
+#: separator/bitrix/placements.py:412 separator/bitrix/placements.py:664
+msgid "appinstance not found"
+msgstr "Экземпляр приложения не найден"
+
+#: separator/bitrix/placements.py:550 separator/bitrix/placements.py:584
+#: separator/bitrix/placements.py:662 separator/bitrix/placements.py:721
+#: separator/bitrix/placements.py:768
 msgid "sender phone not found"
 msgstr "Номер отправителя не найден"
 
+#: separator/bitrix/placements.py:552 separator/bitrix/placements.py:586
 msgid "waba not found"
 msgstr "WABA не найден"
 
+#: separator/bitrix/placements.py:554 separator/bitrix/placements.py:588
 msgid "phone tariff expired"
 msgstr "Срок действия тарифа истёк "
 
+#: separator/bitrix/placements.py:556 separator/bitrix/placements.py:590
 msgid "phone_number_id not found"
 msgstr "phone_number_id не найден"
 
+#: separator/bitrix/placements.py:566 separator/bitrix/placements.py:594
+#: separator/bitrix/placements.py:685 separator/bitrix/placements.py:727
+#: separator/bitrix/placements.py:774
 msgid "recipient phone is required"
 msgstr "Телефон получателя обязателен"
 
+#: separator/bitrix/placements.py:644
 msgid "selected sender number"
 msgstr "Выбранный номер отправителя"
 
+#: separator/bitrix/placements.py:646
 #, python-brace-format
 msgid "{phone} is not connected to Bitrix telephony"
 msgstr "{phone} не подключён к телефонии Битрикс24"
 
-msgid "appinstance not found"
-msgstr "Экземпляр приложения не найден"
-
+#: separator/bitrix/placements.py:674 separator/bitrix/placements.py:676
+#: separator/templates/bitrix/placements/waba.html:225
 msgid "user did not allow calls"
 msgstr "Пользователь не разрешил звонки"
 
+#: separator/bitrix/placements.py:723 separator/bitrix/placements.py:770
+#: separator/knot/tests/test_routing_extra.py:321
+msgid "The number is not connected to an open line of this portal"
+msgstr "Номер не подключён к открытой линии этого портала"
+
+#: separator/bitrix/placements.py:731
 msgid "template not found"
 msgstr "Шаблон не найден"
 
-msgid "send failed"
-msgstr "Не удалось отправить"
-
-msgid "interactive message not found"
-msgstr "Интерактивное сообщение не найдено"
-
+#: separator/bitrix/placements.py:757
 msgid "WABA template sent"
 msgstr "Шаблон отправлен"
 
+#: separator/bitrix/placements.py:758 separator/bitrix/placements.py:799
 msgid "Sender"
 msgstr "Отправитель"
 
+#: separator/bitrix/placements.py:759 separator/bitrix/placements.py:800
+#: separator/templates/waba/broadcast_detail.html:54
 msgid "Recipient"
 msgstr "Получатель"
 
+#: separator/bitrix/placements.py:760
+#: separator/templates/bitrix/placements/templates.html:57
+#: separator/templates/bitrix/placements/templates.html:63
+#: separator/templates/bitrix/placements/waba.html:136
+#: separator/templates/bitrix/placements/waba.html:213
+#: separator/templates/waba/broadcast.html:17
 msgid "Template"
 msgstr "Шаблон"
 
+#: separator/bitrix/placements.py:778
+msgid "interactive message not found"
+msgstr "Интерактивное сообщение не найдено"
+
+#: separator/bitrix/placements.py:798
 msgid "WABA interactive message sent"
 msgstr "Интерактивное сообщение WABA отправлено"
 
+#: separator/bitrix/placements.py:903
 msgid "unknown action"
 msgstr "неизвестное действие"
 
+#: separator/bitrix/views.py:57
 msgid "Portal not found by code."
 msgstr "Портал по коду не найден."
 
+#: separator/bitrix/views.py:63
 msgid "Portal and related apps successfully linked to you."
 msgstr "Портал и связанные приложения успешно закреплены за вами."
 
+#: separator/bitrix/views.py:65
 msgid "Verification code expired."
 msgstr "Код подтверждения истек."
 
+#: separator/bitrix/views.py:67
 msgid "Invalid verification code."
 msgstr "Неверный код подтверждения."
 
+#: separator/bitrix/views.py:106
 #, python-brace-format
 msgid ""
 "Для привязки портала перейдите по ссылке https://{site}/portals/?code={code}"
 msgstr ""
 "Для привязки портала перейдите по ссылке https://{site}/portals/?code={code}"
 
+#: separator/bitrix/views.py:113
 msgid "Код подтверждения отправлен на ваш портал Bitrix24."
 msgstr "Код подтверждения отправлен на ваш портал Bitrix24."
 
+#: separator/bitrix/views.py:116
 msgid "Портал не найден или уже закреплен за другим пользователем."
 msgstr "Портал не найден или уже закреплен за другим пользователем."
 
-msgid "Bitrix24 authorization data is missing."
-msgstr "Отсутствуют данные авторизации Bitrix24."
-
+#: separator/bitrix/views.py:206
 msgid ""
 "Account linking is temporarily unavailable. Open the application again later."
-msgstr "Привязка учётной записи временно недоступна. Откройте приложение позже."
+msgstr ""
+"Привязка учётной записи временно недоступна. Откройте приложение позже."
 
+#: separator/bitrix/views.py:411
 msgid "Administrator rights are required to edit the portal."
 msgstr "Для редактирования настроек нужны права администратора"
 
-msgid "Specify a Bitrix CRM file field."
-msgstr "Укажите файловое поле CRM Битрикс24."
+#: separator/telegram/admin.py:43
+msgid "Token"
+msgstr "Токен"
 
-msgid "Could not check the Bitrix CRM file field."
-msgstr "Не удалось проверить файловое поле CRM Битрикс24."
+#: separator/telegram/admin.py:45
+msgid "From @BotFather. Leave empty to keep the current token."
+msgstr "Из @BotFather. Оставьте пустым, чтобы сохранить текущий токен."
 
-msgid "Select a single Bitrix CRM file field."
-msgstr "Выберите одно файловое поле CRM Битрикс24."
+#: separator/telegram/admin.py:56
+msgid "Token is required."
+msgstr "Токен обязателен."
 
-msgid "Select a payer."
-msgstr "Выберите плательщика."
+#: separator/telegram/admin.py:61
+#, python-format
+msgid "Telegram did not accept the token: %(error)s"
+msgstr "Telegram не принял токен: %(error)s"
 
-msgid "Choose between one and six months."
-msgstr "Выберите срок от одного до шести месяцев."
+#: separator/telegram/admin.py:65
+msgid "This bot is already added."
+msgstr "Этот бот уже добавлен."
 
-msgid "Site must match the owner's site."
-msgstr "Сайт должен совпадать с сайтом владельца."
+#: separator/telegram/admin.py:81
+msgid "Sites"
+msgstr "Сайты"
 
-msgid "Company must belong to the scheduler owner."
-msgstr "Компания должна принадлежать владельцу планировщика."
+#: separator/telegram/admin.py:91
+#, python-format
+msgid "Webhook is not set: %(error)s"
+msgstr "Вебхук не установлен: %(error)s"
 
-msgid "No priced tariff is available for this period."
-msgstr "Для этого периода нет тарифа с ценой."
+#: separator/telegram/login.py:53
+msgid "Share your phone number to verify it on the site."
+msgstr "Отправьте номер телефона, чтобы подтвердить его на сайте."
 
-msgid "Remove connections before changing the period."
-msgstr "Перед сменой периода удалите подключения."
+#: separator/telegram/login.py:54
+msgid "Share your phone number to sign up on the site."
+msgstr "Отправьте номер телефона, чтобы зарегистрироваться на сайте."
 
-msgid "This connection already belongs to another active scheduler."
-msgstr "Это подключение уже входит в другой активный планировщик."
+#: separator/telegram/login.py:56
+msgid "Share phone number"
+msgstr "Отправить номер телефона"
 
-msgid "Payer name"
-msgstr "Название плательщика"
+#: separator/telegram/login.py:78
+msgid "Send your own phone number with the button below."
+msgstr "Отправьте свой номер телефона кнопкой ниже."
 
-msgid "BIN/IIN"
-msgstr "БИН/ИИН"
-
-msgid "Address"
-msgstr "Адрес"
-
-msgid "Payer"
-msgstr "Плательщик"
-
-msgid "Period"
-msgstr "Период"
-
-msgid "Months"
-msgstr "Месяцы"
-
-msgid "Select a payer"
-msgstr "Выберите плательщика"
-
-msgid "No payer"
-msgstr "Плательщик не указан"
-
-msgid "Connection ID"
-msgstr "ID подключения"
-
-msgid "Connection type"
-msgstr "Тип подключения"
-
-msgid "Select a connection type"
-msgstr "Выберите тип подключения"
-
-msgid "Select a connection"
-msgstr "Выберите подключение"
-
-msgid "Unsupported connection type."
-msgstr "Неподдерживаемый тип подключения."
-
-msgid "Connection not found."
-msgstr "Подключение не найдено."
-
-msgid "Connection does not belong to you."
-msgstr "Подключение вам не принадлежит."
-
-msgid "Calls are not active for this phone."
-msgstr "Звонки для этого номера не активны."
-
-msgid "Connection is already in this scheduler."
-msgstr "Подключение уже добавлено в этот планировщик."
-
-msgid "Connection already belongs to another scheduler."
-msgstr "Подключение уже добавлено в другой планировщик."
-
-msgid ""
-"This connection has no valid end date and cannot be added to this scheduler."
+#: separator/telegram/login.py:97
+msgid "The sign-in link has expired: open the sign-in page on the site again."
 msgstr ""
-"У подключения нет корректной даты окончания, поэтому его нельзя добавить в "
-"этот планировщик."
+"Срок действия ссылки для входа истёк: снова откройте страницу входа на сайте."
 
+#: separator/telegram/login.py:105
+msgid ""
+"Add an email address before unlinking Telegram: otherwise you cannot sign in."
+msgstr ""
+"Добавьте адрес электронной почты, прежде чем отвязать Telegram: иначе вы не "
+"сможете войти."
+
+#: separator/telegram/login.py:108
+msgid "Telegram is unlinked."
+msgstr "Telegram отвязан."
+
+#: separator/telegram/manager.py:74
+msgid "Open the «Create bot» link from your account page."
+msgstr "Откройте ссылку «Создать бота» на странице вашего аккаунта."
+
+#: separator/telegram/manager.py:78
+msgid "Press the button below to create a bot for your CRM."
+msgstr "Нажмите кнопку ниже, чтобы создать бота для вашей CRM."
+
+#: separator/telegram/manager.py:79
+msgid "Create bot"
+msgstr "Создать бота"
+
+#: separator/telegram/manager.py:100
+msgid ""
+"The account is unknown: open the «Create bot» link from your account page "
+"again."
+msgstr ""
+"Аккаунт не определён: снова откройте ссылку «Создать бота» на странице "
+"вашего аккаунта."
+
+#: separator/telegram/manager.py:108
+#, python-format
+msgid "Bot @%(bot)s is connected. Link it to a CRM line: %(url)s"
+msgstr "Бот @%(bot)s подключён. Привяжите его к линии CRM: %(url)s"
+
+#: separator/telegram/outbound.py:60
+#, python-format
+msgid "Telegram bot @%(bot)s is disconnected."
+msgstr "Telegram-бот @%(bot)s отключён."
+
+#: separator/telegram/outbound.py:62
+msgid "Telegram subscription has expired: the message was not sent."
+msgstr "Подписка на Telegram истекла: сообщение не отправлено."
+
+#: separator/telegram/outbound.py:67
+#, python-format
+msgid "Telegram Business account %(name)s disconnected the bot."
+msgstr "Аккаунт Telegram Business %(name)s отключил бота."
+
+#: separator/telegram/outbound.py:69
+#, python-format
+msgid "The bot has no right to reply on behalf of %(name)s."
+msgstr "У бота нет права отвечать от имени %(name)s."
+
+#: separator/telegram/outbound.py:71
+msgid ""
+"More than 24 hours have passed since the client's last message: Telegram "
+"does not allow the bot to reply in this chat."
+msgstr ""
+"С последнего сообщения клиента прошло более 24 часов: Telegram не позволяет "
+"боту отвечать в этом чате."
+
+#: separator/telegram/outbound.py:119
+#: separator/telegram/tests/test_telegram.py:470
+msgid "Telegram chat not found."
+msgstr "Чат Telegram не найден."
+
+#: separator/telegram/outbound.py:154
+#, python-format
+msgid "The message was sent partially: %(error)s"
+msgstr "Сообщение отправлено частично: %(error)s"
+
+#: separator/telegram/tasks.py:85
+msgid "Telegram subscription has expired: messages are not delivered."
+msgstr "Подписка на Telegram истекла: сообщения не доставляются."
+
+#: separator/telegram/tasks.py:129
+#: separator/telegram/tests/test_telegram.py:422
+#, python-format
+msgid "Telegram Business account %(name)s disconnected the bot @%(bot)s."
+msgstr "Аккаунт Telegram Business %(name)s отключил бота @%(bot)s."
+
+#: separator/telegram/tasks.py:131
 #, python-format
 msgid ""
-"This connection would renew until %(renewal)s, before the scheduler's "
-"billing date %(billing)s. Use a separate scheduler."
+"Telegram Business account %(name)s connected the bot @%(bot)s without the "
+"right to reply."
 msgstr ""
-"Подключение будет продлено до %(renewal)s, что раньше даты выставления счёта "
-"планировщиком %(billing)s. Используйте отдельный планировщик."
-
-msgid "Day"
-msgstr "День"
-
-msgid "Month"
-msgstr "Месяц"
-
-msgid "Year"
-msgstr "Год"
-
-msgid "US Dollar"
-msgstr "Доллар США"
-
-msgid "Euro"
-msgstr "Евро"
-
-msgid "Ruble"
-msgstr "Рубль"
-
-msgid "Tenge"
-msgstr "Тенге"
-
-msgid "A monthly tariff must last one month."
-msgstr "Месячный тариф должен действовать один месяц."
-
-msgid "Target page"
-msgstr "Целевая страница"
-
-msgid "If not selected, the current page is used."
-msgstr "Если не выбрать, будет использована текущая страница."
-
-msgid "Display only first-level pages"
-msgstr "Показывать только страницы первого уровня"
-
-msgid "Subpages"
-msgstr "Дочерние страницы"
-
-msgid "Lead"
-msgstr "Лид"
-
-msgid "Deal"
-msgstr "Сделка"
-
-msgid "Enter a 12-digit BIN/IIN."
-msgstr "Введите БИН/ИИН из 12 цифр."
-
-msgid "WABA phone"
-msgstr "Номер WABA"
-
-msgid "WABA calls"
-msgstr "Звонки WABA"
-
-msgid "OLX"
-msgstr "OLX"
-
-msgid "BitBot"
-msgstr "BitBot"
-
-msgid "WhatsApp Web"
-msgstr "WhatsApp Web"
-
-msgid "AsterX"
-msgstr "AsterX"
-
-msgid "Feature grant"
-msgstr "Доступ к функции"
-
-msgid "Issued"
-msgstr "Выставлен"
-
-msgid "Paid"
-msgstr "Оплачен"
-
-msgid "Cancelled"
-msgstr "Отменён"
-
-msgid "Invalid deal ID."
-msgstr "Некорректный ID сделки."
-
-msgid "Bitrix24 authorization failed. Reopen the tab."
-msgstr "Ошибка авторизации Bitrix24. Откройте вкладку повторно."
-
-msgid "Access denied."
-msgstr "Доступ запрещён."
-
-msgid "Invoice not found for this deal."
-msgstr "Счёт для этой сделки не найден."
-
-msgid "Invalid action."
-msgstr "Недопустимое действие."
-
-msgid "Only an issued invoice can be changed or paid."
-msgstr "Изменить или оплатить можно только выставленный счёт."
-
-msgid "Invoice amount saved."
-msgstr "Сумма счёта сохранена."
-
-msgid "Enter a valid invoice amount."
-msgstr "Введите корректную сумму счёта."
-
-msgid "Invoice position not found."
-msgstr "Позиция счёта не найдена."
-
-msgid "Invoice position removed."
-msgstr "Позиция счёта удалена."
-
-msgid "Renewal date saved."
-msgstr "Дата продления сохранена."
-
-msgid "Enter a valid renewal date."
-msgstr "Введите корректную дату продления."
-
-msgid "An invoice needs at least one position before payment."
-msgstr "Перед оплатой в счёте должна быть хотя бы одна позиция."
-
-msgid "Payment confirmed."
-msgstr "Оплата подтверждена."
-
-msgid "Could not update the invoice."
-msgstr "Не удалось обновить счёт."
-
-msgid "Updated"
-msgstr "Обновлён"
-
-msgid "Selected"
-msgstr "Выбрано"
-
-msgid "Connection"
-msgstr "Подключение"
-
-msgid "Subscription end date"
-msgstr "Дата окончания подписки"
-
-msgid "Renewal cost"
-msgstr "Стоимость продления"
-
-msgid "Already in another scheduler"
-msgstr "Уже в другом планировщике"
-
-msgid "No available connections for this period."
-msgstr "Нет доступных подключений на этот период."
-
-msgid "Invoice scheduler"
-msgstr "Планировщик счетов"
-
-msgid "Number"
-msgstr "Номер"
-
-msgid "External account ID"
-msgstr "ID внешнего аккаунта"
-
-msgid "Server"
-msgstr "Сервер"
-
-msgid "Expiry date"
-msgstr "Дата окончания"
-
-msgid "Billing"
-msgstr "Счета"
-
-msgid "Billing sections"
-msgstr "Разделы счетов"
-
-msgid "Payers"
-msgstr "Плательщики"
-
-msgid "Invoices"
-msgstr "Счета"
-
-msgid "Add payer"
-msgstr "Добавить плательщика"
-
-msgid "Name"
-msgstr "Название"
-
-msgid "Price coefficient"
-msgstr "Коэффициент цены"
-
-msgid "Action"
-msgstr "Действие"
-
-msgid "Edit"
-msgstr "Редактировать"
-
-msgid "No payers yet."
-msgstr "Плательщиков пока нет."
-
-msgid "Invoice schedulers"
-msgstr "Планировщики счетов"
-
-msgid "Add scheduler"
-msgstr "Добавить планировщик"
-
-msgid "Connections"
-msgstr "Подключения"
-
-msgid "Status"
-msgstr "Статус"
-
-msgid "Active"
-msgstr "Активен"
-
-msgid "Stopped"
-msgstr "Остановлен"
-
-msgid "No schedulers yet."
-msgstr "Планировщиков пока нет."
-
-msgid "Edit payer"
-msgstr "Редактировать плательщика"
-
-msgid "Save payer"
-msgstr "Сохранить плательщика"
-
-msgid "Cancel"
-msgstr "Отменить"
-
+"Аккаунт Telegram Business %(name)s подключил бота @%(bot)s без права "
+"отвечать."
+
+#: separator/telegram/tasks.py:133
+#, python-format
+msgid "Telegram Business account %(name)s connected the bot @%(bot)s."
+msgstr "Аккаунт Telegram Business %(name)s подключил бота @%(bot)s."
+
+#: separator/telegram/tasks.py:152
+msgid "Messages deleted in Telegram"
+msgstr "Сообщения удалены в Telegram"
+
+#: separator/telegram/tasks.py:244
+msgid "Contact"
+msgstr "Контакт"
+
+#: separator/telegram/tasks.py:248
+#: separator/telegram/tests/test_telegram.py:302
+#: separator/telegram/tests/test_telegram.py:337
+msgid "Poll"
+msgstr "Опрос"
+
+#: separator/telegram/tasks.py:256
+#: separator/telegram/tests/test_telegram.py:300
+msgid "Checklist"
+msgstr "Список задач"
+
+#: separator/telegram/tasks.py:258
+#: separator/telegram/tests/test_telegram.py:303
+msgid "Game"
+msgstr "Игра"
+
+#: separator/telegram/tasks.py:261
 msgid "Invoice"
 msgstr "Счёт"
 
-msgid "Paid at"
-msgstr "Дата оплаты"
+#: separator/telegram/tasks.py:263
+msgid "Giveaway"
+msgstr "Розыгрыш"
 
-msgid "Position"
-msgstr "Позиция"
+#: separator/telegram/tasks.py:268
+#: separator/telegram/tests/test_telegram.py:305
+msgid "Story"
+msgstr "История"
 
-msgid "Amount"
-msgstr "Сумма"
+#: separator/telegram/tasks.py:270
+#: separator/telegram/tests/test_telegram.py:307
+msgid "Widget"
+msgstr "Виджет"
 
-msgid "Current subscription end"
-msgstr "Текущая дата окончания подписки"
+#: separator/telegram/tasks.py:273
+#: separator/telegram/tests/test_telegram.py:306
+msgid "Gift"
+msgstr "Подарок"
 
-msgid "Planned renewal date"
-msgstr "Плановая дата продления"
+#: separator/telegram/tasks.py:278
+#: separator/telegram/tests/test_telegram.py:294
+msgid "Paid media"
+msgstr "Платный контент"
 
-msgid "Save"
-msgstr "Сохранить"
+#: separator/telegram/tasks.py:288
+msgid "File is larger than 20 MB and cannot be received"
+msgstr "Файл больше 20 МБ и не может быть получен"
 
-msgid "Remove"
-msgstr "Удалить"
+#: separator/telegram/tasks.py:295
+msgid "File cannot be received"
+msgstr "Файл не может быть получен"
 
-msgid "No invoice positions."
-msgstr "В счёте нет позиций."
+#: separator/telegram/tasks.py:349
+msgid "Edited"
+msgstr "Изменено"
 
-msgid "Invoice total"
-msgstr "Итого по счёту"
+#: separator/telegram/tasks.py:355
+msgid "From Telegram"
+msgstr "Из Telegram"
 
-msgid "Save amount"
-msgstr "Сохранить сумму"
+#: separator/telegram/tasks.py:364
+msgid "Unsupported message type"
+msgstr "Неподдерживаемый тип сообщения"
 
-msgid "Confirm payment"
-msgstr "Подтвердить оплату"
+#: separator/telegram/views.py:42
+#, python-format
+msgid "Bot is not connected: %(error)s"
+msgstr "Бот не подключён: %(error)s"
 
-msgid "Create now"
-msgstr "Создать сейчас"
+#: separator/telegram/views.py:44
+#, python-format
+msgid "Bot @%(bot)s is connected."
+msgstr "Бот @%(bot)s подключён."
 
-msgid "Stop scheduler"
-msgstr "Остановить планировщик"
+#: separator/telegram/views.py:52
+#, python-format
+msgid "Bot creation is unavailable: %(error)s"
+msgstr "Создание бота недоступно: %(error)s"
 
-msgid "Resume scheduler"
-msgstr "Возобновить планировщик"
+#: separator/telegram/views.py:78
+msgid "This bot is connected by another user"
+msgstr "Этот бот подключён другим пользователем"
 
-msgid "Scheduler settings"
-msgstr "Настройки планировщика"
+#: separator/templates/account/_messenger_code.html:8
+msgid "Step 1. Send the code from a messenger"
+msgstr "Шаг 1. Отправьте код из мессенджера"
 
-msgid "Save settings"
-msgstr "Сохранить настройки"
+#: separator/templates/account/_messenger_code.html:16
+msgid "Scan with the phone camera"
+msgstr "Отсканируйте камерой телефона"
 
-msgid "Next invoice date"
-msgstr "Дата следующего счёта"
+#: separator/templates/account/_messenger_code.html:21
+msgid "Open WhatsApp"
+msgstr "Открыть WhatsApp"
 
-msgid "Not scheduled yet"
-msgstr "Пока не запланировано"
+#: separator/templates/account/_messenger_code.html:22
+msgid "Open WhatsApp Web"
+msgstr "Открыть WhatsApp Web"
 
-msgid "Save connections"
-msgstr "Сохранить подключения"
+#: separator/templates/account/_messenger_code.html:24
+msgid "Open Telegram"
+msgstr "Открыть Telegram"
 
-msgid "Created invoices"
-msgstr "Созданные счета"
+#: separator/templates/account/_messenger_code.html:25
+msgid "Open Telegram Web"
+msgstr "Открыть Telegram Web"
 
-msgid "Refresh list"
-msgstr "Обновить список"
+#: separator/templates/account/_messenger_code.html:30
+msgid "WhatsApp opens a chat with the code: press Send."
+msgstr "Откроется чат WhatsApp с готовым сообщением: нажмите «Отправить»."
 
-msgid "File"
-msgstr "Файл"
+#: separator/templates/account/_messenger_code.html:31
+msgid ""
+"Send it from the number you sign in with: it becomes your verified phone "
+"number."
+msgstr ""
+"Отправьте его с номера, с которым входите: он станет вашим подтверждённым "
+"номером телефона."
 
-msgid "Download PDF"
-msgstr "Скачать PDF"
+#: separator/templates/account/_messenger_code.html:33
+msgid "Telegram opens the bot: press Start."
+msgstr "Откроется бот в Telegram: нажмите «Запустить» (Start)."
 
-msgid "Cancel invoice"
-msgstr "Отменить счёт"
+#: separator/templates/account/_messenger_code.html:34
+msgid "Then share your phone number with the button in the bot."
+msgstr "Затем отправьте номер телефона кнопкой в боте."
 
-msgid "No invoices yet."
-msgstr "Счетов пока нет."
+#: separator/templates/account/_messenger_code.html:34
+msgid "If you are new, share your phone number with the button in the bot."
+msgstr "Если вы здесь впервые, отправьте номер телефона кнопкой в боте."
 
-msgid "Could not load connections"
-msgstr "Не удалось загрузить подключения"
+#: separator/templates/account/_messenger_code.html:44
+#, python-format
+msgid ""
+"Or send the code yourself to <a href=\"%(url)s\" target=\"_blank\" "
+"rel=\"noopener\">%(name)s</a>."
+msgstr ""
+"Или отправьте код вручную: <a href=\"%(url)s\" target=\"_blank\" "
+"rel=\"noopener\">%(name)s</a>."
 
-msgid "Create scheduler"
-msgstr "Создать планировщик"
+#: separator/templates/account/_messenger_code.html:49
+msgid "Code to send:"
+msgstr "Код для отправки:"
 
-msgid "Published"
-msgstr "опубликовано"
+#: separator/templates/account/_messenger_code.html:51
+#: separator/templates/waba/_meta_table.html:5
+msgid "Copied"
+msgstr "Скопировано"
 
-msgid "App:"
-msgstr "Приложение"
+#: separator/templates/account/_messenger_code.html:51
+#: separator/templates/olx/adverts.html:87
+#: separator/templates/waba/partner.html:18
+#: separator/templates/waba/phone.html:518
+#: separator/templates/waba/phone.html:578
+#: separator/templates/waba/phone.html:579
+msgid "Copy"
+msgstr "Копировать"
 
-msgid "All"
-msgstr "Все"
+#: separator/templates/account/_messenger_code.html:55
+msgid "Another messenger:"
+msgstr "Другой мессенджер:"
 
-msgid "Trial"
-msgstr "Пробный"
+#: separator/templates/account/_messenger_code.html:64
+#, python-format
+msgid "Step 2. Enter the code from %(channel)s"
+msgstr "Шаг 2. Введите код из %(channel)s"
 
-msgid "Self-hosted"
-msgstr "На собственном сервере"
+#: separator/templates/account/_messenger_code.html:64
+msgid "Step 2. Enter the 6-digit code from the reply"
+msgstr "Шаг 2. Введите 6-значный код из ответа"
 
-msgid "Price"
-msgstr "Цена"
+#: separator/templates/account/_messenger_code.html:75
+#: separator/templates/account/messenger_login.html:4
+#: separator/templates/amo/widget_connect.html:244
+#: separator/templates/amo/widget_connect.html:269
+#: separator/templates/amo/widget_connect.html:326
+msgid "Sign in"
+msgstr "Войти"
 
-msgid "Currency"
-msgstr "Валюта"
+#: separator/templates/account/_messenger_code.html:75
+#: separator/templates/amo/widget_connect.html:301
+#: separator/templates/bitrix/portals.html:54
+msgid "Confirm"
+msgstr "Подтвердить"
 
-msgid "Description"
-msgstr "Описание"
-
-msgid "No tariffs yet"
-msgstr "Тарифов пока нет"
-
-msgid "Send"
-msgstr "Отправить"
-
-msgid "Thank you, message sent"
-msgstr "Спасибо, сообщение отправлено."
-
-msgid "Connection unavailable"
-msgstr "Подключение недоступно"
-
-msgid "Invalid connection selection."
-msgstr "Некорректный выбор подключений."
-
-msgid "Payer saved."
-msgstr "Плательщик сохранён."
-
-msgid "Add at least one connection."
-msgstr "Добавьте хотя бы одно подключение."
-
-msgid "Scheduler created."
-msgstr "Планировщик создан."
-
-msgid "Scheduler saved."
-msgstr "Планировщик сохранён."
-
-msgid "Connections saved."
-msgstr "Подключения сохранены."
-
-msgid "Add a connection before creating an invoice."
-msgstr "Добавьте подключение перед созданием счёта."
-
-msgid "Invoice settings and an HTML template are required."
-msgstr "Требуются настройки счетов и HTML-шаблон."
-
-msgid "Could not schedule invoice creation."
-msgstr "Не удалось запланировать создание счёта."
-
-msgid "Invoice creation queued."
-msgstr "Создание счёта поставлено в очередь."
-
-msgid "Scheduler stopped."
-msgstr "Планировщик остановлен."
-
-msgid "Add a connection before activating the scheduler."
-msgstr "Добавьте подключение перед запуском планировщика."
-
-msgid "A connection belongs to another active scheduler."
-msgstr "Подключение входит в другой активный планировщик."
-
-msgid "Scheduler resumed."
-msgstr "Планировщик возобновлён."
-
-msgid "Invoice cancelled."
-msgstr "Счёт отменён."
-
-msgid "Only an issued invoice can be cancelled."
-msgstr "Отменить можно только выставленный счёт."
-
-msgid "The invoice file is not ready yet. Please try again later."
-msgstr "Файл счёта ещё не готов. Повторите попытку позже."
-
+#: separator/templates/account/login.html:6
+#: separator/templates/account/login.html:10
+#: separator/templates/account/login.html:40
+#: separator/templates/allauth/layouts/entrance.html:13
+#: separator/templates/includes/menu.html:34
 msgid "Sign In"
 msgstr "Войти"
 
+#: separator/templates/account/login.html:20
 #, python-format
 msgid ""
 "If you have not created an account yet, then please %(link)ssign "
@@ -831,31 +1072,473 @@ msgstr ""
 "Если у вас еще нет аккаунта, пожалуйста, сначала "
 "%(link)sзарегистрируйтесь%(end_link)s."
 
+#: separator/templates/account/login.html:27
+#: separator/templates/amo/widget_connect.html:227
+msgid "Choose how to sign in:"
+msgstr "Выберите способ входа:"
+
+#: separator/templates/account/login.html:45
+#: separator/templates/amo/widget_connect.html:251
+#: separator/templates/amo/widget_connect.html:283
+msgid "Other ways to sign in"
+msgstr "Другие способы входа"
+
+#: separator/templates/account/login.html:55
 msgid "Sign in with a passkey"
 msgstr "Войти с помощью ключа"
 
+#: separator/templates/account/login.html:60
 msgid "Send me a sign-in code"
 msgstr "Отправить мне код входа"
 
+#: separator/templates/account/messenger_login.html:4
+#: separator/templates/account/messenger_login.html:13
+msgid "Link Telegram"
+msgstr "Привязать Telegram"
+
+#: separator/templates/account/messenger_login.html:4
+#: separator/templates/account/messenger_login.html:13
+msgid "Verify phone number"
+msgstr "Подтвердить номер телефона"
+
+#: separator/templates/account/messenger_login.html:13
+#: separator/templates/amo/widget_connect.html:247
+msgid "Sign in with a messenger"
+msgstr "Войти через мессенджер"
+
+#: separator/templates/account/signup.html:5
 msgid "Signup"
 msgstr "Регистрация"
 
+#: separator/templates/account/signup.html:9
+#: separator/templates/account/signup.html:41
 msgid "Sign Up"
 msgstr "Зарегистрироваться"
 
+#: separator/templates/account/signup.html:18
 #, python-format
 msgid "Already have an account? Then please %(link)ssign in%(end_link)s."
 msgstr "Уже есть аккаунт? Тогда %(link)sвойдите%(end_link)s."
 
+#: separator/templates/account/signup.html:25
+#: separator/templates/amo/widget_connect.html:240
+msgid "Choose how to sign up:"
+msgstr "Выберите способ регистрации:"
+
+#: separator/templates/account/signup.html:46
+#: separator/templates/amo/widget_connect.html:335
+msgid "Other ways to sign up"
+msgstr "Другие способы регистрации"
+
+#: separator/templates/account/signup.html:53
 msgid "Sign up using a passkey"
 msgstr "Зарегистрироваться с помощью ключа"
 
+#: separator/templates/admin/amo/api_console.html:20
+msgid "Home"
+msgstr "Главная"
+
+#: separator/templates/amo/_route_settings.html:13
+msgid "Who receives calls"
+msgstr "Кто принимает звонки"
+
+#: separator/templates/amo/_route_settings.html:15
+msgid "All operators online"
+msgstr "Все операторы в сети"
+
+#: separator/templates/amo/_route_settings.html:16
+msgid "Responsible user first, then everyone"
+msgstr "Сначала ответственный, затем все"
+
+#: separator/templates/amo/_route_settings.html:18
+msgid "Seconds before calling everyone"
+msgstr "Секунд до звонка всем"
+
+#: separator/templates/amo/_route_settings.html:24
+msgid "Record calls"
+msgstr "Записывать звонки"
+
+#: separator/templates/amo/_route_settings.html:26
+msgid "Call from an unknown number"
+msgstr "Звонок с неизвестного номера"
+
+#: separator/templates/amo/_route_settings.html:28
+msgid "Do nothing"
+msgstr "Ничего не делать"
+
+#: separator/templates/amo/_route_settings.html:29
+msgid "Create a contact"
+msgstr "Создать контакт"
+
+#: separator/templates/amo/_route_settings.html:30
+msgid "Incoming lead in Unsorted (outgoing calls: contact)"
+msgstr "Входящая заявка в «Неразобранном» (исходящие звонки: контакт)"
+
+#: separator/templates/amo/_route_settings.html:32
+#: separator/templates/amo/account_detail.html:28
+#: separator/templates/amo/widget_connect.html:80
+#: separator/templates/amo/widget_connect.html:123
+#: separator/templates/amo/widget_connect.html:168
+#: separator/templates/amo/widget_connect.html:193
+#: separator/templates/asterx/edit.html:59
+#: separator/templates/asterx/settings.html:100
+#: separator/templates/bitbot/connector_edit.html:14
+#: separator/templates/bitbot/edit.html:17
+#: separator/templates/bitbot/messengers.html:59
+#: separator/templates/bitrix/portal_detail.html:148
+#: separator/templates/knot/crm_amo.html:20
+#: separator/templates/olx/adverts.html:61
+#: separator/templates/waba/interactive_form.html:156
+#: separator/templates/waba/partner_edit.html:38
+#: separator/templates/waba/phone.html:162
+#: separator/templates/waba/phone.html:411
+msgid "Save"
+msgstr "Сохранить"
+
+#: separator/templates/amo/account_detail.html:9
+#: separator/templates/amo/installations.html:4
+#: separator/templates/amo/installations.html:9
+msgid "Your amoCRM"
+msgstr "Ваш amoCRM"
+
+#: separator/templates/amo/account_detail.html:12
+#: separator/templates/amo/installations.html:25
+#: separator/templates/asterx/list.html:32
+msgid "Disconnected"
+msgstr "Не подключён"
+
+#: separator/templates/amo/account_detail.html:14
+msgid "Application"
+msgstr "Приложение"
+
+#: separator/templates/amo/account_detail.html:15
+msgid "Access token valid until"
+msgstr "Токен доступа действителен до"
+
+#: separator/templates/amo/account_detail.html:17
+#: separator/templates/amo/widget_connect.html:55
+#: separator/templates/amo/widget_connect.html:94
+#: separator/templates/waba/phone.html:38
+msgid "Messages"
+msgstr "Сообщения"
+
+#: separator/templates/amo/account_detail.html:21
+#: separator/templates/amo/widget_connect.html:178
+msgid "Default number"
+msgstr "Номер по умолчанию"
+
+#: separator/templates/amo/account_detail.html:30
+#: separator/templates/amo/widget_connect.html:202
+msgid ""
+"A manager message sent in amoCRM through a source of no number goes out from "
+"this number."
+msgstr ""
+"Сообщение менеджера, отправленное в amoCRM через источник без номера, уходит "
+"с этого номера."
+
+#: separator/templates/amo/account_detail.html:32
+msgid "No numbers send messages to this account yet."
+msgstr "Пока ни один номер не отправляет сообщения в этот аккаунт."
+
+#: separator/templates/amo/account_detail.html:35
+#: separator/templates/amo/installations.html:16
+msgid "WhatsApp numbers"
+msgstr "Номера WhatsApp"
+
+#: separator/templates/amo/account_detail.html:46
+msgid ""
+"No WhatsApp numbers send calls to this account yet. Connect a number in the "
+"application window in amoCRM or on the number page."
+msgstr ""
+"Пока ни один номер WhatsApp не передаёт звонки в этот аккаунт. Подключите "
+"номер в окне приложения в amoCRM или на странице номера."
+
+#: separator/templates/amo/confirm.html:4
+#: separator/templates/amo/confirm.html:9
+#: separator/templates/knot/crm_amo.html:26
+msgid "Connect amoCRM"
+msgstr "Подключить amoCRM"
+
+#: separator/templates/amo/confirm.html:10
+#, python-format
+msgid ""
+"Link amoCRM account <strong>%(domain)s</strong> to the separator.biz account "
+"<strong>%(email)s</strong>?"
+msgstr ""
+"Привязать аккаунт amoCRM <strong>%(domain)s</strong> к аккаунту "
+"separator.biz <strong>%(email)s</strong>?"
+
+#: separator/templates/amo/confirm.html:11
+msgid ""
+"Its users will see your WhatsApp numbers in the widget and can route their "
+"messages and calls to this amoCRM account. If you did not request it, close "
+"this page."
+msgstr ""
+"Его пользователи увидят ваши номера WhatsApp в виджете и смогут направлять "
+"сообщения и звонки этих номеров в этот аккаунт amoCRM. Если вы этого не "
+"запрашивали, закройте страницу."
+
+#: separator/templates/amo/confirm.html:15
+#: separator/templates/amo/installations.html:57
+#: separator/templates/bitrix/placements/setting_connector.html:37
+#: separator/templates/knot/crm_bitrix.html:43
+#: separator/templates/olx/accounts.html:43
+#: separator/templates/telegram/bots.html:50
+#: separator/templates/twenty/accounts.html:49
+#: separator/templates/waba/phone.html:341
+#: separator/templates/waweb/wa_sessions.html:38
+msgid "Connect"
+msgstr "Подключить"
+
+#: separator/templates/amo/email/connect_message.txt:1
+#, python-format
+msgid "To link amoCRM account %(domain)s to separator.biz, open this link:"
+msgstr ""
+"Чтобы привязать аккаунт amoCRM %(domain)s к separator.biz, откройте ссылку:"
+
+#: separator/templates/amo/email/connect_message.txt:5
+msgid ""
+"The link is valid for 24 hours. If you did not request it, ignore this email."
+msgstr ""
+"Ссылка действительна 24 часа. Если вы её не запрашивали, проигнорируйте это "
+"письмо."
+
+#: separator/templates/amo/email/connect_subject.txt:1
+#, python-format
+msgid "Connect amoCRM %(domain)s to separator.biz"
+msgstr "Подключение amoCRM %(domain)s к separator.biz"
+
+#: separator/templates/amo/installations.html:14
+#: separator/templates/amo/widget_connect.html:55
+msgid "Account"
+msgstr "Аккаунт"
+
+#: separator/templates/amo/installations.html:15
+#: separator/templates/bitrix/portals.html:11
+msgid "Application (status)"
+msgstr "Приложение (статус)"
+
+#: separator/templates/amo/installations.html:39
+msgid "No amoCRM accounts found."
+msgstr "Аккаунты amoCRM не найдены."
+
+#: separator/templates/amo/installations.html:41
+msgid "Choose application"
+msgstr "Выберите приложение"
+
+#: separator/templates/amo/installations.html:61
+msgid "No amoCRM applications are available on this site."
+msgstr "На этом сайте нет доступных приложений amoCRM."
+
+#: separator/templates/amo/installations.html:64
+msgid ""
+"Or install from amoMarket: in amoCRM open amoMarket, find the application, "
+"click Install, then enter your email in the application window and open the "
+"link from the email."
+msgstr ""
+"Или установите из amoМаркета: в amoCRM откройте amoМаркет, найдите "
+"приложение, нажмите «Установить», затем введите email в окне приложения и "
+"откройте ссылку из письма."
+
+#: separator/templates/amo/widget_connect.html:22
+msgid "The session has expired. Close and reopen the application window."
+msgstr "Сессия истекла. Закройте и снова откройте окно приложения."
+
+#: separator/templates/amo/widget_connect.html:25
+#, python-format
+msgid "Linked to %(email)s"
+msgstr "Привязан к %(email)s"
+
+#: separator/templates/amo/widget_connect.html:29
+msgid "Cabinet"
+msgstr "Кабинет"
+
+#: separator/templates/amo/widget_connect.html:34
+msgid "Sign out"
+msgstr "Выйти"
+
+#: separator/templates/amo/widget_connect.html:45
+#, python-format
+msgid "Calls go to %(domain)s"
+msgstr "Звонки поступают в %(domain)s"
+
+#: separator/templates/amo/widget_connect.html:48
+msgid ""
+"Calls of this number do not go to amoCRM yet. Connect it in the list of "
+"numbers first."
+msgstr ""
+"Звонки этого номера пока не поступают в amoCRM. Сначала подключите его в "
+"списке номеров."
+
+#: separator/templates/amo/widget_connect.html:51
+msgid "OLX accounts"
+msgstr "OLX аккаунты"
+
+#: separator/templates/amo/widget_connect.html:55
+#: separator/templates/amo/widget_connect.html:142
+#: separator/templates/twenty/accounts.html:18
+msgid "Subscription until"
+msgstr "Подписка до"
+
+#: separator/templates/amo/widget_connect.html:67
+#: separator/templates/amo/widget_connect.html:111
+#: separator/templates/amo/widget_connect.html:154
+#: separator/templates/knot/crm_amo.html:15
+#: separator/templates/waba/list.html:29
+#: separator/templates/waba/phone.html:462
+msgid "Disabled"
+msgstr "Отключено"
+
+#: separator/templates/amo/widget_connect.html:89
+msgid "You don't have OLX accounts yet."
+msgstr "У вас пока нет OLX аккаунтов."
+
+#: separator/templates/amo/widget_connect.html:102
+#: separator/templates/amo/widget_connect.html:142
+#: separator/templates/waba/list.html:15
+#: separator/templates/waweb/wa_sessions.html:14
+msgid "Number"
+msgstr "Номер"
+
+#: separator/templates/amo/widget_connect.html:102
+msgid "Calls paid until"
+msgstr "Подписка до"
+
+#: separator/templates/amo/widget_connect.html:102
+#: separator/templates/amo/widget_connect.html:142
+#: separator/templates/waba/phone.html:476
+msgid "amoCRM account"
+msgstr "Аккаунт amoCRM"
+
+#: separator/templates/amo/widget_connect.html:131
+#: separator/templates/amo/widget_connect.html:205
+msgid "You don't have WhatsApp Cloud numbers yet."
+msgstr "У вас пока нет номеров WhatsApp Cloud."
+
+#: separator/templates/amo/widget_connect.html:135
+#: separator/templates/amo/widget_connect.html:209
+#: separator/templates/bitrix/placements/setting_connector.html:41
+#: separator/templates/bitrix/placements/setting_connector.html:43
+#: separator/templates/bitrix/placements/waba.html:41
+#: separator/templates/bitrix/placements/waba.html:47
+#: separator/templates/waba/list.html:60
+#: separator/templates/waweb/wa_sessions.html:55
+msgid "Add number"
+msgstr "Добавить номер"
+
+#: separator/templates/amo/widget_connect.html:215
+msgid "Check your email"
+msgstr "Проверьте почту"
+
+#: separator/templates/amo/widget_connect.html:216
+#, python-format
+msgid ""
+"We sent a link to %(email)s. Open it to finish connecting %(domain)s to "
+"separator.biz."
+msgstr ""
+"Мы отправили ссылку на %(email)s. Откройте её, чтобы завершить подключение "
+"%(domain)s к separator.biz."
+
+#: separator/templates/amo/widget_connect.html:217
+msgid "Waiting for confirmation…"
+msgstr "Ожидаем подтверждения…"
+
+#: separator/templates/amo/widget_connect.html:222
+msgid "Send again"
+msgstr "Отправить снова"
+
+#: separator/templates/amo/widget_connect.html:225
+#: separator/templates/amo/widget_connect.html:254
+msgid "Sign in to separator.biz"
+msgstr "Вход в separator.biz"
+
+#: separator/templates/amo/widget_connect.html:235
+#: separator/templates/amo/widget_connect.html:278
+msgid "No account yet?"
+msgstr "Нет аккаунта?"
+
+#: separator/templates/amo/widget_connect.html:235
+#: separator/templates/amo/widget_connect.html:278
+#: separator/templates/amo/widget_connect.html:322
+msgid "Sign up"
+msgstr "Регистрация"
+
+#: separator/templates/amo/widget_connect.html:238
+#: separator/templates/amo/widget_connect.html:308
+msgid "Connect to separator.biz"
+msgstr "Подключить к separator.biz"
+
+#: separator/templates/amo/widget_connect.html:244
+#: separator/templates/amo/widget_connect.html:326
+msgid "Already have an account?"
+msgstr "Уже есть аккаунт?"
+
+#: separator/templates/amo/widget_connect.html:265
+#: separator/templates/users/_actions.html:7
+#: separator/templates/users/_actions.html:9
+#: separator/templates/waba/phone.html:554
+msgid "Password"
+msgstr "Пароль"
+
+#: separator/templates/amo/widget_connect.html:271
+msgid "Forgot password?"
+msgstr "Забыли пароль?"
+
+#: separator/templates/amo/widget_connect.html:287
+msgid "Two-factor authentication"
+msgstr "Двухфакторная аутентификация"
+
+#: separator/templates/amo/widget_connect.html:288
+msgid "Enter the code from your authenticator app or a recovery code."
+msgstr "Введите код из приложения-аутентификатора или код восстановления."
+
+#: separator/templates/amo/widget_connect.html:297
+#: separator/templates/bitrix/portal_detail.html:110
+msgid "Code"
+msgstr "Код"
+
+#: separator/templates/amo/widget_connect.html:305
+#: separator/templates/asterx/settings.html:101
+#: separator/templates/bitbot/connector_edit.html:15
+#: separator/templates/bitbot/edit.html:18
+#: separator/templates/knot/channel_detail.html:41
+#: separator/templates/olx/adverts.html:16
+#: separator/templates/telegram/bot_detail.html:74
+#: separator/templates/waba/account.html:80
+#: separator/templates/waba/broadcast_detail.html:107
+#: separator/templates/waba/interactive_form.html:157
+#: separator/templates/waba/partner_edit.html:39
+#: separator/templates/waba/phone.html:846
+#: separator/templates/waweb/qr_code.html:11
+#: separator/templates/waweb/send_message.html:16
+msgid "Back"
+msgstr "Назад"
+
+#: separator/templates/amo/widget_connect.html:309
+msgid ""
+"Enter your email and phone: we will send a link that creates or opens your "
+"separator.biz account and links this amoCRM account to it."
+msgstr ""
+"Введите email и телефон: мы отправим ссылку, которая создаст или откроет ваш "
+"аккаунт separator.biz и привяжет к нему этот аккаунт amoCRM."
+
+#: separator/templates/amo/widget_connect.html:318
+#: separator/templates/waba/account.html:23
+#: separator/templates/waba/broadcast_detail.html:10
+#: separator/templates/waba/phone.html:8
+#: separator/templates/waba/phone.html:213
+msgid "Phone"
+msgstr "Телефон"
+
+#: separator/templates/asterx/disabled.html:7
 msgid "Service Disabled"
 msgstr "Сервис отключен"
 
+#: separator/templates/asterx/disabled.html:9
 msgid "The AsterX service is currently disabled."
 msgstr "Сервис AsterX в данный момент отключен."
 
+#: separator/templates/asterx/disabled.html:13
 msgid ""
 "To enable it, please set ASTERX_SERVER=True in your .env file and ensure the "
 "service is running."
@@ -863,201 +1546,401 @@ msgstr ""
 "Чтобы включить его, установите ASTERX_SERVER=True в вашем .env файле и "
 "убедитесь, что сервис запущен."
 
-msgid "If you are using Docker, make sure the 'asterx' container is running."
-msgstr "Если вы используете Docker, убедитесь, что контейнер 'asterx' запущен."
-
+#: separator/templates/asterx/disabled.html:15
 msgid "If you are running on the host, ensure the systemd service is active:"
 msgstr "Если вы запускаете на хосте, убедитесь, что служба systemd активна:"
 
+#: separator/templates/asterx/edit.html:3
 msgid "Edit AsterX Server"
 msgstr "Редактировать сервер AsterX"
 
+#: separator/templates/asterx/edit.html:6
 msgid "Edit server"
 msgstr "Редактировать"
 
+#: separator/templates/asterx/edit.html:9
+#: separator/templates/asterx/list.html:14
+#: separator/templates/bitbot/connectors_list.html:14
+#: separator/templates/bitbot/list.html:29
+#: separator/templates/waba/phone.html:212
 msgid "ID"
 msgstr "ID"
 
+#: separator/templates/asterx/edit.html:10
 msgid "Asterisk"
 msgstr "Asterisk"
 
+#: separator/templates/asterx/edit.html:11
 msgid "System"
 msgstr "Система"
 
+#: separator/templates/asterx/edit.html:12
+#: separator/templates/asterx/list.html:15
+#: separator/templates/bitbot/list.html:30
+#: separator/templates/knot/crm_amo.html:3
+#: separator/templates/knot/crm_bitrix.html:6
+#: separator/templates/waba/phone.html:302
+#: separator/templates/waba/phone.html:438
 msgid "Expiry Date"
 msgstr "Срок действия"
 
+#: separator/templates/asterx/edit.html:16
+#: separator/templates/knot/crm_amo.html:5
+#: separator/templates/knot/crm_bitrix.html:26
+#: separator/templates/twenty/accounts.html:30
+#: separator/templates/waba/phone.html:322
+#: separator/templates/waba/phone.html:440
 msgid "Not Set"
 msgstr "Не задано"
 
+#: separator/templates/asterx/edit.html:23
 msgid "Installed"
 msgstr "Установлен"
 
+#: separator/templates/asterx/edit.html:31
+#: separator/templates/knot/channel_detail.html:20
+#: separator/templates/waba/phone.html:284
 msgid "Bitrix"
 msgstr "Битрикс24"
 
+#: separator/templates/asterx/edit.html:34
 msgid "Contexts"
 msgstr "Контексты"
 
+#: separator/templates/asterx/edit.html:38
+#: separator/templates/asterx/settings.html:140
+#: separator/templates/bitbot/connector_edit.html:17
+#: separator/templates/bitbot/edit.html:55
+#: separator/templates/bitrix/portal_detail.html:39
+#: separator/templates/olx/adverts.html:92
+#: separator/templates/waba/interactive_list.html:61
+#: separator/templates/waba/partner_edit.html:46
+#: separator/templates/waba/phone.html:133
 msgid "Delete"
 msgstr "Удалить"
 
+#: separator/templates/asterx/edit.html:39
 msgid "Context"
 msgstr "Контекст"
 
+#: separator/templates/asterx/edit.html:40
 msgid "Endpoint (example)"
 msgstr "Учётка (пример)"
 
+#: separator/templates/asterx/edit.html:41
+#: separator/templates/bitbot/list.html:28
+#: separator/templates/waba/account.html:25
+#: separator/templates/waba/interactive_form.html:54
+#: separator/templates/waba/interactive_list.html:31
+#: separator/templates/waba/list.html:16
 msgid "Type"
 msgstr "Тип"
 
+#: separator/templates/asterx/edit.html:62
 msgid "Back to list"
 msgstr "Вернуться к списку"
 
+#: separator/templates/asterx/list.html:3
 msgid "AsterX Servers"
 msgstr "Серверы AsterX"
 
+#: separator/templates/asterx/list.html:6
 msgid "Your PBX Servers"
 msgstr "Ваши АТС"
 
-msgid "App Settings:"
-msgstr "Настройки приложения:"
+#: separator/templates/asterx/list.html:12
+#: separator/templates/bitbot/list.html:26
+#: separator/templates/bitbot/messengers.html:31
+#: separator/templates/bitrix/portal_detail.html:38
+#: separator/templates/waba/broadcast.html:72
+#: separator/templates/waba/interactive_form.html:47
+#: separator/templates/waba/interactive_list.html:29
+#: separator/templates/waba/partner.html:35
+#: separator/templates/waba/partner.html:63
+#: separator/templates/waba/partner_edit.html:19
+#: separator/templates/waba/phone.html:127
+msgid "Name"
+msgstr "Название"
 
-msgid "Default Usuer ID"
-msgstr "ID пользователя по умолчанию"
+#: separator/templates/asterx/list.html:13
+#: separator/templates/bitrix/placements/waba.html:220
+#: separator/templates/bitrix/portal_detail.html:71
+#: separator/templates/olx/adverts.html:25
+#: separator/templates/telegram/bot_detail.html:52
+#: separator/templates/waba/broadcast.html:76
+#: separator/templates/waba/broadcast_detail.html:18
+#: separator/templates/waba/broadcast_detail.html:57
+#: separator/templates/waba/phone.html:94
+#: separator/templates/waba/phone.html:188
+#: separator/templates/waba/phone.html:436
+#: separator/templates/waba/phone.html:623
+#: separator/templates/waweb/wa_sessions.html:15 separator/waweb/views.py:74
+msgid "Status"
+msgstr "Статус"
 
-msgid "Show Card"
-msgstr "Показывать карточку"
-
-msgid "CRM Create"
-msgstr "Создавать сделку (лид)"
-
-msgid "Forwarding to manager"
-msgstr "Соединять с менеджером"
-
-msgid "Send VoiceMail"
-msgstr "Отправлять голосовую почту"
-
-msgid "Timeout"
-msgstr "Время ожидания ответа (сек)"
-
-msgid "Call client first"
-msgstr "Звонить сначала клиенту"
-
+#: separator/templates/asterx/list.html:17
 msgid "Database"
 msgstr "База данных"
 
-msgid "Disconnected"
-msgstr "Не подключён"
-
+#: separator/templates/asterx/list.html:34
 msgid "Not installed"
 msgstr "Не установлен"
 
+#: separator/templates/asterx/list.html:58
+#: separator/templates/users/user_form.html:35
 msgid "Update"
 msgstr "Обновить"
 
+#: separator/templates/asterx/list.html:66
 msgid "You have no PBX."
 msgstr "Вы не подключили АТС"
 
+#: separator/templates/asterx/list.html:70
 msgid "Add PBX"
 msgstr "Подключить АТС"
 
+#: separator/templates/asterx/settings.html:4
 msgid "Edit Settings"
 msgstr "Редактировать настройки:"
 
-msgid "Back"
-msgstr "Назад"
+#: separator/templates/asterx/settings.html:9
+msgid "App Settings:"
+msgstr "Настройки приложения:"
 
+#: separator/templates/asterx/settings.html:25
+msgid "Settings"
+msgstr "Настройки"
+
+#: separator/templates/asterx/settings.html:39
+msgid "Lines"
+msgstr "Линии"
+
+#: separator/templates/asterx/settings.html:57
+msgid "Default User ID"
+msgstr "ID пользователя по умолчанию"
+
+#: separator/templates/asterx/settings.html:62
+msgid "Show Card"
+msgstr "Показывать карточку"
+
+#: separator/templates/asterx/settings.html:71
+msgid "CRM Create"
+msgstr "Создавать сделку (лид)"
+
+#: separator/templates/asterx/settings.html:76
+msgid "Forwarding to manager"
+msgstr "Соединять с менеджером"
+
+#: separator/templates/asterx/settings.html:81
+msgid "Send VoiceMail"
+msgstr "Отправлять голосовую почту"
+
+#: separator/templates/asterx/settings.html:86
+msgid "Timeout"
+msgstr "Время ожидания ответа (сек)"
+
+#: separator/templates/asterx/settings.html:91
+msgid "Call client first"
+msgstr "Звонить сначала клиенту"
+
+#: separator/templates/asterx/settings.html:116
+msgid "Get Lines"
+msgstr "Получить линии"
+
+#: separator/templates/asterx/settings.html:142
+msgid "No external lines found."
+msgstr "Внешние линии не найдены."
+
+#: separator/templates/base.html:68
+#, python-format
+msgid ""
+"Your phone number is not verified. <a href=\"%(profile_url)s\">Verify it in "
+"your profile</a>."
+msgstr ""
+"Ваш номер телефона не подтверждён. <a href=\"%(profile_url)s\">Подтвердите "
+"его в профиле</a>."
+
+#: separator/templates/base.html:70
+#, python-format
+msgid ""
+"Add and verify your phone number <a href=\"%(profile_url)s\">in your "
+"profile</a>."
+msgstr ""
+"Добавьте и подтвердите номер телефона <a href=\"%(profile_url)s\">в профиле</"
+"a>."
+
+#: separator/templates/bitbot/connector_edit.html:5
+#: separator/templates/bitbot/edit.html:5
+#: separator/templates/olx/adverts.html:94
+#: separator/templates/waba/interactive_list.html:60
+msgid "Edit"
+msgstr "Редактировать"
+
+#: separator/templates/bitbot/connector_edit.html:5
+#: separator/templates/bitbot/edit.html:5
+#: separator/templates/waba/partner.html:54
 msgid "Create"
 msgstr "Создать"
 
+#: separator/templates/bitbot/connectors_list.html:5
 msgid "Your Connectors"
 msgstr "Коннекторы"
 
+#: separator/templates/bitbot/connectors_list.html:7
+#: separator/templates/bitbot/list.html:8
+#: separator/templates/waba/interactive_list.html:22
 msgid "Add"
 msgstr "Добавить"
 
+#: separator/templates/bitbot/connectors_list.html:8
+#: separator/templates/bitbot/messengers.html:8
 msgid "Chat Bots"
 msgstr "Чат боты"
 
+#: separator/templates/bitbot/connectors_list.html:9
+#: separator/templates/bitbot/list.html:10
+#: separator/templates/bitbot/messengers.html:5
+msgid "Messengers"
+msgstr "Мессенджеры"
+
+#: separator/templates/bitbot/connectors_list.html:15
 msgid "Provider"
 msgstr "Провайдер"
 
+#: separator/templates/bitbot/connectors_list.html:16
+#: separator/templates/bitrix/placements/templates.html:110
+#: separator/templates/waba/interactive_form.html:121
 msgid "URL"
 msgstr "URL"
 
+#: separator/templates/bitbot/connectors_list.html:27
 msgid "No connectors"
 msgstr "Нет коннекторов"
 
+#: separator/templates/bitbot/edit.html:20
 msgid "Delete bot?"
 msgstr "Удалить бота?"
 
+#: separator/templates/bitbot/edit.html:20
 msgid "Delete bot"
 msgstr "Удалить бота"
 
+#: separator/templates/bitbot/edit.html:27
 msgid "Commands"
 msgstr "Команды"
 
+#: separator/templates/bitbot/edit.html:31
 msgid "Command"
 msgstr "Команда"
 
+#: separator/templates/bitbot/edit.html:32
 msgid "Common"
 msgstr "Общая"
 
+#: separator/templates/bitbot/edit.html:33
 msgid "Hidden"
 msgstr "Скрытая"
 
+#: separator/templates/bitbot/edit.html:34
 msgid "Extranet"
 msgstr "Экстранет"
 
+#: separator/templates/bitbot/edit.html:35
+#: separator/templates/bitbot/edit.html:76
 msgid "Translations"
 msgstr "Переводы"
 
+#: separator/templates/bitbot/edit.html:49
 msgid "No translations"
 msgstr "Нет переводов"
 
+#: separator/templates/bitbot/edit.html:52
 msgid "Delete this command?"
 msgstr "Удалить эту команду?"
 
+#: separator/templates/bitbot/edit.html:60
 msgid "No commands yet"
 msgstr "Комманды не найдеры"
 
+#: separator/templates/bitbot/edit.html:65
+#: separator/templates/bitbot/edit.html:102
 msgid "Add command"
 msgstr "Добавить команду"
 
+#: separator/templates/bitbot/edit.html:77
 msgid "Add translation"
 msgstr "Добавить перевод"
 
+#: separator/templates/bitbot/edit.html:83
+#: separator/templates/includes/language_switcher.html:4
+#: separator/templates/includes/menu.html:45
+#: separator/templates/includes/menu.html:57
+#: separator/templates/waba/phone.html:130
 msgid "Language"
 msgstr "Язык"
 
+#: separator/templates/bitbot/edit.html:85
 msgid "Params"
 msgstr "Параметры"
 
+#: separator/templates/bitbot/list.html:5
 msgid "Your BitBots"
 msgstr "Ваши BitBot'ы"
 
+#: separator/templates/bitbot/list.html:9
+#: separator/templates/bitbot/messengers.html:9
 msgid "Connectors"
 msgstr "Коннекторы"
 
+#: separator/templates/bitbot/list.html:14
 msgid "All Portals"
 msgstr "Все порталы"
 
+#: separator/templates/bitbot/list.html:19
+#: separator/templates/bitbot/messengers.html:17
+#: separator/templates/bitrix/placements/waba.html:162
+#: separator/templates/bitrix/placements/waba.html:227
 msgid "Apply"
 msgstr "Применить"
 
+#: separator/templates/bitbot/list.html:27
+#: separator/templates/bitrix/portal_detail.html:37
 msgid "Connector"
 msgstr "Коннектор"
 
+#: separator/templates/bitbot/list.html:45
 msgid "No bots"
 msgstr "Нет ботов"
 
+#: separator/templates/bitbot/messengers.html:30
+msgid "Icon"
+msgstr "Иконка"
+
+#: separator/templates/bitbot/messengers.html:32
+msgid "Service"
+msgstr "Сервис"
+
+#: separator/templates/bitbot/messengers.html:47
+msgid "No icon. Set it in the admin panel."
+msgstr "Нет иконки. Задайте её в панели администратора."
+
+#: separator/templates/bitbot/messengers.html:54
+msgid "No available connectors"
+msgstr "Нет доступных коннекторов"
+
+#: separator/templates/bitbot/messengers.html:63
+msgid "No portals with BitBot where you are an administrator."
+msgstr "Нет порталов с BitBot, где вы администратор."
+
+#: separator/templates/bitrix/cookie_test.html:13
 msgid "Enable third-party cookies for this app to work."
 msgstr "Включите сторонние cookie-файлы для работы приложения."
 
+#: separator/templates/bitrix/cookie_test.html:15
 msgid "Chrome:"
 msgstr "Chrome:"
 
+#: separator/templates/bitrix/cookie_test.html:15
 msgid ""
 "Settings → Privacy & Security → Third-party cookies → Allow third-party "
 "cookies."
@@ -1065,999 +1948,2169 @@ msgstr ""
 "Настройки → Конфиденциальность и безопасность → Сторонние файлы cookie → "
 "Разрешить сторонние файлы cookie."
 
+#: separator/templates/bitrix/cookie_test.html:16
 msgid "Safari:"
 msgstr "Safari:"
 
+#: separator/templates/bitrix/cookie_test.html:16
 msgid "Safari → Preferences → Privacy → Uncheck 'Block all cookies'."
 msgstr ""
 "Safari → Настройки → Конфиденциальность → Снимите флажок «Блокировать все "
 "файлы cookie»"
 
+#: separator/templates/bitrix/cookie_test.html:17
 msgid "Firefox:"
 msgstr "Firefox:"
 
+#: separator/templates/bitrix/cookie_test.html:17
 msgid ""
 "Settings → Privacy & Security → Enhanced Tracking Protection → Standard."
 msgstr ""
 "Настройки → Конфиденциальность и безопасность → Улучшенная защита от "
 "отслеживания → Стандартные"
 
+#: separator/templates/bitrix/cookie_test.html:18
 msgid "Other browsers: see official help."
 msgstr "Другие браузеры: см. официальную справку."
 
+#: separator/templates/bitrix/cookie_test.html:20
 msgid "After that, open the application again from the menu."
 msgstr "После этого снова откройте приложение из меню."
 
+#: separator/templates/bitrix/cookie_test.html:21
 msgid "Or open the site in a new tab and connect there."
 msgstr "Или откройте сайт в новой вкладке и подключитесь там."
 
+#: separator/templates/bitrix/cookie_test.html:22
 msgid "Check"
 msgstr "Перепроверить"
 
+#: separator/templates/bitrix/cookie_test.html:25
 msgid "Enable JavaScript for this app to work."
 msgstr "Включите JavaScript для работы приложения."
 
+#: separator/templates/bitrix/placements/setting_connector.html:7
 msgid "Connector settings"
 msgstr "Настройки коннектора"
 
+#: separator/templates/bitrix/placements/setting_connector.html:20
 msgid "Current User"
 msgstr "Пользователь"
 
-msgid "Connect"
-msgstr "Подключить"
-
-msgid "Add number"
-msgstr "Добавить номер"
-
+#: separator/templates/bitrix/placements/setting_connector.html:45
 msgid "New OLX"
 msgstr "Новый аккаунт OLX"
 
+#: separator/templates/bitrix/placements/setting_connector.html:47
+msgid "New Telegram bot"
+msgstr "Новый Telegram-бот"
+
+#: separator/templates/bitrix/placements/setting_connector.html:64
+#: separator/templates/waba/phone.html:742
 msgid "Changing the connected line may desynchronize existing chats. Continue?"
 msgstr ""
 "Смена подключенной линии может привести к рассинхрону существующих чатов. "
 "Продолжить?"
 
+#: separator/templates/bitrix/placements/templates.html:41
 msgid "Open app in Bitrix24"
 msgstr "Открыть приложение в Битрикс24"
 
+#: separator/templates/bitrix/placements/templates.html:51
+msgid "Message"
+msgstr "Сообщение"
+
+#: separator/templates/bitrix/placements/templates.html:55
 msgid "Message type"
 msgstr "Тип сообщения"
 
+#: separator/templates/bitrix/placements/templates.html:59
+#: separator/templates/bitrix/placements/templates.html:71
+msgid "System message"
+msgstr "Системное сообщение"
+
+#: separator/templates/bitrix/placements/templates.html:76
 msgid ""
 "Some parameters of this template are not available when sending from the "
 "chat."
 msgstr "Некоторые параметры этого шаблона недоступны при отправке из чата."
 
-msgid "Body"
-msgstr "Тело"
-
-msgid "Header"
-msgstr "Заголовок"
-
-msgid "Image"
-msgstr "Изображение"
-
-msgid "Video"
-msgstr "Видео"
-
-msgid "Document"
-msgstr "Документ"
-
-msgid "GIF"
-msgstr "GIF"
-
-msgid "Adding the message to the chat..."
-msgstr "Добавляем сообщение в чат..."
-
-msgid "The message has been added to the chat. Delivery is being processed."
-msgstr "Сообщение добавлено в чат. Идёт доставка."
-
-msgid "No templates available"
-msgstr "Нет доступных шаблонов"
-
-msgid "No interactive messages available"
-msgstr "Нет доступных интерактивных сообщений"
-
-msgid "Bitrix24 is unavailable."
-msgstr "Битрикс24 недоступен."
-
-msgid "WABA Widget"
-msgstr "Виджет WABA"
-
-msgid "WhatsApp Cloud numbers were not found."
-msgstr "Номера WhatsApp Cloud не найдены."
-
-msgid "Close"
-msgstr "Закрыть"
-
-msgid "Operation"
-msgstr "Операция"
-
-msgid "Output mode"
-msgstr "Формат ответа"
-
-msgid "Business number"
-msgstr "Номер бизнеса"
-
-msgid "Client number"
-msgstr "Номер клиента"
-
-msgid "Add interactive"
-msgstr "Добавить интерактив"
-
-msgid "Select values and click Send."
-msgstr "Выберите значения и нажмите «Отправить»"
-
-msgid "Short"
-msgstr "Короткий"
-
-msgid "Raw JSON"
-msgstr "JSON"
-
-msgid "Interactive messages were not found."
-msgstr "Интерактивные сообщения не найдены."
-
-msgid "Block"
-msgstr "Заблокировать"
-
-msgid "Unblock"
-msgstr "Разблокировать"
-
-msgid "Call"
-msgstr "Звонок"
-
-msgid "user allowed calls"
-msgstr "Пользователь разрешил звонки"
-
-msgid "Sending..."
-msgstr "Отправка..."
-
-msgid "Loading..."
-msgstr "Загрузка..."
-
-msgid "Send failed"
-msgstr "Не удалось отправить"
-
-msgid "Message sent"
-msgstr "Сообщение отправлено"
-
-msgid "Choose an action for the selected user number."
-msgstr "Выберите номера и действие"
-
-msgid "blocked"
-msgstr "заблокирован"
-
-msgid "allowed"
-msgstr "разрешён"
-
-msgid "Error"
-msgstr "Ошибка"
-
-msgid "Portal Details"
-msgstr "Параметры портала"
-
-msgid "Portal"
-msgstr "Портал"
-
-msgid "App Owner"
-msgstr "Владелец приложения"
-
-msgid "Not assigned"
-msgstr "Не привязан"
-
-msgid "Line ID"
-msgstr "ID линии"
-
-msgid "Deleting a line will remove it from the portal with all chats."
-msgstr "Удаление линии приведёт к удалению её с портала со всеми чатами!"
-
-msgid "Applications"
-msgstr "Приложения"
-
-msgid "App"
-msgstr "Приложение"
-
-msgid "Owner"
-msgstr "Владелец"
-
-msgid "Features"
-msgstr "Функции"
-
-msgid "Feature"
-msgstr "Функция"
-
-msgid "Code"
-msgstr "Код"
-
-msgid "Expires At"
-msgstr "Истекает"
-
-msgid "Unlimited"
-msgstr "Без ограничений"
-
-msgid "Back to Portals"
-msgstr "Вернуться к списку"
-
-msgid "This will delete the line from the portal with all chats. Continue?"
-msgstr "Линия будет удалена с портала вместе со всеми чатами. Продолжить?"
-
-msgid "Your Bitrix24"
-msgstr "Ваши Битрикс24"
-
-msgid "Application (status)"
-msgstr "Приложение (статус)"
-
-msgid "No App Instances"
-msgstr "Нет приложений"
-
-msgid "No Bitrix24 portals found."
-msgstr "Нет доступных порталов Bitrix24."
-
-msgid "Portal linking"
-msgstr "Привязка портала"
-
-msgid "Confirm"
-msgstr "Подтвердить"
-
-msgid "Get code"
-msgstr "Получить код"
-
-msgid "My Profile"
-msgstr "Профиль"
-
-msgid "Sign Out"
-msgstr "Выйти"
-
-msgid "Your OLX accounts"
-msgstr "Ваши OLX аккаунты"
-
-msgid "Term"
-msgstr "Срок"
-
-msgid "Select line"
-msgstr "Выберите линию"
-
-msgid "line"
-msgstr "линия"
-
-msgid "Connect OLX account"
-msgstr "Подключить OLX аккаунт"
-
-msgid "Sync adverts"
-msgstr "Синхронизировать"
-
-msgid "Category"
-msgstr "Категория"
-
-msgid "Geo"
-msgstr "Гео"
-
-msgid "Pushup"
-msgstr "Поднятие"
-
-msgid "Actions"
-msgstr "Действия"
-
-msgid "every"
-msgstr "каждый"
-
-msgid "day"
-msgstr "день"
-
-msgid "Push up"
-msgstr "Поднять"
-
-msgid "Activate"
-msgstr "Активировать"
-
-msgid "Copy"
-msgstr "Копировать"
-
-msgid "No adverts yet."
-msgstr "Объявлений пока нет."
-
-msgid "Edit advert"
-msgstr "Редактировать"
-
-msgid "Copy advert"
-msgstr "Копировать"
-
-msgid "Add advert"
-msgstr "Добавить"
-
-msgid "Search category"
-msgstr "Поиск категории"
-
-msgid "Advertiser type"
-msgstr "Тип продавца"
-
-msgid "Negotiable"
-msgstr "Договорная"
-
-msgid "Contact name"
-msgstr "Имя"
-
-msgid "Contact phone"
-msgstr "Телефон"
-
-msgid "Region"
-msgstr "Область"
-
-msgid "Search region"
-msgstr "Поиск области"
-
-msgid "City"
-msgstr "Город"
-
-msgid "Search city"
-msgstr "Поиск города"
-
-msgid "District"
-msgstr "Район"
-
-msgid "Search district"
-msgstr "Поиск района"
-
-msgid "Images"
-msgstr "Изображения"
-
-msgid "Pushup interval days"
-msgstr "Период поднятия в днях"
-
-msgid "Pushup time"
-msgstr "Время поднятия"
-
-msgid "Update advert"
-msgstr "Обновить"
-
-msgid "Publish advert"
-msgstr "Опубликовать"
-
-msgid "Cancel edit"
-msgstr "Отменить"
-
-msgid "If you were not redirected,"
-msgstr "Если вы не были перенаправлены,"
-
-msgid "Click here"
-msgstr "Нажмите сюда"
-
-msgid "Return to application"
-msgstr "Вернуться в приложение"
-
-msgid "My Info"
-msgstr "Мои данные"
-
-msgid "E-Mail"
-msgstr "Электронная почта"
-
-msgid "Password"
-msgstr "Пароль"
-
-msgid "Not connected"
-msgstr "Не подключён"
-
-msgid "Belonging phone accounts"
-msgstr "Привязанные номера"
-
-msgid "Phone"
-msgstr "Телефон"
-
-msgid "Phone ID"
-msgstr "ID номера"
-
-msgid "No phones found for this WABA."
-msgstr "Нет номеров для этого аккаунта WABA"
-
-msgid "WABA account status check"
-msgstr "Проверить статус WABA"
-
-msgid "Check status"
-msgstr "Проверить статус"
-
-msgid "Error:"
-msgstr "Ошибка"
-
-msgid "Response"
-msgstr "Ответ"
-
-msgid "Broadcasts"
-msgstr "Рассылки"
-
-msgid "Send Broadcast"
-msgstr "Отправить рассылку"
-
-msgid "Add New"
-msgstr "Добавить новый"
-
-msgid "Schedule time (optional)"
-msgstr "Отложенная отправка (опционально)"
-
-msgid "Sender number"
-msgstr "Номер отправителя"
-
-msgid "Recipient Phones (one per line)"
-msgstr "Телефоны получателей (по одному в строке)"
-
-msgid "Enter recipient phone numbers, one per line"
-msgstr "Введите номера получателей, по одному в строке"
-
-msgid "Filter"
-msgstr "Фильтр"
-
+#: separator/templates/bitrix/placements/templates.html:78
+#: separator/templates/bitrix/placements/templates.html:101
+#: separator/templates/bitrix/placements/waba.html:154
+#: separator/templates/bitrix/placements/waba.html:218
+#: separator/templates/bitrix/portals.html:62
+#: separator/templates/waba/broadcast.html:55
+#: separator/templates/waba/phone.html:595
+#: separator/templates/waweb/send_message.html:13
+msgid "Send"
+msgstr "Отправить"
+
+#: separator/templates/bitrix/placements/templates.html:82
+#: separator/templates/waba/broadcast.html:73
+#: separator/templates/waba/broadcast_detail.html:36 separator/waba/forms.py:53
 msgid "Text"
 msgstr "Текст"
 
-msgid "Recipients"
-msgstr "Получатели"
-
-msgid "Delivered"
-msgstr "Доставлено"
-
-msgid "No broadcasts found."
-msgstr "Нет рассылок"
-
-msgid "Numbers"
-msgstr "Номера"
-
-msgid "Please заполните параметры шаблона."
-msgstr "Пожалуйста, заполните параметры шаблона."
-
-msgid "Broadcast details"
-msgstr "Подробности рассылки"
-
-msgid "Broadcast"
-msgstr "Рассылка"
-
-msgid "Launch time"
-msgstr "Время запуска"
-
-msgid "Stop scheduled broadcast"
-msgstr "Отменить рассылку"
-
-msgid "Search phone or wamid"
-msgstr "Посик по телефону или wamid"
-
-msgid "All statuses"
-msgstr "Все статусы"
-
-msgid "WAMID"
-msgstr "WAMID"
-
-msgid "Error JSON"
-msgstr "Ошибка"
-
-msgid "View"
-msgstr "Прсмотр"
-
-msgid "No recipients found."
-msgstr "Нет получателей"
-
-msgid "Shortcode"
-msgstr "Шорткод"
-
-msgid "Variables"
-msgstr "Переменные"
-
-msgid "Add variable"
-msgstr "Добавить переменную"
-
-msgid "Header value"
-msgstr "Значение заголовка"
-
-msgid "Footer"
-msgstr "Подвал"
-
-msgid "Buttons"
-msgstr "Кнопки"
-
-msgid "Add button"
-msgstr "Добавить кнопку"
-
-msgid "List"
-msgstr "Список"
-
-msgid "Open button text"
-msgstr "Текст кнопки открытия"
-
-msgid "Add section"
-msgstr "Добавить секцию"
-
-msgid "CTA URL"
-msgstr "CTA-ссылка"
-
-msgid "Button text"
-msgstr "Текст кнопки"
-
-msgid "Call button"
-msgstr "Кнопка звонка"
-
-msgid "TTL in minutes"
-msgstr "TTL в минутах"
-
-msgid "Payload"
-msgstr "Payload"
-
-msgid "Add row"
-msgstr "Добавить строку"
-
-msgid "Interactive messages"
-msgstr "Интерактивные сообщения"
-
-msgid "Global"
-msgstr "Глобальный"
-
-msgid "Yes"
-msgstr "Да"
-
-msgid "No"
-msgstr "Нет"
-
-msgid "Delete interactive message?"
-msgstr "Удалить интерактивное сообщение?"
-
-msgid "No interactive messages found."
-msgstr "Интерактивные сообщения не найдены."
-
-msgid "Your WhatsApp Cloud numbers"
-msgstr "Ваши номера WhatsApp Cloud"
-
-msgid "Expires in (days)"
-msgstr "Истекает в течение (дни)"
-
-msgid "CRM"
-msgstr "CRM"
-
-msgid "Messages"
-msgstr "Сообщения"
-
-msgid "Disabled"
-msgstr "Отключено"
-
-msgid "Connect CRM"
-msgstr "Подключить CRM"
-
-msgid "You don't have any connected sessions."
-msgstr "У вас нет подключенных сессий."
-
-msgid "Partner apps"
-msgstr "Партнёрские приложения"
-
-msgid "WABA Partner Apps"
-msgstr "Партнёрские приложения WABA"
-
-msgid "API token"
-msgstr "API-токен"
-
-msgid "Show"
-msgstr "Показать"
-
-msgid "Reset token"
-msgstr "Сбросить токен"
-
-msgid "Create partner app"
-msgstr "Создать партнёрское приложение"
-
-msgid "Webhook URL"
-msgstr "URL вебхука"
-
-msgid "Redirect URL"
-msgstr "URL перенаправления"
-
-msgid "App ID"
-msgstr "ID приложения"
-
-msgid "Addresses"
-msgstr "Адреса"
-
-msgid "Verify token"
-msgstr "Токен проверки"
-
-msgid "Webhook"
-msgstr "Вебхук"
-
-msgid "Redirect"
-msgstr "Перенаправление"
-
-msgid "No partner applications yet."
-msgstr "Нет приложений"
-
-msgid "Edit partner app"
-msgstr "Редактировать партнёрское приложение"
-
-msgid "Delete partner app?"
-msgstr "Удалить приложение?"
-
-msgid "WhatsApp Cloud number settings"
-msgstr "Настройки номера WhatsApp Cloud"
-
-msgid "Template list"
-msgstr "Список шаблонов"
-
-msgid "Calling Settings"
-msgstr "Настройки звонков"
-
-msgid "Refresh templates"
-msgstr "Обновить шаблоны"
-
-msgid "Default"
-msgstr "по умолчанию"
-
-msgid "Template type"
-msgstr "Тип шаблона"
-
-msgid "Bitrix Code"
-msgstr "Код для Bitrix24"
-
-msgid "Available in Bitrix24"
-msgstr "Доступен а Б24"
-
-msgid "No templates found."
+#: separator/templates/bitrix/placements/templates.html:93
+msgid "File"
+msgstr "Файл"
+
+#: separator/templates/bitrix/placements/templates.html:96
+#: separator/templates/waba/interactive_form.html:294
+#: separator/templates/waba/interactive_form.html:320
+#: separator/templates/waba/interactive_form.html:344
+#: separator/templates/waba/interactive_form.html:364
+msgid "Remove"
+msgstr "Удалить"
+
+#: separator/templates/bitrix/placements/templates.html:104
+#: separator/templates/waba/interactive_form.html:79
+msgid "Body"
+msgstr "Тело"
+
+#: separator/templates/bitrix/placements/templates.html:105
+#: separator/templates/waba/interactive_form.html:64
+msgid "Header"
+msgstr "Заголовок"
+
+#: separator/templates/bitrix/placements/templates.html:106
+msgid "Image"
+msgstr "Изображение"
+
+#: separator/templates/bitrix/placements/templates.html:107
+msgid "Video"
+msgstr "Видео"
+
+#: separator/templates/bitrix/placements/templates.html:108
+msgid "Document"
+msgstr "Документ"
+
+#: separator/templates/bitrix/placements/templates.html:109
+msgid "GIF"
+msgstr "GIF"
+
+#: separator/templates/bitrix/placements/templates.html:111
+msgid "Adding the message to the chat..."
+msgstr "Добавляем сообщение в чат..."
+
+#: separator/templates/bitrix/placements/templates.html:112
+msgid "The message has been added to the chat. Delivery is being processed."
+msgstr "Сообщение добавлено в чат. Идёт доставка."
+
+#: separator/templates/bitrix/placements/templates.html:113
+msgid "No templates available"
 msgstr "Нет доступных шаблонов"
 
-msgid "CTWA list"
-msgstr "Список CTWA"
+#: separator/templates/bitrix/placements/templates.html:114
+msgid "No interactive messages available"
+msgstr "Нет доступных интерактивных сообщений"
 
+#: separator/templates/bitrix/placements/templates.html:115
+msgid "Bitrix24 is unavailable."
+msgstr "Битрикс24 недоступен."
+
+#: separator/templates/bitrix/placements/templates.html:116
+#: separator/templates/bitrix/placements/waba.html:229
+msgid "Sending..."
+msgstr "Отправка..."
+
+#: separator/templates/bitrix/placements/templates.html:117
+msgid "Message queued for sending."
+msgstr "Сообщение поставлено в очередь на отправку."
+
+#: separator/templates/bitrix/placements/waba.html:8
+msgid "WABA Widget"
+msgstr "Виджет WABA"
+
+#: separator/templates/bitrix/placements/waba.html:39
+#: separator/templates/bitrix/placements/waba.html:49
+msgid "WhatsApp Cloud numbers were not found."
+msgstr "Номера WhatsApp Cloud не найдены."
+
+#: separator/templates/bitrix/placements/waba.html:48
+#: separator/templates/bitrix/placements/waba.html:166
+#: separator/templates/bitrix/placements/waba.html:228
+msgid "Close"
+msgstr "Закрыть"
+
+#: separator/templates/bitrix/placements/waba.html:119
+#: separator/templates/bitrix/placements/waba.html:208
+msgid "Operation"
+msgstr "Операция"
+
+#: separator/templates/bitrix/placements/waba.html:123
+#: separator/templates/bitrix/placements/waba.html:209
+msgid "Output mode"
+msgstr "Формат ответа"
+
+#: separator/templates/bitrix/placements/waba.html:127
+#: separator/templates/bitrix/placements/waba.html:212
+msgid "Business number"
+msgstr "Номер бизнеса"
+
+#: separator/templates/bitrix/placements/waba.html:131
+#: separator/templates/bitrix/placements/waba.html:217
+msgid "Client number"
+msgstr "Номер клиента"
+
+#: separator/templates/bitrix/placements/waba.html:147
+#: separator/templates/bitrix/placements/waba.html:215
+msgid "Add interactive"
+msgstr "Добавить интерактив"
+
+#: separator/templates/bitrix/placements/waba.html:158
+#: separator/templates/bitrix/placements/waba.html:219
+msgid "Action"
+msgstr "Действие"
+
+#: separator/templates/bitrix/placements/waba.html:207
+msgid "Select values and click Send."
+msgstr "Выберите значения и нажмите «Отправить»"
+
+#: separator/templates/bitrix/placements/waba.html:210
+msgid "Short"
+msgstr "Короткий"
+
+#: separator/templates/bitrix/placements/waba.html:211
+msgid "Raw JSON"
+msgstr "JSON"
+
+#: separator/templates/bitrix/placements/waba.html:216
+msgid "Interactive messages were not found."
+msgstr "Интерактивные сообщения не найдены."
+
+#: separator/templates/bitrix/placements/waba.html:221
+msgid "Block"
+msgstr "Заблокировать"
+
+#: separator/templates/bitrix/placements/waba.html:222
+msgid "Unblock"
+msgstr "Разблокировать"
+
+#: separator/templates/bitrix/placements/waba.html:223
+#: separator/templates/waba/softphone.html:79
+msgid "Call"
+msgstr "Звонок"
+
+#: separator/templates/bitrix/placements/waba.html:224
+msgid "user allowed calls"
+msgstr "Пользователь разрешил звонки"
+
+#: separator/templates/bitrix/placements/waba.html:230
+msgid "Sending takes longer than usual. Check the chat later."
+msgstr "Отправка идёт дольше обычного. Проверьте чат позже."
+
+#: separator/templates/bitrix/placements/waba.html:231
+msgid "Loading..."
+msgstr "Загрузка..."
+
+#: separator/templates/bitrix/placements/waba.html:232
+msgid "Send failed"
+msgstr "Не удалось отправить"
+
+#: separator/templates/bitrix/placements/waba.html:233
+msgid "Message sent"
+msgstr "Сообщение отправлено"
+
+#: separator/templates/bitrix/placements/waba.html:234
+msgid "Choose an action for the selected user number."
+msgstr "Выберите номера и действие"
+
+#: separator/templates/bitrix/placements/waba.html:235
+msgid "blocked"
+msgstr "заблокирован"
+
+#: separator/templates/bitrix/placements/waba.html:236
+msgid "allowed"
+msgstr "разрешён"
+
+#: separator/templates/bitrix/placements/waba.html:237
+msgid "Error"
+msgstr "Ошибка"
+
+#: separator/templates/bitrix/portal_detail.html:5
+msgid "Portal Details"
+msgstr "Параметры портала"
+
+#: separator/templates/bitrix/portal_detail.html:14
+#: separator/templates/bitrix/portals.html:10
+#: separator/templates/waba/interactive_form.html:40
+#: separator/templates/waba/interactive_list.html:14
+#: separator/templates/waba/interactive_list.html:30
+msgid "Portal"
+msgstr "Портал"
+
+#: separator/templates/bitrix/portal_detail.html:20
+msgid "App Owner"
+msgstr "Владелец приложения"
+
+#: separator/templates/bitrix/portal_detail.html:25
+#: separator/templates/bitrix/portal_detail.html:92
+msgid "Not assigned"
+msgstr "Не привязан"
+
+#: separator/templates/bitrix/portal_detail.html:36
+#: separator/templates/knot/crm_bitrix.html:5
+#: separator/templates/waba/phone.html:301
+msgid "Line ID"
+msgstr "ID линии"
+
+#: separator/templates/bitrix/portal_detail.html:58
+msgid "Deleting a line will remove it from the portal with all chats."
+msgstr "Удаление линии приведёт к удалению её с портала со всеми чатами!"
+
+#: separator/templates/bitrix/portal_detail.html:65
+#: separator/templates/waba/partner.html:59
+msgid "Applications"
+msgstr "Приложения"
+
+#: separator/templates/bitrix/portal_detail.html:69
+msgid "App"
+msgstr "Приложение"
+
+#: separator/templates/bitrix/portal_detail.html:70
+msgid "Owner"
+msgstr "Владелец"
+
+#: separator/templates/bitrix/portal_detail.html:105
+msgid "Features"
+msgstr "Функции"
+
+#: separator/templates/bitrix/portal_detail.html:109
+msgid "Feature"
+msgstr "Функция"
+
+#: separator/templates/bitrix/portal_detail.html:111
+msgid "Expires At"
+msgstr "Истекает"
+
+#: separator/templates/bitrix/portal_detail.html:133
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: separator/templates/bitrix/portal_detail.html:145
+msgid "Back to Portals"
+msgstr "Вернуться к списку"
+
+#: separator/templates/bitrix/portal_detail.html:174
+msgid "This will delete the line from the portal with all chats. Continue?"
+msgstr "Линия будет удалена с портала вместе со всеми чатами. Продолжить?"
+
+#: separator/templates/bitrix/portals.html:5
+msgid "Your Bitrix24"
+msgstr "Ваши Битрикс24"
+
+#: separator/templates/bitrix/portals.html:29
+#: separator/templates/bitrix/portals.html:38
+msgid "No App Instances"
+msgstr "Нет приложений"
+
+#: separator/templates/bitrix/portals.html:47
+msgid "No Bitrix24 portals found."
+msgstr "Нет доступных порталов Bitrix24."
+
+#: separator/templates/bitrix/portals.html:49
+msgid "Portal linking"
+msgstr "Привязка портала"
+
+#: separator/templates/bitrix/portals.html:57
+msgid "Get code"
+msgstr "Получить код"
+
+#: separator/templates/includes/channel_search.html:7
+msgid "Without CRM line"
+msgstr "Без линии CRM"
+
+#: separator/templates/includes/channel_search.html:9
+#: separator/templates/waba/phone.html:177
+#: separator/templates/waba/phone.html:200
 msgid "Search"
 msgstr "Поиск"
 
-msgid "Search by ID, phone, or source ID"
-msgstr "Поиск по ID или телефону"
-
-msgid "Without statuses"
-msgstr "Без статусов"
-
+#: separator/templates/includes/channel_search.html:10
+#: separator/templates/waba/phone.html:204
 msgid "Reset"
 msgstr "Сброс"
 
-msgid "Source type"
-msgstr "Тип источника"
+#: separator/templates/includes/menu.html:21
+msgid "Billing"
+msgstr "Счета"
 
-msgid "Source ID"
-msgstr "ID источника"
+#: separator/templates/includes/menu.html:25
+msgid "My Profile"
+msgstr "Профиль"
 
-msgid "Source URL"
-msgstr "URL источника"
+#: separator/templates/includes/menu.html:29
+msgid "Sign Out"
+msgstr "Выйти"
 
-msgid "Last event"
-msgstr "Последнее событие"
+#: separator/templates/includes/pagination.html:19
+#, python-format
+msgid "Total: %(total)s"
+msgstr "Всего: %(total)s"
 
-msgid "No CTWA records found."
-msgstr "Записи CTWA не найдены."
+#: separator/templates/knot/crm_amo.html:9
+#, python-format
+msgid ""
+"Messages go to the Bitrix24 line %(line)s. Disconnect the line to send them "
+"to amoCRM."
+msgstr ""
+"Сообщения поступают в линию Битрикс24 %(line)s. Отключите линию, чтобы "
+"направить их в amoCRM."
 
-msgid "CTWA pagination"
-msgstr "Навигация по списку CTWA"
+#: separator/templates/knot/crm_amo.html:23
+msgid ""
+"The chat channel of this amoCRM application is not issued yet: messages will "
+"flow once it is set up."
+msgstr ""
+"Канал чатов этого приложения amoCRM ещё не выдан: сообщения начнут поступать "
+"после его настройки."
 
+#: separator/templates/knot/crm_amo.html:26
+msgid "No amoCRM accounts are connected for this channel type."
+msgstr "Для этого типа канала не подключено ни одного аккаунта amoCRM."
+
+#: separator/templates/knot/crm_bitrix.html:7
+#: separator/templates/waba/phone.html:303
 msgid "Bitrix24 Line"
 msgstr "Линия Bitrix24"
 
+#: separator/templates/knot/crm_bitrix.html:22
+#: separator/templates/waba/phone.html:318
 msgid "No line"
 msgstr "Нет линии"
 
+#: separator/templates/knot/crm_bitrix.html:35
+#: separator/templates/waba/phone.html:331 separator/waba/views.py:394
 msgid "Select a line"
 msgstr "Выберите линию"
 
+#: separator/templates/knot/crm_bitrix.html:40
+#: separator/templates/waba/phone.html:338
 msgid "add line"
 msgstr "новая линия"
 
+#: separator/templates/olx/accounts.html:8
+msgid "Your OLX accounts"
+msgstr "Ваши OLX аккаунты"
+
+#: separator/templates/olx/accounts.html:9
+msgid "OLX ID, name, e-mail, phone, line or portal"
+msgstr "OLX ID, имя, e-mail, телефон, линия или портал"
+
+#: separator/templates/olx/accounts.html:15
+#: separator/templates/telegram/bots.html:13
+#: separator/templates/waba/list.html:18
+#: separator/templates/waweb/wa_sessions.html:16
+msgid "CRM"
+msgstr "CRM"
+
+#: separator/templates/olx/accounts.html:24
+#: separator/templates/telegram/bots.html:25
+#: separator/templates/waba/list.html:37
+#: separator/templates/waweb/wa_sessions.html:43
+msgid "Connect CRM"
+msgstr "Подключить CRM"
+
+#: separator/templates/olx/accounts.html:36
+msgid "Connect OLX account"
+msgstr "Подключить OLX аккаунт"
+
+#: separator/templates/olx/adverts.html:14
+msgid "Sync adverts"
+msgstr "Синхронизировать"
+
+#: separator/templates/olx/adverts.html:26
+#: separator/templates/olx/adverts.html:134
+msgid "Category"
+msgstr "Категория"
+
+#: separator/templates/olx/adverts.html:27
+msgid "Geo"
+msgstr "Гео"
+
+#: separator/templates/olx/adverts.html:28
+msgid "Pushup"
+msgstr "Поднятие"
+
+#: separator/templates/olx/adverts.html:29
+#: separator/templates/waba/interactive_list.html:34
+msgid "Actions"
+msgstr "Действия"
+
+#: separator/templates/olx/adverts.html:56
+msgid "every"
+msgstr "каждый"
+
+#: separator/templates/olx/adverts.html:58
+msgid "day"
+msgstr "день"
+
+#: separator/templates/olx/adverts.html:77
+msgid "Push up"
+msgstr "Поднять"
+
+#: separator/templates/olx/adverts.html:84
+msgid "Activate"
+msgstr "Активировать"
+
+#: separator/templates/olx/adverts.html:100
+msgid "No adverts yet."
+msgstr "Объявлений пока нет."
+
+#: separator/templates/olx/adverts.html:108
+msgid "Edit advert"
+msgstr "Редактировать"
+
+#: separator/templates/olx/adverts.html:110
+msgid "Copy advert"
+msgstr "Копировать"
+
+#: separator/templates/olx/adverts.html:112
+msgid "Add advert"
+msgstr "Добавить"
+
+#: separator/templates/olx/adverts.html:135
+msgid "Search category"
+msgstr "Поиск категории"
+
+#: separator/templates/olx/adverts.html:139
+msgid "Advertiser type"
+msgstr "Тип продавца"
+
+#: separator/templates/olx/adverts.html:144
+msgid "Price"
+msgstr "Цена"
+
+#: separator/templates/olx/adverts.html:148
+msgid "Currency"
+msgstr "Валюта"
+
+#: separator/templates/olx/adverts.html:154
+msgid "Negotiable"
+msgstr "Договорная"
+
+#: separator/templates/olx/adverts.html:159
+msgid "Contact name"
+msgstr "Имя"
+
+#: separator/templates/olx/adverts.html:163
+msgid "Contact phone"
+msgstr "Телефон"
+
+#: separator/templates/olx/adverts.html:168
+msgid "Region"
+msgstr "Область"
+
+#: separator/templates/olx/adverts.html:169
+msgid "Search region"
+msgstr "Поиск области"
+
+#: separator/templates/olx/adverts.html:178
+msgid "City"
+msgstr "Город"
+
+#: separator/templates/olx/adverts.html:179
+msgid "Search city"
+msgstr "Поиск города"
+
+#: separator/templates/olx/adverts.html:190
+msgid "District"
+msgstr "Район"
+
+#: separator/templates/olx/adverts.html:191
+msgid "Search district"
+msgstr "Поиск района"
+
+#: separator/templates/olx/adverts.html:201
+msgid "Description"
+msgstr "Описание"
+
+#: separator/templates/olx/adverts.html:205
+msgid "Images"
+msgstr "Изображения"
+
+#: separator/templates/olx/adverts.html:210
+msgid "Pushup interval days"
+msgstr "Период поднятия в днях"
+
+#: separator/templates/olx/adverts.html:214
+msgid "Pushup time"
+msgstr "Время поднятия"
+
+#: separator/templates/olx/adverts.html:219
+msgid "Update advert"
+msgstr "Обновить"
+
+#: separator/templates/olx/adverts.html:219
+msgid "Publish advert"
+msgstr "Опубликовать"
+
+#: separator/templates/olx/adverts.html:222
+msgid "Cancel edit"
+msgstr "Отменить"
+
+#: separator/templates/olx/redirect_page.html:6
+msgid "If you were not redirected,"
+msgstr "Если вы не были перенаправлены,"
+
+#: separator/templates/olx/redirect_page.html:8
+msgid "Click here"
+msgstr "Нажмите сюда"
+
+#: separator/templates/olx/redirect_page.html:11
+msgid "Return to application"
+msgstr "Вернуться в приложение"
+
+#: separator/templates/telegram/bot_detail.html:9
+msgid "webhook active"
+msgstr "вебхук активен"
+
+#: separator/templates/telegram/bot_detail.html:9
+#: separator/templates/telegram/bot_detail.html:61
+#: separator/templates/telegram/bots.html:21
+msgid "disconnected"
+msgstr "отключён"
+
+#: separator/templates/telegram/bot_detail.html:10
+msgid "created via manager bot"
+msgstr "создан через бот-менеджер"
+
+#: separator/templates/telegram/bot_detail.html:30
+msgid "Re-register webhook"
+msgstr "Перерегистрировать вебхук"
+
+#: separator/templates/telegram/bot_detail.html:31
+msgid "Disconnect bot"
+msgstr "Отключить бота"
+
+#: separator/templates/telegram/bot_detail.html:33
+msgid "Connect bot"
+msgstr "Подключить бота"
+
+#: separator/templates/telegram/bot_detail.html:37
+msgid "Telegram Business"
+msgstr "Telegram Business"
+
+#: separator/templates/telegram/bot_detail.html:40
+msgid ""
+"Secretary Mode is off for this bot. Enable it in @BotFather (Mode Settings → "
+"Secretary Mode), then re-register the webhook."
+msgstr ""
+"Для этого бота выключен Secretary Mode. Включите его в @BotFather (Mode "
+"Settings → Secretary Mode), затем перерегистрируйте вебхук."
+
+#: separator/templates/telegram/bot_detail.html:44
+msgid ""
+"To answer clients of a business account through this bot: Telegram → "
+"Settings → Telegram Business → Chatbots → add"
+msgstr ""
+"Чтобы отвечать клиентам бизнес-аккаунта через этого бота: Telegram → "
+"Настройки → Telegram для бизнеса → Чат-боты → добавьте"
+
+#: separator/templates/telegram/bot_detail.html:45
+msgid "and allow it to reply to messages."
+msgstr "и разрешите ему отвечать на сообщения."
+
+#: separator/templates/telegram/bot_detail.html:51
+msgid "Business account"
+msgstr "Бизнес-аккаунт"
+
+#: separator/templates/telegram/bot_detail.html:53
+msgid "Rights"
+msgstr "Права"
+
+#: separator/templates/telegram/bot_detail.html:54
+msgid "Updated"
+msgstr "Обновлён"
+
+#: separator/templates/telegram/bot_detail.html:61
+msgid "connected"
+msgstr "подключён"
+
+#: separator/templates/telegram/bot_detail.html:71
+msgid "No business accounts connected."
+msgstr "Нет подключённых бизнес-аккаунтов."
+
+#: separator/templates/telegram/bots.html:6
+msgid "Your Telegram bots"
+msgstr "Ваши Telegram-боты"
+
+#: separator/templates/telegram/bots.html:7
+msgid "Bot username, name, line or portal"
+msgstr "Username бота, имя, линия или портал"
+
+#: separator/templates/telegram/bots.html:12
+msgid "Bot"
+msgstr "Бот"
+
+#: separator/templates/telegram/bots.html:34
+msgid "No Telegram bots connected yet."
+msgstr "Пока не подключено ни одного Telegram-бота."
+
+#: separator/templates/telegram/bots.html:37
+msgid "Connect Telegram bot"
+msgstr "Подключить Telegram-бота"
+
+#: separator/templates/telegram/bots.html:41
+msgid "Create a new bot right in Telegram, no token copying needed."
+msgstr "Создайте нового бота прямо в Telegram, без копирования токена."
+
+#: separator/templates/telegram/bots.html:42
+msgid "Create bot in Telegram"
+msgstr "Создать бота в Telegram"
+
+#: separator/templates/telegram/bots.html:47
+msgid "Or connect an existing bot with its token from @BotFather."
+msgstr "Или подключите существующего бота по токену из @BotFather."
+
+#: separator/templates/twenty/accounts.html:7
+msgid ""
+"Install the Separator app in Twenty and connect your Separator account "
+"there. The workspace appears here automatically."
+msgstr ""
+"Установите приложение Separator в Twenty и подключите в нём аккаунт "
+"Separator. Рабочее пространство появится здесь автоматически."
+
+#: separator/templates/twenty/accounts.html:12 separator/twenty/views.py:230
+msgid "Twenty connection is inactive"
+msgstr "Подключение Twenty неактивно"
+
+#: separator/templates/twenty/accounts.html:18
+msgid "Channel"
+msgstr "Канал"
+
+#: separator/templates/twenty/accounts.html:27
+msgid "Free"
+msgstr "Свободен"
+
+#: separator/templates/twenty/accounts.html:38
+#: separator/templates/waba/phone.html:343
+msgid "Disconnect"
+msgstr "Отключить"
+
+#: separator/templates/twenty/authorize.html:3
+#: separator/templates/twenty/authorize.html:6
+msgid "Connect Twenty"
+msgstr "Подключить Twenty"
+
+#: separator/templates/twenty/authorize.html:7
+#, python-format
+msgid "Connect your Separator account to %(portal_url)s?"
+msgstr "Подключить ваш аккаунт Separator к %(portal_url)s?"
+
+#: separator/templates/twenty/authorize.html:10
+msgid "Authorize connection"
+msgstr "Разрешить подключение"
+
+#: separator/templates/users/_actions.html:4
+msgid "My Info"
+msgstr "Мои данные"
+
+#: separator/templates/users/_actions.html:5
+msgid "E-Mail"
+msgstr "Электронная почта"
+
+#: separator/templates/users/user_form.html:26
+msgid "Verify"
+msgstr "Подтвердить"
+
+#: separator/templates/users/user_form.html:48
+#, python-format
+msgid "Linked: %(name)s"
+msgstr "Привязан: %(name)s"
+
+#: separator/templates/users/user_form.html:52
+msgid "Unlink Telegram"
+msgstr "Отвязать Telegram"
+
+#: separator/templates/users/user_form.html:57
+msgid "Link Telegram to sign in with it"
+msgstr "Привяжите Telegram, чтобы входить через него"
+
+#: separator/templates/waba/_meta_table.html:6
+msgid "Copy JSON"
+msgstr "Копировать JSON"
+
+#: separator/templates/waba/_meta_table.html:13
+msgid "Parameter"
+msgstr "Параметр"
+
+#: separator/templates/waba/_meta_table.html:14
+msgid "Value"
+msgstr "Значение"
+
+#: separator/templates/waba/account.html:15
+msgid "Not connected"
+msgstr "Не подключён"
+
+#: separator/templates/waba/account.html:19
+msgid "Belonging phone accounts"
+msgstr "Привязанные номера"
+
+#: separator/templates/waba/account.html:24
+msgid "Phone ID"
+msgstr "ID номера"
+
+#: separator/templates/waba/account.html:39
+msgid "No phones found for this WABA."
+msgstr "Нет номеров для этого аккаунта WABA"
+
+#: separator/templates/waba/account.html:46
+msgid "WABA account status check"
+msgstr "Проверить статус WABA"
+
+#: separator/templates/waba/account.html:50
+msgid "Check status"
+msgstr "Проверить статус"
+
+#: separator/templates/waba/account.html:55
+#: separator/templates/waba/phone.html:606
+#: separator/templates/waba/phone.html:632
+msgid "Error:"
+msgstr "Ошибка"
+
+#: separator/templates/waba/account.html:75
+msgid "Response"
+msgstr "Ответ"
+
+#: separator/templates/waba/broadcast.html:4
+#: separator/templates/waba/broadcast.html:63
+#: separator/templates/waba/list.html:61
+msgid "Broadcasts"
+msgstr "Рассылки"
+
+#: separator/templates/waba/broadcast.html:9
+msgid "Send Broadcast"
+msgstr "Отправить рассылку"
+
+#: separator/templates/waba/broadcast.html:17
+#: separator/templates/waba/phone.html:116
+msgid "Add New"
+msgstr "Добавить новый"
+
+#: separator/templates/waba/broadcast.html:24
+msgid "Schedule time (optional)"
+msgstr "Отложенная отправка (опционально)"
+
+#: separator/templates/waba/broadcast.html:31
+msgid "Sender number"
+msgstr "Номер отправителя"
+
+#: separator/templates/waba/broadcast.html:39
+msgid "Recipient Phones (one per line)"
+msgstr "Телефоны получателей (по одному в строке)"
+
+#: separator/templates/waba/broadcast.html:41
+msgid "Enter recipient phone numbers, one per line"
+msgstr "Введите номера получателей, по одному в строке"
+
+#: separator/templates/waba/broadcast.html:44
+msgid "Or a recipients file (CSV)"
+msgstr "Или файл получателей (CSV)"
+
+#: separator/templates/waba/broadcast.html:47
+msgid "Download the CSV template"
+msgstr "Скачать шаблон CSV"
+
+#: separator/templates/waba/broadcast.html:48
+msgid ""
+"Column phone: the number in international format, for example 77011234567; "
+"the other columns are the template variables. One row per recipient."
+msgstr ""
+"Колонка phone — номер в международном формате, например 77011234567; "
+"остальные колонки — переменные шаблона. Одна строка — один получатель."
+
+#: separator/templates/waba/broadcast.html:51
+msgid "Recipients and template variables are taken from the file."
+msgstr "Получатели и переменные шаблона берутся из файла."
+
+#: separator/templates/waba/broadcast.html:52
+msgid "Remove file"
+msgstr "Убрать файл"
+
+#: separator/templates/waba/broadcast.html:67
+#: separator/templates/waba/broadcast_detail.html:48
+msgid "Filter"
+msgstr "Фильтр"
+
+#: separator/templates/waba/broadcast.html:74
+#: separator/templates/waba/broadcast_detail.html:11
+msgid "Recipients"
+msgstr "Получатели"
+
+#: separator/templates/waba/broadcast.html:75
+#: separator/templates/waba/broadcast_detail.html:12
+msgid "Delivered"
+msgstr "Доставлено"
+
+#: separator/templates/waba/broadcast.html:89
+#: separator/templates/waba/broadcast_detail.html:14
+msgid "Delivery statistics are available with a paid CRM tariff"
+msgstr "Статистика доставки доступна при оплаченном тарифе CRM"
+
+#: separator/templates/waba/broadcast.html:98
+msgid "No broadcasts found."
+msgstr "Нет рассылок"
+
+#: separator/templates/waba/broadcast.html:122
+#: separator/templates/waba/interactive_list.html:23
+msgid "Numbers"
+msgstr "Номера"
+
+#: separator/templates/waba/broadcast.html:350
+msgid "Please заполните параметры шаблона."
+msgstr "Пожалуйста, заполните параметры шаблона."
+
+#: separator/templates/waba/broadcast_detail.html:4
+msgid "Broadcast details"
+msgstr "Подробности рассылки"
+
+#: separator/templates/waba/broadcast_detail.html:8
+msgid "Broadcast"
+msgstr "Рассылка"
+
+#: separator/templates/waba/broadcast_detail.html:21
+msgid "Launch time"
+msgstr "Время запуска"
+
+#: separator/templates/waba/broadcast_detail.html:32
+msgid "Stop scheduled broadcast"
+msgstr "Отменить рассылку"
+
+#: separator/templates/waba/broadcast_detail.html:41
+msgid "Search phone or wamid"
+msgstr "Посик по телефону или wamid"
+
+#: separator/templates/waba/broadcast_detail.html:43
+#: separator/templates/waba/phone.html:190
+msgid "All statuses"
+msgstr "Все статусы"
+
+#: separator/templates/waba/broadcast_detail.html:55
+#: separator/templates/waba/interactive_form.html:31
+msgid "Variables"
+msgstr "Переменные"
+
+#: separator/templates/waba/broadcast_detail.html:56
+msgid "WAMID"
+msgstr "WAMID"
+
+#: separator/templates/waba/broadcast_detail.html:58
+msgid "Error JSON"
+msgstr "Ошибка"
+
+#: separator/templates/waba/broadcast_detail.html:71
+msgid "View"
+msgstr "Прсмотр"
+
+#: separator/templates/waba/broadcast_detail.html:81
+msgid "No recipients found."
+msgstr "Нет получателей"
+
+#: separator/templates/waba/interactive_form.html:16
+#: separator/templates/waba/interactive_list.html:33
+#: separator/templates/waba/phone.html:131
+msgid "Shortcode"
+msgstr "Шорткод"
+
+#: separator/templates/waba/interactive_form.html:34
+msgid "Add variable"
+msgstr "Добавить переменную"
+
+#: separator/templates/waba/interactive_form.html:71
+msgid "Header value"
+msgstr "Значение заголовка"
+
+#: separator/templates/waba/interactive_form.html:85
+msgid "Footer"
+msgstr "Подвал"
+
+#: separator/templates/waba/interactive_form.html:91
+msgid "Buttons"
+msgstr "Кнопки"
+
+#: separator/templates/waba/interactive_form.html:94
+msgid "Add button"
+msgstr "Добавить кнопку"
+
+#: separator/templates/waba/interactive_form.html:98
+#: separator/waba/models.py:257
+msgid "List"
+msgstr "Список"
+
+#: separator/templates/waba/interactive_form.html:100
+msgid "Open button text"
+msgstr "Текст кнопки открытия"
+
+#: separator/templates/waba/interactive_form.html:106
+msgid "Add section"
+msgstr "Добавить секцию"
+
+#: separator/templates/waba/interactive_form.html:110
+#: separator/waba/models.py:258
+msgid "CTA URL"
+msgstr "CTA-ссылка"
+
+#: separator/templates/waba/interactive_form.html:114
+#: separator/templates/waba/interactive_form.html:134
+msgid "Button text"
+msgstr "Текст кнопки"
+
+#: separator/templates/waba/interactive_form.html:130
+#: separator/waba/models.py:259
+msgid "Call button"
+msgstr "Кнопка звонка"
+
+#: separator/templates/waba/interactive_form.html:141
+msgid "TTL in minutes"
+msgstr "TTL в минутах"
+
+#: separator/templates/waba/interactive_form.html:148
+msgid "Payload"
+msgstr "Payload"
+
+#: separator/templates/waba/interactive_form.html:376
+msgid "Add row"
+msgstr "Добавить строку"
+
+#: separator/templates/waba/interactive_list.html:4
+#: separator/templates/waba/interactive_list.html:9
+#: separator/templates/waba/list.html:62
+msgid "Interactive messages"
+msgstr "Интерактивные сообщения"
+
+#: separator/templates/waba/interactive_list.html:16
+msgid "All"
+msgstr "Все"
+
+#: separator/templates/waba/interactive_list.html:32
+msgid "Global"
+msgstr "Глобальный"
+
+#: separator/templates/waba/interactive_list.html:49
+msgid "Yes"
+msgstr "Да"
+
+#: separator/templates/waba/interactive_list.html:49
+msgid "No"
+msgstr "Нет"
+
+#: separator/templates/waba/interactive_list.html:58
+msgid "Delete interactive message?"
+msgstr "Удалить интерактивное сообщение?"
+
+#: separator/templates/waba/interactive_list.html:68
+msgid "No interactive messages found."
+msgstr "Интерактивные сообщения не найдены."
+
+#: separator/templates/waba/list.html:4 separator/templates/waba/list.html:9
+msgid "Your WhatsApp Cloud numbers"
+msgstr "Ваши номера WhatsApp Cloud"
+
+#: separator/templates/waba/list.html:10
+msgid "Number, phone ID, WABA ID, line or portal"
+msgstr "Номер, phone ID, WABA ID, линия или портал"
+
+#: separator/templates/waba/list.html:46
+#: separator/templates/waweb/wa_sessions.html:52
+msgid "You don't have any connected sessions."
+msgstr "У вас нет подключенных сессий."
+
+#: separator/templates/waba/list.html:64
+msgid "Partner apps"
+msgstr "Партнёрские приложения"
+
+#: separator/templates/waba/partner.html:5
+#: separator/templates/waba/partner.html:10
+msgid "WABA Partner Apps"
+msgstr "Партнёрские приложения WABA"
+
+#: separator/templates/waba/partner.html:14
+msgid "API token"
+msgstr "API-токен"
+
+#: separator/templates/waba/partner.html:17
+msgid "Show"
+msgstr "Показать"
+
+#: separator/templates/waba/partner.html:23
+msgid "Reset token"
+msgstr "Сбросить токен"
+
+#: separator/templates/waba/partner.html:30
+msgid "Create partner app"
+msgstr "Создать партнёрское приложение"
+
+#: separator/templates/waba/partner.html:40
+#: separator/templates/waba/partner_edit.html:24
+msgid "Webhook URL"
+msgstr "URL вебхука"
+
+#: separator/templates/waba/partner.html:45
+#: separator/templates/waba/partner_edit.html:29
+msgid "Redirect URL"
+msgstr "URL перенаправления"
+
+#: separator/templates/waba/partner.html:51
+#: separator/templates/waba/partner.html:67
+#: separator/templates/waba/partner_edit.html:35
+msgid "Active"
+msgstr "Активен"
+
+#: separator/templates/waba/partner.html:64
+#: separator/templates/waba/partner_edit.html:12
+msgid "App ID"
+msgstr "ID приложения"
+
+#: separator/templates/waba/partner.html:65
+msgid "Addresses"
+msgstr "Адреса"
+
+#: separator/templates/waba/partner.html:66
+#: separator/templates/waba/partner_edit.html:13
+msgid "Verify token"
+msgstr "Токен проверки"
+
+#: separator/templates/waba/partner.html:76
+msgid "Webhook"
+msgstr "Вебхук"
+
+#: separator/templates/waba/partner.html:77
+msgid "Redirect"
+msgstr "Перенаправление"
+
+#: separator/templates/waba/partner.html:84
+msgid "No partner applications yet."
+msgstr "Нет приложений"
+
+#: separator/templates/waba/partner_edit.html:5
+#: separator/templates/waba/partner_edit.html:10
+msgid "Edit partner app"
+msgstr "Редактировать партнёрское приложение"
+
+#: separator/templates/waba/partner_edit.html:43
+msgid "Delete partner app?"
+msgstr "Удалить приложение?"
+
+#: separator/templates/waba/phone.html:4
+msgid "WhatsApp Cloud number settings"
+msgstr "Настройки номера WhatsApp Cloud"
+
+#: separator/templates/waba/phone.html:108
+msgid "Template list"
+msgstr "Список шаблонов"
+
+#: separator/templates/waba/phone.html:114
+msgid "Refresh templates"
+msgstr "Обновить шаблоны"
+
+#: separator/templates/waba/phone.html:128
+msgid "Default"
+msgstr "по умолчанию"
+
+#: separator/templates/waba/phone.html:129
+msgid "Template type"
+msgstr "Тип шаблона"
+
+#: separator/templates/waba/phone.html:132
+msgid "Available in CRM"
+msgstr "Доступен в CRM"
+
+#: separator/templates/waba/phone.html:156
+msgid "No templates found."
+msgstr "Нет доступных шаблонов"
+
+#: separator/templates/waba/phone.html:173
+msgid "CTWA list"
+msgstr "Список CTWA"
+
+#: separator/templates/waba/phone.html:184
+msgid "Search by ID, phone, or source ID"
+msgstr "Поиск по ID или телефону"
+
+#: separator/templates/waba/phone.html:192
+msgid "Without statuses"
+msgstr "Без статусов"
+
+#: separator/templates/waba/phone.html:214
+msgid "Source type"
+msgstr "Тип источника"
+
+#: separator/templates/waba/phone.html:215
+msgid "Source ID"
+msgstr "ID источника"
+
+#: separator/templates/waba/phone.html:216
+msgid "Source URL"
+msgstr "URL источника"
+
+#: separator/templates/waba/phone.html:217
+msgid "Last event"
+msgstr "Последнее событие"
+
+#: separator/templates/waba/phone.html:238
+msgid "No CTWA records found."
+msgstr "Записи CTWA не найдены."
+
+#: separator/templates/waba/phone.html:245
+msgid "CTWA pagination"
+msgstr "Навигация по списку CTWA"
+
+#: separator/templates/waba/phone.html:364
 msgid "Enable SMS provider in Bitrix."
 msgstr "Активировоать СМС провайдер"
 
+#: separator/templates/waba/phone.html:370
 msgid "Send SMS through Bitrix open lines."
 msgstr "Отправка SMS открывает чат в ОЛ"
 
+#: separator/templates/waba/phone.html:376
 msgid "Hide Meta errors in Bitrix open lines"
 msgstr "Не отправлять ошибки из FB в чат"
 
+#: separator/templates/waba/phone.html:382
 msgid "Automatically send read receipts to WhatsApp."
 msgstr "Помечать сообщения как прочитанные в WhatsApp при получении в ОЛ"
 
+#: separator/templates/waba/phone.html:388
 msgid "Show this number in the Bitrix widget."
 msgstr "Отображать номер в виджете Битрикс24"
 
+#: separator/templates/waba/phone.html:394
 msgid "Allow Bitrix portal admins to access this number."
 msgstr "Предоставить доступ к настройкам номера всем администраторам"
 
+#: separator/templates/waba/phone.html:399
 msgid "Transcribe tokens"
 msgstr "Токены транскрибации"
 
+#: separator/templates/waba/phone.html:403
 msgid "Transcribe model"
 msgstr "Модель транскрибации"
 
+#: separator/templates/waba/phone.html:432
 msgid "Calling settings are not available for WhatsApp Business App numbers."
 msgstr "Настройки звонков недоступны для номеров приложения WhatsApp Business."
 
+#: separator/templates/waba/phone.html:435
+msgid "Calling Settings"
+msgstr "Настройки звонков"
+
+#: separator/templates/waba/phone.html:456
 msgid "Enable PCMA and PCMU codecs"
 msgstr "Активировать PCMA и PCMU"
 
+#: separator/templates/waba/phone.html:460
 msgid "Call destination"
 msgstr "Направление звонка"
 
+#: separator/templates/waba/phone.html:464
 msgid "To Bitrix24"
 msgstr "В Битрикс24"
 
+#: separator/templates/waba/phone.html:466
 msgid "To SIP extension"
 msgstr "В SIP транк"
 
+#: separator/templates/waba/phone.html:467
 msgid "To SIP server"
 msgstr "На SIP сервер"
 
+#: separator/templates/waba/phone.html:469
+msgid "To amoCRM"
+msgstr "В amoCRM"
+
+#: separator/templates/waba/phone.html:469
+msgid "To Twenty"
+msgstr "В Twenty"
+
+#: separator/templates/waba/phone.html:476
+msgid "Bitrix24 portal"
+msgstr "Портал Битрикс24"
+
+#: separator/templates/waba/phone.html:476
+msgid "Twenty workspace"
+msgstr "Рабочее пространство Twenty"
+
+#: separator/templates/waba/phone.html:478
+msgid "Select"
+msgstr "Выберите"
+
+#: separator/templates/waba/phone.html:485
+msgid ""
+"The number becomes a SIP line in the telephony of the selected portal; no "
+"open line is needed."
+msgstr ""
+"Номер подключается SIP-линией к телефонии выбранного портала; открытая линия "
+"не нужна."
+
+#: separator/templates/waba/phone.html:487
+msgid ""
+"Calls ring in the amoCRM widget of every user of the selected account and on "
+"your softphone page."
+msgstr ""
+"Звонки поступают в виджет amoCRM каждому пользователю выбранного аккаунта и "
+"на вашу страницу софтфона."
+
+#: separator/templates/waba/phone.html:488
+msgid "Call settings of this number in amoCRM"
+msgstr "Настройки звонков этого номера в amoCRM"
+
+#: separator/templates/waba/phone.html:490
+msgid ""
+"Calls ring in the softphone of every member of the selected Twenty workspace "
+"and on your softphone page; Twenty gets the call log."
+msgstr ""
+"Звонки поступают в софтфон каждому участнику выбранного рабочего "
+"пространства Twenty и на вашу страницу софтфона; Twenty получает журнал "
+"звонков."
+
+#: separator/templates/waba/phone.html:498
+msgid "Record answered calls"
+msgstr "Записывать отвеченные звонки"
+
+#: separator/templates/waba/phone.html:501
+msgid "Open the softphone"
+msgstr "Открыть софтфон"
+
+#: separator/templates/waba/phone.html:507
 msgid "SIP User Password"
 msgstr "Пароль SIP"
 
+#: separator/templates/waba/phone.html:512
+#: separator/templates/waba/phone.html:567
+#: separator/templates/waba/phone.html:568
+#: separator/templates/waba/phone.html:828
 msgid "Show password"
 msgstr "Показывать пароль"
 
+#: separator/templates/waba/phone.html:527
 msgid "SIP Hostname"
 msgstr "SIP домен"
 
+#: separator/templates/waba/phone.html:532
 msgid "SIP Port"
 msgstr "SIP порт"
 
+#: separator/templates/waba/phone.html:542
 msgid "SIP Extension Info"
 msgstr "Данные SIP транка"
 
+#: separator/templates/waba/phone.html:546
+msgid "Server"
+msgstr "Сервер"
+
+#: separator/templates/waba/phone.html:550
 msgid "Login"
 msgstr "Логин"
 
+#: separator/templates/waba/phone.html:591
 msgid "No extension assigned"
 msgstr "Нет привязанных SIP аккаунтов"
 
+#: separator/templates/waba/phone.html:602
+msgid "Check Meta call settings"
+msgstr "Проверить настройки звонков Meta"
+
+#: separator/templates/waba/phone.html:628
 msgid "Check phone status"
 msgstr "Проверить статус номера"
 
-msgid "Check phone status to refresh JSON response."
-msgstr "Проверьте статус номера, чтобы обновить JSON-ответ."
+#: separator/templates/waba/phone.html:641
+msgid "Check phone status to refresh the data."
+msgstr "Проверьте статус номера, чтобы обновить данные."
 
+#: separator/templates/waba/phone.html:652
+msgid "Messaging limit"
+msgstr "Лимит сообщений"
+
+#: separator/templates/waba/phone.html:668
 msgid "Verification method"
 msgstr "Способ подтверждения"
 
+#: separator/templates/waba/phone.html:671
 msgid "Voice call"
 msgstr "Голосовой звонок"
 
+#: separator/templates/waba/phone.html:674
 msgid "Request code"
 msgstr "Запросить код"
 
+#: separator/templates/waba/phone.html:684
 msgid "Verification code"
 msgstr "Код подтверждения"
 
+#: separator/templates/waba/phone.html:687
 msgid "Verify and register"
 msgstr "Подтвердить и зарегистрировать"
 
+#: separator/templates/waba/phone.html:696
 msgid "Register"
 msgstr "Зарегистрировать"
 
+#: separator/templates/waba/phone.html:705
 msgid "Official Business Account application"
 msgstr "Заявка на официальный бизнес-аккаунт"
 
+#: separator/templates/waba/phone.html:707
 msgid "Business website URL"
 msgstr "URL сайта компании"
 
+#: separator/templates/waba/phone.html:711
 msgid "Primary country of operation"
 msgstr "Основная страна деятельности"
 
+#: separator/templates/waba/phone.html:715
 msgid "Primary language"
 msgstr "Основной язык"
 
+#: separator/templates/waba/phone.html:719
 msgid "Parent business or brand"
 msgstr "Материнская компания или бренд"
 
+#: separator/templates/waba/phone.html:723
 msgid "Supporting links"
 msgstr "Поддерживающие ссылки"
 
+#: separator/templates/waba/phone.html:724
 msgid "One URL per line"
 msgstr "Один URL в строке"
 
+#: separator/templates/waba/phone.html:725
 msgid "Optional, 5 to 10 links."
 msgstr "Необязательно, от 5 до 10 ссылок."
 
+#: separator/templates/waba/phone.html:728
 msgid "Additional supporting information"
 msgstr "Дополнительная подтверждающая информация"
 
+#: separator/templates/waba/phone.html:731
 msgid "Submit application"
 msgstr "Отправить заявку"
 
+#: separator/templates/waba/phone.html:763
 msgid "Delete selected templates from Facebook and local database?"
 msgstr "Удалить выбранные шаблоны с сервера Facebook?"
 
+#: separator/templates/waba/phone.html:828
 msgid "Hide password"
 msgstr "Скрыть пароль"
 
+#: separator/templates/waba/softphone.html:7
+#: separator/templates/waba/softphone_denied.html:7
+msgid "WhatsApp softphone"
+msgstr "Софтфон WhatsApp"
+
+#: separator/templates/waba/softphone.html:30
+#: separator/waba/softphone_views.py:37
+msgid "Connecting…"
+msgstr "Подключение…"
+
+#: separator/templates/waba/softphone.html:40
+msgid "Turn on the microphone"
+msgstr "Включите микрофон"
+
+#: separator/templates/waba/softphone.html:41
+msgid ""
+"Click «Enable microphone» in the bottom right corner to make and answer "
+"calls. Twenty asks to confirm once."
+msgstr ""
+"Нажмите «Включить микрофон» в правом нижнем углу, чтобы звонить и отвечать "
+"на звонки. Twenty спросит подтверждение один раз."
+
+#: separator/templates/waba/softphone.html:46
+msgid ""
+"No WhatsApp number sends calls to the softphone yet. Choose «To amoCRM» or "
+"«To Twenty» in the call settings of a number."
+msgstr ""
+"Ни один номер WhatsApp пока не направляет звонки в софтфон. Выберите «В "
+"amoCRM» или «В Twenty» в настройках звонков номера."
+
+#: separator/templates/waba/softphone.html:50
+msgid "Allow sound and notifications so that incoming calls ring."
+msgstr "Разрешите звук и уведомления, чтобы слышать входящие звонки."
+
+#: separator/templates/waba/softphone.html:51
+msgid "Allow"
+msgstr "Разрешить"
+
+#: separator/templates/waba/softphone.html:72
+msgid "Call a WhatsApp number"
+msgstr "Позвонить на номер WhatsApp"
+
+#: separator/templates/waba/softphone.html:74
+#: separator/waba/softphone_views.py:54
+msgid "Line"
+msgstr "Линия"
+
+#: separator/templates/waba/softphone.html:78 separator/users/forms.py:48
+#: separator/users/models.py:30
+msgid "Phone number"
+msgstr "Номер телефона"
+
+#: separator/templates/waba/softphone_denied.html:14
+#: separator/waba/softphone_views.py:53
+msgid "The link has expired. Open the softphone again."
+msgstr "Срок действия ссылки истёк. Откройте софтфон снова."
+
+#: separator/templates/waba/softphone_denied.html:16
+msgid "You have no access to the softphone."
+msgstr "У вас нет доступа к софтфону."
+
+#: separator/templates/wagtailadmin/pages/add_subpage.html:5
 #, python-format
 msgid "Create a page in %(title)s"
 msgstr "Создать страницу в «%(title)s»"
 
+#: separator/templates/wagtailadmin/pages/add_subpage.html:8
 msgid "Create a page in"
 msgstr "Создать страницу в"
 
+#: separator/templates/wagtailadmin/pages/add_subpage.html:12
 msgid "Choose which type of page you'd like to create."
 msgstr "Выберите тип страницы, которую хотите создать."
 
+#: separator/templates/wagtailadmin/pages/add_subpage.html:14
 msgid "Sorry, you cannot create a page at this location."
 msgstr "К сожалению, здесь нельзя создать страницу."
 
+#: separator/templates/wagtailadmin/pages/add_subpage.html:34
 #, python-format
 msgid "Pages using %(page_type)s"
 msgstr "Страницы типа %(page_type)s"
 
+#: separator/templates/waweb/qr_code.html:4
 msgid "Scan the QR code"
 msgstr "Сканируйте QR-код"
 
+#: separator/templates/waweb/qr_code.html:5
 msgid "QR Code"
 msgstr "QR-код"
 
+#: separator/templates/waweb/qr_code.html:7
 msgid "Public link:"
 msgstr "Публичная ссылка:"
 
+#: separator/templates/waweb/send_message.html:4
 #, python-format
 msgid "Send Message via %(session.phone)s"
 msgstr "Отправить сообщение через %(session.phone)s"
 
+#: separator/templates/waweb/send_message.html:6
 msgid "Session disconnected. Please reconnect the number."
 msgstr "Сессия отключена. Пожалуйста, повторно подключите номер."
 
+#: separator/templates/waweb/wa_sessions.html:4
 msgid "WAWeb Sessions"
 msgstr "Сессии WAWeb"
 
+#: separator/templates/waweb/wa_sessions.html:8
 msgid "Your WhatsApp Web Numbers"
 msgstr "Ваши номера WhatsApp Web"
 
+#: separator/templates/waweb/wa_sessions.html:9
+msgid "Number, session ID, line or portal"
+msgstr "Номер, ID сессии, линия или портал"
+
+#: separator/twenty/connect.py:129 separator/twenty/connect.py:144
+msgid ""
+"The Twenty connection request has expired or is invalid. Start the "
+"installation in Twenty again."
+msgstr ""
+"Запрос на подключение Twenty устарел или недействителен. Начните установку в "
+"Twenty заново."
+
+#: separator/twenty/connect.py:139
+msgid ""
+"This Twenty workspace is already connected to another Separator account. "
+"Sign in to that account or ask its owner to disconnect the workspace."
+msgstr ""
+"Это рабочее пространство Twenty уже подключено к другому аккаунту Separator. "
+"Войдите в тот аккаунт или попросите его владельца отключить рабочее "
+"пространство."
+
+#: separator/users/admin.py:191
 msgid "Personal info"
 msgstr "Личные данные"
 
+#: separator/users/admin.py:193
 msgid "Permissions"
 msgstr "Права доступа"
 
+#: separator/users/admin.py:204
 msgid "Important dates"
 msgstr "Важные даты"
 
+#: separator/users/apps.py:9
 msgid "Users"
 msgstr "Пользователи"
 
-msgid "This email has already been taken."
-msgstr "Этот e-mail уже используется."
-
-msgid "Phone number"
-msgstr "Номер телефона"
-
-msgid "A user with this number already exists."
-msgstr "Пользователь с таким номером уже существует."
-
-msgid "Name of User"
-msgstr "Имя пользователя"
-
-msgid "First Name"
-msgstr "Имя"
-
-msgid "Last Name"
-msgstr "Фамилия"
-
+#: separator/users/forms.py:22 separator/users/models.py:29
 msgid "email address"
 msgstr "адрес электронной почты"
 
+#: separator/users/forms.py:42 separator/users/tests/test_forms.py:35
+msgid "This email has already been taken."
+msgstr "Этот e-mail уже используется."
+
+#: separator/users/forms.py:61
+msgid "A user with this number already exists."
+msgstr "Пользователь с таким номером уже существует."
+
+#: separator/users/messenger_login.py:141
+#, python-format
+msgid ""
+"Code for %(site)s: %(code)s. Enter it on the site. Do not share it with "
+"anyone."
+msgstr ""
+"Код для %(site)s: %(code)s. Введите его на сайте. Никому его не сообщайте."
+
+#: separator/users/messenger_login.py:261
+msgid ""
+"First send the code above from the messenger: it answers with the code to "
+"enter here."
+msgstr ""
+"Сначала отправьте код выше из мессенджера: в ответ придёт код, который нужно "
+"ввести здесь."
+
+#: separator/users/messenger_login.py:268
+msgid "Wrong code."
+msgstr "Неверный код."
+
+#: separator/users/messenger_login.py:270
+msgid "Too many wrong codes: start again."
+msgstr "Слишком много неверных кодов: начните заново."
+
+#: separator/users/messenger_login.py:309
+msgid "WhatsApp did not give a valid phone number."
+msgstr "WhatsApp не передал корректный номер телефона."
+
+#: separator/users/messenger_login.py:312
+msgid "Several accounts have this phone number. Sign in with your email."
+msgstr ""
+"Этот номер телефона указан в нескольких учётных записях. Войдите по "
+"электронной почте."
+
+#: separator/users/messenger_login.py:328
+#: separator/users/messenger_login.py:397
+#, python-format
+msgid "%(channel)s did not give a valid phone number."
+msgstr "%(channel)s не передал корректный номер телефона."
+
+#: separator/users/messenger_login.py:334
+msgid ""
+"An account with this phone number already exists. Sign in with your email "
+"and link Telegram on your profile page."
+msgstr ""
+"Учётная запись с этим номером телефона уже существует. Войдите по "
+"электронной почте и привяжите Telegram на странице профиля."
+
+#: separator/users/messenger_login.py:338
+msgid ""
+"An account with this phone number already exists, but the number is not "
+"verified. Sign in with your email and verify the phone number on your "
+"profile page."
+msgstr ""
+"Учётная запись с этим номером телефона уже существует, но номер не "
+"подтверждён. Войдите по электронной почте и подтвердите номер телефона на "
+"странице профиля."
+
+#: separator/users/messenger_login.py:342
+msgid "Sign up is closed."
+msgstr "Регистрация закрыта."
+
+#: separator/users/messenger_login.py:371
+msgid "Sign in again to link Telegram."
+msgstr "Войдите снова, чтобы привязать Telegram."
+
+#: separator/users/messenger_login.py:376
+msgid "Send the code to the Telegram bot to link Telegram."
+msgstr "Отправьте код Telegram-боту, чтобы привязать Telegram."
+
+#: separator/users/messenger_login.py:379
+msgid "This Telegram account is linked to another user."
+msgstr "Этот аккаунт Telegram привязан к другому пользователю."
+
+#: separator/users/messenger_login.py:384
+msgid "Telegram is linked: you can sign in with it."
+msgstr "Telegram привязан: теперь можно входить через него."
+
+#: separator/users/messenger_login.py:390
+msgid "Sign in again to verify your phone number."
+msgstr "Войдите снова, чтобы подтвердить номер телефона."
+
+#: separator/users/messenger_login.py:401
+msgid "This phone number is verified in another account."
+msgstr "Этот номер телефона подтверждён в другой учётной записи."
+
+#: separator/users/messenger_login.py:408
+#, python-format
+msgid ""
+"The phone number is replaced with the one from %(channel)s and verified."
+msgstr "Номер телефона заменён номером из %(channel)s и подтверждён."
+
+#: separator/users/messenger_login.py:411
+msgid "The phone number is verified."
+msgstr "Номер телефона подтверждён."
+
+#: separator/users/models.py:25
+msgid "Name of User"
+msgstr "Имя пользователя"
+
+#: separator/users/models.py:26
+msgid "First Name"
+msgstr "Имя"
+
+#: separator/users/models.py:27
+msgid "Last Name"
+msgstr "Фамилия"
+
+#: separator/users/models.py:32
+msgid "Phone verified"
+msgstr "Телефон подтверждён"
+
+#: separator/users/tests/test_views.py:72 separator/users/views.py:38
 msgid "Information successfully updated"
 msgstr "Информация успешно обновлена"
 
+#: separator/users/views.py:44
+msgid "verified"
+msgstr "подтверждён"
+
+#: separator/users/views.py:46
+msgid "not verified"
+msgstr "не подтверждён"
+
+#: separator/waba/api/views.py:351
 msgid "Embedded Signup was cancelled."
 msgstr "Встроенная регистрация отменена."
 
+#: separator/waba/api/views.py:396 separator/waba/views.py:1394
 msgid ""
 "The number has been successfully added. It will appear here in a few minutes."
 msgstr "Номер успешно добавлен. Через пару минут он отобразиться здесь."
 
+#: separator/waba/broadcast_csv.py:61
+#, python-format
+msgid "row %(line)s: %(reason)s"
+msgstr "строка %(line)s: %(reason)s"
+
+#: separator/waba/broadcast_csv.py:65
+#, python-format
+msgid "Rows skipped: %(count)s. %(details)s"
+msgstr "Пропущено строк: %(count)s. %(details)s"
+
+#: separator/waba/broadcast_csv.py:76
+msgid ""
+"Could not read the recipients file: save it as CSV in UTF-8 or Windows-1251."
+msgstr ""
+"Не удалось прочитать файл получателей: сохраните его как CSV в кодировке "
+"UTF-8 или Windows-1251."
+
+#: separator/waba/broadcast_csv.py:89
+#, python-format
+msgid "The recipients file is larger than %(size)s MB."
+msgstr "Файл получателей больше %(size)s МБ."
+
+#: separator/waba/broadcast_csv.py:94
+msgid "The recipients file is empty."
+msgstr "Файл получателей пуст."
+
+#: separator/waba/broadcast_csv.py:104
+#, python-format
+msgid ""
+"The recipients file has no columns: %(columns)s. Download the CSV template "
+"of this template."
+msgstr ""
+"В файле получателей нет колонок: %(columns)s. Скачайте шаблон CSV для этого "
+"шаблона."
+
+#: separator/waba/broadcast_csv.py:123
+#, python-format
+msgid ""
+"Excel turned the phone number into %(value)s; format the phone column as "
+"text and fill it again"
+msgstr ""
+"Excel превратил номер в %(value)s; задайте колонке phone текстовый формат и "
+"заполните её заново"
+
+#: separator/waba/broadcast_csv.py:128
+#, python-format
+msgid "invalid phone number %(value)s"
+msgstr "неверный номер %(value)s"
+
+#: separator/waba/broadcast_csv.py:131
+#, python-format
+msgid "repeated phone number %(value)s"
+msgstr "повтор номера %(value)s"
+
+#: separator/waba/broadcast_csv.py:137
+#, python-format
+msgid "empty value in column %(column)s"
+msgstr "пустое значение в колонке %(column)s"
+
+#: separator/waba/broadcast_csv.py:145
+msgid "The recipients file has no rows to send."
+msgstr "В файле получателей нет строк для отправки."
+
+#: separator/waba/forms.py:52
 msgid "No header"
 msgstr "Без заголовка"
 
+#: separator/waba/forms.py:54
 msgid "Image URL"
 msgstr "URL изображения"
 
+#: separator/waba/forms.py:55
 msgid "Video URL"
 msgstr "URL видео"
 
+#: separator/waba/forms.py:56
 msgid "Document URL"
 msgstr "URL документа"
 
+#: separator/waba/forms.py:96 separator/waba/forms.py:143
 msgid "Call on WhatsApp"
 msgstr "Позвонить в WhatsApp"
 
+#: separator/waba/login.py:52
+msgid "The code has expired: open the sign-in page on the site again."
+msgstr "Срок действия кода истёк: снова откройте страницу входа на сайте."
+
+#: separator/waba/login.py:58
+msgid ""
+"WhatsApp did not share your phone number: sign in with Telegram or email."
+msgstr ""
+"WhatsApp не передал ваш номер телефона: войдите через Telegram или по "
+"электронной почте."
+
+#: separator/waba/models.py:256
 msgid "Reply buttons"
 msgstr "Кнопки ответа"
 
+#: separator/waba/models.py:260
 msgid "Call permission request"
 msgstr "Запрос разрешения на звонок"
 
+#: separator/waba/softphone_views.py:36
+msgid "Online"
+msgstr "В сети"
+
+#: separator/waba/softphone_views.py:38
+msgid "Offline: reconnecting"
+msgstr "Нет связи: переподключение"
+
+#: separator/waba/softphone_views.py:39
+msgid "Incoming WhatsApp call"
+msgstr "Входящий звонок WhatsApp"
+
+#: separator/waba/softphone_views.py:40
+msgid "Outgoing WhatsApp call"
+msgstr "Исходящий звонок WhatsApp"
+
+#: separator/waba/softphone_views.py:41
+msgid "Answer"
+msgstr "Ответить"
+
+#: separator/waba/softphone_views.py:42
+msgid "Decline"
+msgstr "Отклонить"
+
+#: separator/waba/softphone_views.py:43
+msgid "Hang up"
+msgstr "Завершить"
+
+#: separator/waba/softphone_views.py:44
+msgid "Calling…"
+msgstr "Вызов…"
+
+#: separator/waba/softphone_views.py:45
+msgid "Ringing…"
+msgstr "Звонит…"
+
+#: separator/waba/softphone_views.py:46
+msgid "Talking"
+msgstr "Разговор"
+
+#: separator/waba/softphone_views.py:47
+msgid "Another operator answered the call"
+msgstr "На звонок ответил другой оператор"
+
+#: separator/waba/softphone_views.py:48
+msgid "Call ended"
+msgstr "Звонок завершён"
+
+#: separator/waba/softphone_views.py:49
+msgid "The client declined the call"
+msgstr "Клиент отклонил звонок"
+
+#: separator/waba/softphone_views.py:50
+msgid "Could not connect the call"
+msgstr "Не удалось соединить звонок"
+
+#: separator/waba/softphone_views.py:51
+msgid "Allow the microphone to make and answer calls"
+msgstr "Разрешите доступ к микрофону, чтобы звонить и отвечать на звонки"
+
+#: separator/waba/softphone_views.py:52
+msgid "Microphone off"
+msgstr "Микрофон выключен"
+
+#: separator/waba/softphone_views.py:56
+msgid "The client has not allowed calls from your business in WhatsApp."
+msgstr "Клиент не разрешил звонки от вашей компании в WhatsApp."
+
+#: separator/waba/softphone_views.py:57
+msgid "WhatsApp call limit exceeded"
+msgstr "Превышен лимит звонков WhatsApp"
+
+#: separator/waba/softphone_views.py:58
+msgid "Finish the current call first"
+msgstr "Сначала завершите текущий звонок"
+
+#: separator/waba/softphone_views.py:59
+msgid "Choose the number to call from"
+msgstr "Выберите номер, с которого звонить"
+
+#: separator/waba/softphone_views.py:60
+msgid "Enter a phone number"
+msgstr "Введите номер телефона"
+
+#: separator/waba/softphone_views.py:61
+msgid "The calls subscription of this number has expired"
+msgstr "Подписка на звонки этого номера закончилась"
+
+#: separator/waba/softphone_views.py:62
+msgid "WhatsApp refused the call"
+msgstr "WhatsApp отклонил звонок"
+
+#: separator/waba/utils.py:731
 msgid "Без имени"
 msgstr "Без имени"
 
+#: separator/waba/utils.py:1015
+msgid "Fill in all template parameters."
+msgstr "Заполните все параметры шаблона."
+
+#: separator/waba/views.py:83
+msgid "Messaging"
+msgstr "Сообщения"
+
+#: separator/waba/views.py:83
+msgid "SIP calls"
+msgstr "SIP-звонки"
+
+#: separator/waba/views.py:122
+msgid "Display name is not approved"
+msgstr "Отображаемое имя не одобрено"
+
+#: separator/waba/views.py:123
+#, python-format
+msgid "Display name status: %(status)s"
+msgstr "Статус отображаемого имени: %(status)s"
+
+#: separator/waba/views.py:132
 msgid "Phone is not registered"
 msgstr "Номер не зарегистрирован"
 
+#: separator/waba/views.py:133
 #, python-format
 msgid "Current status: %(status)s"
 msgstr "Текущий статус: %(status)s"
 
+#: separator/waba/views.py:141
 msgid "Phone number is not verified"
 msgstr "Номер телефона не подтвержден"
 
+#: separator/waba/views.py:142
 #, python-format
 msgid "Verification status: %(status)s"
 msgstr "Статус подтверждения: %(status)s"
 
+#: separator/waba/views.py:150
 msgid "Official Business Account is not enabled"
 msgstr "Официальный бизнес-аккаунт не включён"
 
+#: separator/waba/views.py:151
 msgid "You can submit an application for Official Business Account status."
 msgstr ""
 "Вы можете подать заявку на получение статуса официального бизнес-аккаунта."
 
+#: separator/waba/views.py:161
+msgid "Click to WhatsApp ad replies"
+msgstr "Ответы на рекламу Click to WhatsApp"
+
+#: separator/waba/views.py:162
+msgid "Marketing message replies"
+msgstr "Ответы на маркетинговые сообщения"
+
+#: separator/waba/views.py:163
+msgid "Utility message replies"
+msgstr "Ответы на сервисные сообщения"
+
+#: separator/waba/views.py:169
+#, python-format
+msgid ""
+"In Meta Business Suite open WhatsApp accounts → this number → Conversation "
+"routing and select our app for %(target)s."
+msgstr ""
+"В Meta Business Suite откройте WhatsApp accounts → этот номер → Conversation "
+"routing и выберите наше приложение для %(target)s."
+
+#: separator/waba/views.py:174
+msgid "Conversation routing was not checked"
+msgstr "Маршрутизацию разговоров проверить не удалось"
+
+#: separator/waba/views.py:180
+msgid "Conversation routing is not enabled"
+msgstr "Маршрутизация разговоров не включена"
+
+#: separator/waba/views.py:181
+msgid "All messages and calls of this number reach us."
+msgstr "Все сообщения и звонки этого номера поступают к нам."
+
+#: separator/waba/views.py:188
+msgid "Messages and calls of this number do not reach us"
+msgstr "Сообщения и звонки этого номера к нам не поступают"
+
+#: separator/waba/views.py:189
+msgid "customer messages and for calls with customers"
+msgstr "сообщений клиентов и для звонков с клиентами"
+
+#: separator/waba/views.py:195
+msgid "Customer messages go to another app"
+msgstr "Сообщения клиентов уходят в другое приложение"
+
+#: separator/waba/views.py:201
+msgid "Calls go to another app"
+msgstr "Звонки уходят в другое приложение"
+
+#: separator/waba/views.py:208
+msgid "These messages go to another app"
+msgstr "Эти сообщения уходят в другое приложение"
+
+#: separator/waba/views.py:214
+msgid "Standby"
+msgstr "Режим наблюдения (standby)"
+
+#: separator/waba/views.py:215
+msgid ""
+"We receive copies of conversations handled by another app; replies to them "
+"are sent from that app."
+msgstr ""
+"Мы получаем копии переписок, которые ведёт другое приложение; ответы в них "
+"отправляются из того приложения."
+
+#: separator/waba/views.py:264 separator/waba/views.py:523
 msgid "Server not connected"
 msgstr "Сервер не подключен"
 
+#: separator/waba/views.py:275
 msgid "SIP extension creation failed."
 msgstr "Ошибка создания SIP аккаунта"
 
+#: separator/waba/views.py:281
+msgid "Select the Bitrix24 portal"
+msgstr "Выберите портал Битрикс24"
+
+#: separator/waba/views.py:282
+msgid "Select the amoCRM account"
+msgstr "Выберите аккаунт amoCRM"
+
+#: separator/waba/views.py:283
+msgid "Select the Twenty workspace"
+msgstr "Выберите рабочее пространство Twenty"
+
+#: separator/waba/views.py:326
 msgid "This number is linked to another user."
 msgstr "Этот номер привязан к другому пользователю."
 
+#: separator/waba/views.py:398
 msgid "Line connected"
 msgstr "Линия подключена."
 
+#: separator/waba/views.py:404
+msgid "Line disconnected"
+msgstr "Линия отключена."
+
+#: separator/waba/views.py:412 separator/waba/views.py:1012
 msgid "The mailing has been added to the queue."
 msgstr "Рассылка добавлена в очередь"
 
+#: separator/waba/views.py:424
 #, python-format
 msgid "Template deletion queued: %(count)s"
 msgstr "Удаление шаблонов поставлено в очередь: %(count)s."
 
+#: separator/waba/views.py:439
 msgid "Template availability updated."
 msgstr "Доступность шаблонов обновлена."
 
+#: separator/waba/views.py:443
 msgid "WABA account is not connected to this phone."
 msgstr "Аккаунт WABA не подключен для этого номера."
 
+#: separator/waba/views.py:446
 msgid "Template sync has been queued."
 msgstr "Обновление списка шаблонов добавлено в очередь"
 
+#: separator/waba/views.py:457
 msgid "Invalid call destination"
 msgstr "Недопустимое направление звонка."
 
+#: separator/waba/views.py:516
 msgid "SIP Hostname and SIP Port are required"
 msgstr "Укажите адрес и порт SIP-сервера."
 
+#: separator/waba/views.py:558
 msgid "Voice calls feature is disabled"
 msgstr "Голосовые вызовы отключены"
 
+#: separator/waba/views.py:560
 #, python-format
 msgid "Call destination %(dest)s enabled"
 msgstr "Направление звонка активировано: %(dest)s"
 
+#: separator/waba/views.py:623
 msgid ""
 "Bitrix portal is not connected for this phone, SMS provider sync was skipped."
 msgstr ""
 "Портал Битрикс24 не подключён к этому номеру; синхронизация SMS-провайдера "
 "пропущена."
 
+#: separator/waba/views.py:628
 msgid "Bitrix settings updated."
 msgstr "Настройки Битрикс24 обновлены."
 
+#: separator/waba/views.py:630
 msgid "No Bitrix settings were changed."
 msgstr "Настройки Битрикс24 не изменились."
 
+#: separator/waba/views.py:634 separator/waba/views.py:654
+#: separator/waba/views.py:663 separator/waba/views.py:686
+#: separator/waba/views.py:716 separator/waba/views.py:726
 msgid "App is not connected to this phone WABA account."
 msgstr "Приложение не подключено к WABA этого номера."
 
+#: separator/waba/views.py:667
 msgid "Invalid verification method."
 msgstr "Некорректный способ подтверждения."
 
+#: separator/waba/views.py:680
 msgid "Verification code has been requested."
 msgstr "Код подтверждения запрошен."
 
+#: separator/waba/views.py:690
 msgid "Enter verification code."
 msgstr "Введите код подтверждения."
 
+#: separator/waba/views.py:728
 msgid "Official Business Account application is not available."
 msgstr "Подача заявки на официальный бизнес-аккаунт недоступна."
 
+#: separator/waba/views.py:730
 msgid ""
 "Official Business Account application is not available for WhatsApp Business "
 "App numbers."
@@ -2065,102 +4118,174 @@ msgstr ""
 "Заявка на официальный бизнес-аккаунт недоступна для номеров WhatsApp "
 "Business App."
 
+#: separator/waba/views.py:735
 msgid "Business website URL and primary country of operation are required."
 msgstr "URL сайта компании и основная страна деятельности обязательны."
 
+#: separator/waba/views.py:758
 msgid "Supporting links must contain from 5 to 10 URLs."
 msgstr "Поддерживающие ссылки должны содержать от 5 до 10 URL."
 
+#: separator/waba/views.py:769
 msgid "Official Business Account application has been submitted."
 msgstr "Заявка на официальный бизнес-аккаунт отправлена."
 
+#: separator/waba/views.py:776
 msgid "The tariff has expired "
 msgstr "Срок действия тарифа истёк "
 
-msgid "Please provide at least one recipient phone number."
-msgstr "Укажите номера получателей"
+#: separator/waba/views.py:822
+#, python-format
+msgid ""
+"Free broadcast limit for this month: %(left)s of %(limit)s messages left. "
+"Renew the CRM tariff to send more."
+msgstr ""
+"Бесплатный лимит рассылок на этот месяц: осталось %(left)s из %(limit)s "
+"сообщений. Чтобы отправить больше, продлите тариф CRM."
 
+#: separator/waba/views.py:829
+#, python-format
+msgid "no limit: CRM tariff paid until %(date)s"
+msgstr "без лимита: тариф CRM оплачен до %(date)s"
+
+#: separator/waba/views.py:832
+msgid "no limit"
+msgstr "без лимита"
+
+#: separator/waba/views.py:835
+msgid "free: unlimited"
+msgstr "бесплатно: без лимита"
+
+#: separator/waba/views.py:836
+#, python-format
+msgid "free: %(left)s of %(limit)s messages left this month"
+msgstr "бесплатно: в этом месяце осталось %(left)s из %(limit)s сообщений"
+
+#: separator/waba/views.py:862
 msgid "Phone not found"
 msgstr "Телефон не найден"
 
+#: separator/waba/views.py:868
 msgid "Template not found"
 msgstr "Нет доступных шаблонов"
 
+#: separator/waba/views.py:886
+msgid "Please provide at least one recipient phone number."
+msgstr "Укажите номера получателей"
+
+#: separator/waba/views.py:934 separator/waba/views.py:943
 msgid "Invalid schedule time"
 msgstr "Неправильное время"
 
+#: separator/waba/views.py:963
+msgid ""
+"The same broadcast was created a few seconds ago; the repeated form was "
+"ignored."
+msgstr ""
+"Такая же рассылка создана несколько секунд назад, повторная отправка формы "
+"пропущена."
+
+#: separator/waba/views.py:1003
 msgid "The mailing has been scheduled."
 msgstr "Рассылка запланирована."
 
+#: separator/waba/views.py:1067
 msgid "Broadcast has been cancelled."
 msgstr "Рассылка отменена"
 
+#: separator/waba/views.py:1145 separator/waba/views.py:1161
 msgid "Interactive message saved."
 msgstr "Интерактивное сообщение сохранено."
 
+#: separator/waba/views.py:1176
 msgid "Interactive message deleted."
 msgstr "Интерактивное сообщение удалено."
 
+#: separator/waba/views.py:1186
 msgid "This waba is linked to another user"
 msgstr "Этот WABA-аккаунт привязан к другому пользователю."
 
+#: separator/waba/views.py:1200
 msgid "App is not connected to this WABA account."
 msgstr "Приложение не подключено к этому WABA-аккаунту."
 
+#: separator/waba/views.py:1275 separator/waba/views.py:1314
 msgid "Only integrators can manage partner applications."
 msgstr "Управлять партнёрскими приложениями могут только интеграторы."
 
+#: separator/waba/views.py:1283
 msgid "API token has been reset."
 msgstr "API-токен сброшен."
 
+#: separator/waba/views.py:1298
 msgid "Partner application has been created."
 msgstr "Партнёрское приложение создано."
 
+#: separator/waba/views.py:1321
 msgid "Partner application has been deleted."
 msgstr "Партнёрское приложение удалено."
 
+#: separator/waba/views.py:1327
 msgid "Partner application has been updated."
 msgstr "Партнёрское приложение обновлено."
 
+#: separator/waweb/admin.py:81
 msgid "Default settings for new sessions"
 msgstr "Настройки по умолчанию для новых сессий"
 
+#: separator/waweb/admin.py:83
 msgid "These settings will be applied by default when creating new sessions."
 msgstr "Эти настройки будут применены по умолчанию при создании новых сессий."
 
+#: separator/waweb/forms.py:6
 msgid "Enter recipient numbers, one per line"
 msgstr "Введите номера получателей, по одному в строке"
 
+#: separator/waweb/forms.py:10
 msgid "Enter message text"
 msgstr "Введите текст сообщения"
 
+#: separator/waweb/forms.py:15
 msgid "Attachment"
 msgstr "Вложение"
 
+#: separator/waweb/forms.py:25
 msgid "You must provide either a message or a file."
 msgstr "Вы должны написать сообщение или отправить файл"
 
+#: separator/waweb/tasks.py:326
 msgid "From WhatsApp"
 msgstr "Из WhatsApp"
 
+#: separator/waweb/views.py:64
 msgid "You must connect WhatsApp first."
 msgstr "Сначала необходимо подключить WhatsApp."
 
+#: separator/waweb/views.py:73
+msgid "WhatsApp Web number"
+msgstr "Номер WhatsApp Web"
+
+#: separator/waweb/views.py:137
 msgid "You already have an incomplete connection. Click 'Connect'"
 msgstr "У вас уже есть незавершенное подключение. Нажмите 'Подключить'"
 
+#: separator/waweb/views.py:149 separator/waweb/views.py:176
 msgid "No available servers."
 msgstr "Нет доступных серверов."
 
+#: separator/waweb/views.py:237
 msgid "The temporary link has expired or is invalid."
 msgstr "Временная ссылка истекла или некорректна."
 
+#: separator/waweb/views.py:260
 #, python-format
 msgid "Your tariff expired on %(date)s"
 msgstr "Срок дествия вашего тарифа истек %(date)s"
 
+#: separator/waweb/views.py:265
 msgid "Phone not connected. Reconnection required."
 msgstr "Телефон не подключен. Необходимо произвести повторное подключение."
 
+#: separator/waweb/views.py:294
 msgid "Message sending task created."
 msgstr "Задача на отправку сообщений создана."

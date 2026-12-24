@@ -1,0 +1,37 @@
+{
+  "widget": {
+    "name": "",
+    "short_description": "Kommo'da WhatsApp Business arama ve sohbetleri",
+    "description": "Entegrasyon kuruldu. Ayarlarını açın ve bir WhatsApp numarası seçin: sohbetlerin Kommo'ya gelmesi için “Messages” sekmesinde, aramaları tarayıcıda yanıtlamak için “Calls” sekmesinde. Tarayıcının mikrofona erişmesine izin verin. Talimatlar: https://separator.biz/docs/",
+    "tour_description": "WhatsApp Business numaranızı (Cloud API) Kommo'ya bağlayın. Müşteri mesajları Kommo sohbetlerine gelir, yöneticiler fırsat kartından yanıt verir. Gelen WhatsApp aramaları doğrudan tarayıcıda yanıtlanır: açılır arama kartı, telefonsuz görüşme, görüşme kaydı ve kişi kartında arama geçmişi. Arama önce sorumlu yöneticiye, ardından herkese yönlendirilebilir. separator.biz hesabınızda bağlı bir WhatsApp Business numarası gerekir.",
+    "call_action": "WhatsApp ile ara"
+  },
+  "phone": {
+    "incoming": "Gelen WhatsApp araması",
+    "answer": "Yanıtla",
+    "decline": "Reddet",
+    "hangup": "Kapat",
+    "connecting": "Bağlanıyor…",
+    "in_call": "Görüşmede",
+    "taken": "Arama bir çalışma arkadaşı tarafından yanıtlandı",
+    "failed": "Arama yanıtlanamadı",
+    "no_mic": "Mikrofon erişimi yok",
+    "outgoing": "Giden WhatsApp araması",
+    "from_line": "Numaradan",
+    "call": "Ara",
+    "cancel": "İptal",
+    "calling": "Aranıyor…",
+    "busy": "Zaten devam eden bir arama var",
+    "no_permission": "Müşteri işletmenizden gelen aramalara izin vermedi",
+    "limit": "WhatsApp arama sınırı aşıldı",
+    "rejected": "Müşteri aramayı reddetti",
+    "dial_failed": "Arama yapılamadı",
+    "no_lines": "Arama için WhatsApp numarası yok: entegrasyon ayarlarından bir numara bağlayın",
+    "expired": "Bu numaranın arama aboneliğinin süresi doldu"
+  },
+  "settings": {
+    "note": "Yorum (isteğe bağlı)",
+    "connecting": "Entegrasyon bağlanıyor…",
+    "failed": "Ayarlar yüklenemedi. Sayfayı yenileyin"
+  }
+}

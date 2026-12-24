@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}Twenty{% endblock title %}
+{% block content %}
+<div class="container">
+  <h3>Twenty</h3>
+  <p>{% trans "Install the Separator app in Twenty and connect your Separator account there. The workspace appears here automatically." %}</p>
+
+  {% if accounts %}
+    <ul class="list-unstyled mb-4">
+      {% for account in accounts %}
+        <li>{{ account }}{% if account.workspace_name %} · {{ account.instance_url }}{% endif %}{% if not account.active %} · {% trans "Twenty connection is inactive" %}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <table class="table table-bordered">
+    <thead><tr><th>{% trans "Channel" %}</th><th>CRM</th><th>{% trans "Subscription until" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for knot in knots %}
+        <tr>
+          <td>{{ knot.label }} ({{ knot.service }})</td>
+          <td>
+            {% if knot.twenty_account_id %}Twenty — {{ knot.twenty_account }}
+            {% elif knot.line_id %}Bitrix24
+            {% elif knot.amo_source_id %}amoCRM
+            {% else %}{% trans "Free" %}{% endif %}
+          </td>
+          <td{% if knot.is_expired %} class="text-danger"{% endif %}>
+            {% if knot.date_end %}{{ knot.date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
+          </td>
+          <td>
+            {% if knot.twenty_account_id %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="account_id" value="{{ knot.twenty_account_id }}">
+                <input type="hidden" name="knot_id" value="{{ knot.pk }}">
+                <button class="btn btn-outline-secondary btn-sm" name="action" value="unlink">{% trans "Disconnect" %}</button>
+              </form>
+            {% elif not knot.crm_connected and active_accounts %}
+              <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="knot_id" value="{{ knot.pk }}">
+                <select class="form-select form-select-sm" name="account_id" aria-label="Twenty">
+                  {% for account in active_accounts %}
+                    <option value="{{ account.pk }}">{{ account }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-outline-primary btn-sm" name="action" value="link">{% trans "Connect" %}</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock content %}

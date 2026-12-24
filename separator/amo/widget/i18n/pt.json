@@ -1,0 +1,37 @@
+{
+  "widget": {
+    "name": "",
+    "short_description": "Chamadas e chats do WhatsApp Business no Kommo",
+    "description": "A integração está instalada. Abra as configurações e escolha um número do WhatsApp: na aba “Messages” para trazer os chats ao Kommo e na aba “Calls” para atender chamadas no navegador. Permita que o navegador use o microfone. Instruções: https://separator.biz/docs/",
+    "tour_description": "Conecte seu número do WhatsApp Business (Cloud API) ao Kommo. As mensagens dos clientes chegam aos chats do Kommo, e os gerentes respondem pelo cartão do lead. As chamadas recebidas do WhatsApp são atendidas diretamente no navegador: cartão de chamada pop-up, conversa sem telefone, gravação da chamada e registro de chamadas no cartão do contato. A chamada pode ir primeiro para o gerente responsável e depois para todos. É necessário um número do WhatsApp Business conectado na sua conta separator.biz.",
+    "call_action": "Ligar pelo WhatsApp"
+  },
+  "phone": {
+    "incoming": "Chamada do WhatsApp recebida",
+    "answer": "Atender",
+    "decline": "Recusar",
+    "hangup": "Desligar",
+    "connecting": "Conectando…",
+    "in_call": "Em chamada",
+    "taken": "Um colega atendeu a chamada",
+    "failed": "Não foi possível atender a chamada",
+    "no_mic": "Sem acesso ao microfone",
+    "outgoing": "Chamada de saída do WhatsApp",
+    "from_line": "Do número",
+    "call": "Ligar",
+    "cancel": "Cancelar",
+    "calling": "Chamando…",
+    "busy": "Já há uma chamada em andamento",
+    "no_permission": "O cliente não permitiu chamadas da sua empresa",
+    "limit": "Limite de chamadas do WhatsApp excedido",
+    "rejected": "O cliente recusou a chamada",
+    "dial_failed": "Não foi possível fazer a chamada",
+    "no_lines": "Não há número do WhatsApp para chamadas: conecte um número nas configurações da integração",
+    "expired": "A assinatura de chamadas deste número expirou"
+  },
+  "settings": {
+    "note": "Comentário (opcional)",
+    "connecting": "Conectando a integração…",
+    "failed": "Não foi possível carregar as configurações. Recarregue a página"
+  }
+}

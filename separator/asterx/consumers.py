@@ -8,7 +8,7 @@ from redis.exceptions import RedisError
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from .models import Server, Context
-from separator.bitrix.models import User as BitrixUser, Credential
+from .utils import portal_access_token
 
 redis_client = redis.Redis.from_url(
     settings.ASTERX_REDIS_URL,
@@ -115,9 +115,8 @@ class ServerAuthConsumer(AsyncWebsocketConsumer):
             
             await self.process_contexts(contexts)
         else:
-            # 5. setup_complete == True — сверить entity_id/pbx_uuid
-            if (str(self.server.entity_id) == str(entity_id) and
-                str(self.server.pbx_uuid) == str(pbx_uuid)):
+            # 5. setup_complete == True — сверить entity_id
+            if str(self.server.entity_id) == str(entity_id):
                 await self.save_server_data(version, system)
                 await self.activate_channel()
                 server_data = await self.get_server_and_instance_data()
@@ -228,15 +227,7 @@ class ServerAuthConsumer(AsyncWebsocketConsumer):
         instance = settings.app_instance
         portal = instance.portal
 
-        bitrix_user = BitrixUser.objects.filter(owner=server.owner, bitrix=portal).first()
-        access_token = None
-        if bitrix_user:
-            credential = Credential.objects.filter(
-                user=bitrix_user,
-                app_instance=instance,
-            ).first()
-            if credential:
-                access_token = credential.access_token
+        access_token = portal_access_token(instance)
 
         # user_token = None
         # if server.owner:

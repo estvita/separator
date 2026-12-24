@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Connect Twenty" %}{% endblock title %}
+{% block content %}
+<div class="container">
+  <h3>{% trans "Connect Twenty" %}</h3>
+  <p>{% blocktrans %}Connect your Separator account to {{ portal_url }}?{% endblocktrans %}</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit">{% trans "Authorize connection" %}</button>
+  </form>
+</div>
+{% endblock content %}

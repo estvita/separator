@@ -33,7 +33,7 @@ PATHS = {
     path.strip()
     for path in env(
         "WEBHOOK_BUFFER_PATHS",
-        "/api/bitrix/,/api/bitrix/sms/,/api/bitrix/bizproc/,/api/waba/",
+        "/api/bitrix/,/api/bitrix/sms/,/api/bitrix/bizproc/,/api/waba/,/api/amo/,/api/telegram/",
     ).split(",")
     if path.strip()
 }

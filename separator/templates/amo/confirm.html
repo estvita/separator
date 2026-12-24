@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+  {% trans "Connect amoCRM" %}
+{% endblock title %}
+
+{% block content %}
+<div class="container" style="max-width: 560px;">
+  <h3>{% trans "Connect amoCRM" %}</h3>
+  <p>{% blocktrans %}Link amoCRM account <strong>{{ domain }}</strong> to the separator.biz account <strong>{{ email }}</strong>?{% endblocktrans %}</p>
+  <p class="text-muted">{% trans "Its users will see your WhatsApp numbers in the widget and can route their messages and calls to this amoCRM account. If you did not request it, close this page." %}</p>
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="btn btn-primary">{% trans "Connect" %}</button>
+  </form>
+</div>
+{% endblock content %}

@@ -12,14 +12,20 @@ from .models import User
 
 try:
     from django_recaptcha.fields import ReCaptchaField
+    from django_recaptcha.widgets import ReCaptchaV2Checkbox
 except ImportError:
     ReCaptchaField = None
 
 
 class UserAdminChangeForm(admin_forms.UserChangeForm):
+    # Users who signed up with Telegram have no email.
+    email = EmailField(label=_("email address"), required=False)
+
     class Meta(admin_forms.UserChangeForm.Meta):  # type: ignore[name-defined]
         model = User
-        field_classes = {"email": EmailField}
+
+    def clean_email(self):
+        return self.cleaned_data.get("email") or None
 
 
 class UserAdminCreationForm(admin_forms.UserCreationForm):
@@ -64,7 +70,9 @@ class UserSignupForm(SignupForm):
 
 if ReCaptchaField is not None:
     class VendorSignupForm(UserSignupForm):
-        captcha = ReCaptchaField()
+        # No data-callback: the widget's default onSubmit_<uuid> was defined by its inline script, which is gone
+        # (templates/django_recaptcha/includes/js_v2_checkbox.html); the checkbox puts the token into the form itself.
+        captcha = ReCaptchaField(widget=ReCaptchaV2Checkbox(attrs={"data-callback": ""}))
 else:
     class VendorSignupForm(UserSignupForm):
         def __init__(self, *args, **kwargs):

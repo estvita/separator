@@ -1,0 +1,85 @@
+{% load i18n %}
+{% comment %}
+Steps of the messenger code page (account/messenger_login.html and the amoCRM widget frame): send login_<nonce> from a
+messenger, then enter the 6-digit answer. Context of users.messenger_login.page() plus error. The frame has no cookies:
+it passes frame = {"otp": hidden fields of the code form} and other messengers with their hidden fields (fields), which
+become POST buttons instead of links.
+{% endcomment %}
+<h2 class="h5 mb-3">{% trans "Step 1. Send the code from a messenger" %}</h2>
+{% for way in ways %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3 align-items-center">
+        {# The amoCRM frame is narrower than md: the QR shows there from sm. #}
+        <div class="{% if frame %}col-sm-auto d-none d-sm-block{% else %}col-md-auto d-none d-md-block{% endif %} text-center" style="width: 180px;">
+          {{ way.qr }}
+          <div class="small text-muted">{% trans "Scan with the phone camera" %}</div>
+        </div>
+        <div class="col">
+          <div class="d-grid gap-2 mb-2">
+            {% if way.channel == "whatsapp" %}
+              <a class="btn btn-lg d-flex align-items-center justify-content-center gap-2 text-white" style="background-color: #008069;" href="{{ way.url }}" target="_blank" rel="noopener">{% include "account/messenger_icon.html" with channel="whatsapp" size=24 %}{% trans "Open WhatsApp" %}</a>
+              <a class="btn btn-outline-success" href="{{ way.web_url }}" target="_blank" rel="noopener">{% trans "Open WhatsApp Web" %}</a>
+            {% else %}
+              <a class="btn btn-lg d-flex align-items-center justify-content-center gap-2 text-white" style="background-color: #167ac6;" href="{{ way.url }}" target="_blank" rel="noopener">{% include "account/messenger_icon.html" with channel="telegram" size=24 %}{% trans "Open Telegram" %}</a>
+              <a class="btn btn-outline-primary" href="{{ way.web_url }}" target="_blank" rel="noopener">{% trans "Open Telegram Web" %}</a>
+            {% endif %}
+          </div>
+          <p class="small text-muted mb-0">
+            {% if way.channel == "whatsapp" %}
+              {% trans "WhatsApp opens a chat with the code: press Send." %}
+              {% trans "Send it from the number you sign in with: it becomes your verified phone number." %}
+            {% else %}
+              {% trans "Telegram opens the bot: press Start." %}
+              {% if purpose == "verify" %}{% trans "Then share your phone number with the button in the bot." %}{% elif purpose == "login" %}{% trans "If you are new, share your phone number with the button in the bot." %}{% endif %}
+            {% endif %}
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+{% for way in ways %}
+  <p class="small mb-1">
+    {% blocktrans with url=way.contact_url name=way.name %}Or send the code yourself to <a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>.{% endblocktrans %}
+  </p>
+{% endfor %}
+<div class="input-group input-group-sm mb-1" style="max-width: 360px;">
+  <input type="text" class="form-control font-monospace" id="messenger-login-code" value="{{ code }}" readonly
+         aria-label="{% trans 'Code to send:' %}">
+  <button type="button" class="btn btn-outline-secondary" id="messenger-login-copy" aria-live="polite"
+          data-copied-text="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+</div>
+{% if others %}
+  <p class="small mt-2">
+    {% trans "Another messenger:" %}
+    {% for other in others %}{% if frame %}<button type="submit" form="messenger-other-{{ other.channel }}" class="btn btn-link p-0 align-baseline">{{ other.label }}</button>{% else %}<a href="{{ other.url }}">{{ other.label }}</a>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+  </p>
+{% endif %}
+
+{# The messenger answers the code above with a 6-digit code: only the account that sent it gets this one. #}
+<form method="post" {% if not frame %}action="{{ request.get_full_path }}"{% endif %} class="mt-4" style="max-width: none;">
+  {% if frame %}{% for name, value in frame.otp.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% else %}{% csrf_token %}{% endif %}
+  <h2 class="h5 mb-3">
+    <label for="messenger-login-otp">{% if sent_to %}{% blocktrans with channel=sent_to %}Step 2. Enter the code from {{ channel }}{% endblocktrans %}{% else %}{% trans "Step 2. Enter the 6-digit code from the reply" %}{% endif %}</label>
+  </h2>
+  <div style="max-width: 320px;">
+    <input type="text" name="otp" id="messenger-login-otp"
+           class="form-control form-control-lg text-center font-monospace mb-2{% if error %} is-invalid{% endif %}"
+           style="letter-spacing: .5em; font-size: 1.75rem;"
+           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required
+           {% if error %}aria-invalid="true" aria-describedby="messenger-login-error"{% endif %}
+           {% if sent_to or error %}autofocus{% endif %}>
+    {% if error %}<div class="invalid-feedback d-block mb-2" id="messenger-login-error">{{ error }}</div>{% endif %}
+    <div class="d-grid">
+      <button type="submit" class="btn btn-primary btn-lg">{% if purpose == "login" %}{% trans "Sign in" %}{% else %}{% trans "Confirm" %}{% endif %}</button>
+    </div>
+  </div>
+</form>
+{% if frame %}
+  {% for other in others %}
+    <form method="post" id="messenger-other-{{ other.channel }}">
+      {% for name, value in other.fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    </form>
+  {% endfor %}
+{% endif %}

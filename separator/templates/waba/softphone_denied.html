@@ -1,0 +1,21 @@
+{% load static i18n %}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% trans "WhatsApp softphone" %}</title>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" />
+  </head>
+  <body>
+    <main class="container py-4">
+      <div class="alert alert-warning mb-0">
+        {% if expired %}
+        {% trans "The link has expired. Open the softphone again." %}
+        {% else %}
+        {% trans "You have no access to the softphone." %}
+        {% endif %}
+      </div>
+    </main>
+  </body>
+</html>

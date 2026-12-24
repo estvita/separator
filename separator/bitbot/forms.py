@@ -4,6 +4,13 @@ from django.utils.translation import gettext_lazy as _
 from .models import ChatBot, Connector, AppInstance, Command, CommandLang
 from separator.bitrix.models import User as BitrixUser
 
+
+def accessible_connectors(user):
+    admin_portal_ids = BitrixUser.objects.filter(owner=user, admin=True, active=True).values_list('bitrix_id', flat=True)
+    return Connector.objects.filter(
+        Q(owner=user) | Q(chatbots__app_instance__portal__id__in=admin_portal_ids)
+    ).distinct()
+
 class ConnectorForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -56,7 +63,7 @@ class ChatBotForm(forms.ModelForm):
             app__bitbot=True
         ).distinct()
         
-        self.fields['connector'].queryset = Connector.objects.filter(owner=user)
+        self.fields['connector'].queryset = accessible_connectors(user)
         if self.instance.pk and self.instance.bot_id:
             self.fields['bot_type'].disabled = True
             self.fields['app_instance'].disabled = True

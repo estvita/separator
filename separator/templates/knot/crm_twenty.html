@@ -1,0 +1,31 @@
+<div class="mt-3">
+  {% if knot.twenty_account_id %}
+    <p>Connected to Twenty workspace <strong>{{ knot.twenty_account }}</strong>.</p>
+    <form method="post" action="{% url 'twenty-accounts' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="unlink">
+      <input type="hidden" name="account_id" value="{{ knot.twenty_account_id }}">
+      <input type="hidden" name="knot_id" value="{{ knot.pk }}">
+      <button type="submit" class="btn btn-outline-danger">Disconnect</button>
+    </form>
+  {% elif knot.crm_connected %}
+    <p>This channel is connected to another CRM. Disconnect it there before connecting Twenty.</p>
+  {% else %}
+    <form method="post" action="{% url 'twenty-accounts' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="link">
+      <input type="hidden" name="knot_id" value="{{ knot.pk }}">
+      <label for="twenty-account-{{ knot.pk }}" class="form-label">Twenty workspace</label>
+      <div class="d-flex gap-2" style="max-width: 640px;">
+        <select id="twenty-account-{{ knot.pk }}" name="account_id" class="form-select" required>
+          <option value="" selected disabled>Select a workspace</option>
+          {% for account in knot.owner.twenty_accounts.all %}
+            {% if account.active %}<option value="{{ account.pk }}">{{ account }}</option>{% endif %}
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" type="submit">Connect</button>
+      </div>
+    </form>
+  {% endif %}
+  <a href="{% url 'twenty-accounts' %}" class="d-inline-block mt-3">Manage Twenty workspaces</a>
+</div>

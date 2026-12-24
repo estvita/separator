@@ -1,5 +1,6 @@
 from django.db.models import Q
 from django.contrib import messages
+from django.urls import reverse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.dateparse import parse_time
 from django.utils import timezone
@@ -7,11 +8,13 @@ import requests
 
 from separator.decorators import login_message_required, user_message
 
-import separator.bitrix.utils as bitrix_utils
+from separator.knot import lines as knot_lines
+from separator.knot import search as knot_search
 
 from .forms import OlxAdvertForm, olx_advert_initial
 from .models import OlxAdvert, OlxApp, OlxCategory, OlxCity, OlxDistrict, OlxRegion, OlxUser
 from .tasks import refresh_token
+from .utils import authorization_link
 
 
 def _olx_headers(olx_user):
@@ -105,82 +108,73 @@ def _olx_error_message(response):
 
 
 def _get_allowed_olx_user(request, account_id):
-    portals, _, _ = bitrix_utils.get_instances(request, "olx")
+    portals, _, _ = knot_lines.available(request, "olx")
     return get_object_or_404(
         OlxUser,
         Q(id=account_id),
-        Q(line__portal__in=portals) | Q(owner=request.user),
+        Q(knot__line__portal__in=portals) | Q(owner=request.user),
     )
 
 
 def _has_active_subscription(olx_user):
-    return not olx_user.date_end or olx_user.date_end > timezone.now()
+    return not olx_user.knot.date_end or olx_user.knot.date_end > timezone.now()
 
 
 @login_message_required(code="olx")
 def olx_accounts(request):
     connector_service = "olx"
-    portals, instances, lines = bitrix_utils.get_instances(request, connector_service)
+    portals, instances, lines = knot_lines.available(request, connector_service)
     if not instances:
         user_message(request, "olx_install")
 
-    b24_data = request.session.get('b24_data')
-    selected_portal = None
-    if b24_data:
-        member_id = b24_data.get("member_id")
-        if member_id:
-            selected_portal = portals.filter(member_id=member_id).first()
-    if selected_portal:
-        accounts = OlxUser.objects.filter(
-            Q(line__portal=selected_portal) | Q(owner=request.user, line__isnull=True)
-        )
-        lines = lines.filter(portal=selected_portal)
-        instances = instances.filter(portal=selected_portal)
-    else:
-        accounts = OlxUser.objects.filter(
-            Q(line__portal__in=portals) | Q(owner=request.user)
-        )
+    accounts = (
+        OlxUser.objects.filter(Q(knot__line__portal__in=portals) | Q(owner=request.user))
+        .select_related("knot", "knot__line", "knot__line__portal", "knot__line__connector")
+        .order_by("name", "olx_id")
+    )
+    page_obj, q, free = knot_search.channel_page(request, accounts, ("olx_id", "name", "email", "phone"))
 
     olx_apps = OlxApp.objects.all()
 
     if request.method == "POST":
-        if "filter_portal_id" in request.POST:
-            filter_portal_id = request.POST.get("filter_portal_id")
-            if filter_portal_id == "all":
-                request.session.pop('b24_data', None)
-            else:
-                portal = portals.filter(id=filter_portal_id).first()
-                if portal:
-                    request.session['b24_data'] = {"member_id": portal.member_id}
-            return redirect('olx-accounts')
         action = request.POST.get("action")
 
         if action == "connect":
-            olx_app_id = request.POST.get("olx_app")
-            olx_app = OlxApp.objects.get(id=olx_app_id)
-            return render(request, "olx/redirect_page.html", {"auth_link": olx_app.authorization_link})
-        else:
-            olx_id = request.POST.get("olx_id")
-            line_id = request.POST.get("line_id")
-            olx_user = get_object_or_404(OlxUser, id=olx_id)
-            if olx_user.owner_id and olx_user.owner_id != request.user.id:
-                messages.error(request, "This number is linked to another user")
-                return redirect("olx-accounts")
-            try:
-                bitrix_utils.connect_line(request, line_id, olx_user, connector_service)
-            except Exception as e:
-                messages.error(request, str(e))
+            olx_app = get_object_or_404(OlxApp, id=request.POST.get("olx_app"))
+            return render(request, "olx/redirect_page.html", {"auth_link": authorization_link(olx_app, request.user)})
 
     return render(request, "olx/accounts.html", 
         {
-            "olx_accounts": accounts,
+            "page_obj": page_obj,
+            "q": q,
+            "free": free,
             "olx_apps": olx_apps,
-            "instances": instances,
-            "olx_lines": lines,
-            "portals": portals,
-            "selected_portal_id": selected_portal.id if selected_portal else "all",
         }
     )
+
+
+@login_message_required(code="olx")
+def olx_account_detail(request, account_id):
+    portals, instances, lines = knot_lines.available(request, "olx")
+    olx_user = _get_allowed_olx_user(request, account_id)
+    if request.method == "POST" and request.POST.get("action") == "link_line":
+        if olx_user.owner_id and olx_user.owner_id != request.user.id:
+            messages.error(request, "This number is linked to another user")
+        else:
+            try:
+                knot_lines.connect(request, request.POST.get("line_id"), olx_user, "olx", portals=portals)
+            except Exception as e:
+                messages.error(request, str(e))
+        return redirect("olx-account", account_id=olx_user.id)
+
+    return render(request, "knot/channel_detail.html", {
+        "title": f"OLX: {olx_user.name or olx_user.olx_id}",
+        "info": f"OLX ID: {olx_user.olx_id} | {olx_user.email or '-'} | {olx_user.phone or '-'}",
+        "knot": olx_user.knot,
+        "lines": lines,
+        "instances": instances,
+        "back_url": reverse("olx-accounts"),
+    })
 
 
 @login_message_required(code="olx")

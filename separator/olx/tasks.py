@@ -1,12 +1,14 @@
 import logging
+import re
+from datetime import datetime, timezone as dt_timezone
+
 from django.utils import timezone
-from django.utils.translation import gettext as _
+from django.utils.dateparse import parse_datetime
 from django.conf import settings
 import requests
 from celery import shared_task
 
-import separator.bitrix.tasks as bitrix_tasks
-from separator.bitrix.models import AppInstance
+from separator.knot import crm as knot_crm
 
 from .models import (
     OlxAdvert,
@@ -21,6 +23,7 @@ from .models import (
 from .utils import deactivate_task
 
 logger = logging.getLogger("django")
+EPOCH = datetime(1970, 1, 1, tzinfo=dt_timezone.utc)
 
 
 def _partner_request(user, method, path, **kwargs):
@@ -203,7 +206,7 @@ def process_olx_pushups():
     )
     for advert in adverts:
         user = advert.olx_user
-        if user.date_end and now > user.date_end:
+        if user.knot.date_end and now > user.knot.date_end:
             continue
 
         response = _partner_request(
@@ -340,16 +343,130 @@ def sync_olx_dictionaries(olx_user_id):
     }
 
 
+THREADS_PAGE_SIZE = 50
+LEGACY_CHAT_ID = re.compile(r"(\d+)-(.+)-(\d+)")
+
+
+def _olx_headers(user):
+    return {"Authorization": f"Bearer {user.access_token}", "Version": "2.0"}
+
+
+def _parse_time(value):
+    moment = parse_datetime(value) if value else None
+    if moment and timezone.is_naive(moment):
+        moment = timezone.make_aware(moment, dt_timezone.utc)
+    return moment
+
+
+def _message_order(message):
+    return (_parse_time(message.get("created_at")) or EPOCH, int(message.get("id") or 0), message.get("uuid") or "")
+
+
+def thread_for_chat(chat_id):
+    """OLX thread behind a CRM chat ID."""
+    thread = OlxThread.objects.select_related("olx_user__olxapp").filter(crm_chat_id=chat_id).first()
+    if thread:
+        return thread
+    # Chats opened before crm_chat_id existed and not polled since: "<thread id>-<account>-<interlocutor id>".
+    match = LEGACY_CHAT_ID.fullmatch(chat_id or "")
+    if not match:
+        raise OlxThread.DoesNotExist(f"OLX thread not found for chat {chat_id}")
+    thread = OlxThread.objects.select_related("olx_user__olxapp").get(
+        thread_id=int(match[1]), olx_user__olx_id=match[2], crm_chat_id__isnull=True,
+    )
+    thread.crm_chat_id = chat_id
+    thread.interlocutor_id = thread.interlocutor_id or int(match[3])
+    thread.save(update_fields=["crm_chat_id", "interlocutor_id"])
+    return thread
+
+
+def _remember_last_message(thread, message):
+    thread.last_message_uuid = message.get("uuid") or ""
+    thread.last_message_at = _parse_time(message.get("created_at")) or thread.last_message_at
+    thread.last_message_id = int(message.get("id") or 0) or thread.last_message_id
+
+
+def _new_messages(thread, messages):
+    if thread.last_message_uuid:
+        uuids = [message.get("uuid") for message in messages]
+        if thread.last_message_uuid in uuids:
+            return messages[uuids.index(thread.last_message_uuid) + 1:]
+    if thread.last_message_at:
+        return [m for m in messages if _message_order(m)[0] > thread.last_message_at]
+    if thread.last_message_id:
+        return [m for m in messages if int(m.get("id") or 0) > thread.last_message_id]
+    return messages
+
+
+def _sync_thread(user, data):
+    """Find or create the local thread for an OLX thread object; returns (thread, created)."""
+    thread_uuid = data.get("uuid")
+    legacy_id = data.get("id")
+    thread = None
+    if thread_uuid:
+        thread = OlxThread.objects.filter(olx_user=user, thread_uuid=thread_uuid).first()
+    if thread is None and legacy_id:
+        thread = OlxThread.objects.filter(olx_user=user, thread_id=legacy_id).first()
+    created = thread is None
+    if created:
+        thread = OlxThread.objects.create(olx_user=user, thread_uuid=thread_uuid, thread_id=legacy_id)
+    thread.thread_uuid = thread_uuid or thread.thread_uuid
+    thread.thread_id = legacy_id or thread.thread_id
+    thread.interlocutor_id = data.get("interlocutor_id") or thread.interlocutor_id
+    if not thread.crm_chat_id:
+        if created:
+            thread.crm_chat_id = f"olx-{thread.pk}"
+        else:
+            # Keep the chat that already exists in the CRM for this thread.
+            thread.crm_chat_id = f"{thread.thread_id}-{user.olx_id}-{thread.interlocutor_id}"
+    thread.save()
+    return thread, created
+
+
+def _list_threads(base_url, headers):
+    threads = []
+    offset = 0
+    while True:
+        response = requests.get(f"{base_url}/api/partner/threads", headers=headers,
+                                params={"offset": offset, "limit": THREADS_PAGE_SIZE})
+        if response.status_code != 200:
+            return response, threads
+        page = response.json().get("data", [])
+        threads.extend(page)
+        if len(page) < THREADS_PAGE_SIZE:
+            return response, threads
+        offset += THREADS_PAGE_SIZE
+
+
+def _crm_files(crm, message, headers):
+    """Message attachments and CVs re-hosted for the CRM: OLX URLs need the partner token."""
+    files = []
+    for item in [*(message.get("attachments") or []), *(message.get("cvs") or [])]:
+        url = item.get("url")
+        if not url:
+            continue
+        name = item.get("name") or url.rstrip("/").rsplit("/", 1)[-1]
+        response = requests.get(url, headers=headers, timeout=(10, 60))
+        if response.status_code != 200:
+            logger.warning("OLX attachment %s not downloaded: %s", url, response.status_code)
+            continue
+        file_url = crm.file_url(response.content, name)
+        if file_url:
+            files.append({"url": file_url, "name": name})
+    return files
+
+
+def crm_user_id(chat_id):
+    thread = OlxThread.objects.filter(crm_chat_id=chat_id).only("interlocutor_id").first()
+    return thread.interlocutor_id if thread else None
+
+
 @shared_task(queue='olx')
 def send_message(chat_id, text, files=None):
-    threadid, olx_user_id, _ = chat_id.split("-")
-    user = OlxUser.objects.get(olx_id=olx_user_id)
-    api_url = f"https://www.{user.olxapp.client_domain}/api/partner/threads/{threadid}/messages"
-
-    headers = {
-        "Authorization": f"Bearer {user.access_token}",
-        "Version": "2.0",
-    }
+    thread = thread_for_chat(chat_id)
+    user = thread.olx_user
+    api_url = f"https://www.{user.olxapp.client_domain}/api/partner/threads/{thread.api_id}/messages"
+    headers = _olx_headers(user)
 
     payload = {"text": text}
     if files:
@@ -361,24 +478,12 @@ def send_message(chat_id, text, files=None):
     response = requests.post(api_url, headers=headers, json=payload)
 
     if response.status_code == 401:
-        refresh_token(olx_user_id)
+        refresh_token(user.olx_id)
         user.refresh_from_db(fields=["access_token"])
-        headers["Authorization"] = f"Bearer {user.access_token}"
+        headers = _olx_headers(user)
         response = requests.post(api_url, headers=headers, json=payload)
 
-    if response.status_code == 200:
-        msg_data = response.json().get("data")
-        message_id = int(msg_data.get("id") or 0)
-        thread_id = int(msg_data.get("thread_id") or threadid)
-        olx_thread, _ = OlxThread.objects.get_or_create(
-            olx_user=user,
-            thread_id=thread_id,
-            defaults={"last_message_id": 0, "total_count": 0},
-        )
-        if message_id > olx_thread.last_message_id:
-            olx_thread.last_message_id = message_id
-            olx_thread.save(update_fields=["last_message_id"])
-    else:
+    if response.status_code != 200:
         try:
             error = response.json().get("error", {})
             error_text = error.get("detail") or error.get("title") or response.text
@@ -386,6 +491,11 @@ def send_message(chat_id, text, files=None):
             error_text = response.text
         raise Exception(f"OLX send message failed: {response.status_code} {error_text}")
 
+    # Do not echo our own message back to the CRM on the next poll.
+    message = response.json().get("data") or {}
+    thread.thread_uuid = thread.thread_uuid or message.get("thread_uuid")
+    _remember_last_message(thread, message)
+    thread.save()
     return response.json()
 
 
@@ -393,136 +503,81 @@ def send_message(chat_id, text, files=None):
 def get_threads(olx_user_id):
     try:
         user = OlxUser.objects.get(olx_id=olx_user_id)
-        line = None
-        app_instance = None
-        if user.line:
-            line = user.line
-            if line.connector:
-                connector_code = line.connector.code
-                app_instance = AppInstance.objects.filter(
-                    portal=line.portal,
-                    app__connectors=line.connector,
-                ).distinct().order_by("id").first()
-        if not line or not line.connector or not app_instance:
+        crm = knot_crm.target(user.knot)
+        if not crm:
             deactivate_task(olx_user_id)
             logger.info(f"OLX task deactivated for user {olx_user_id}: line is not connected.")
             return
 
-        if user.date_end and timezone.now() > user.date_end:
+        if user.knot.date_end and timezone.now() > user.knot.date_end:
             deactivate_task(olx_user_id)
             logger.info(f"OLX task deactivated for user {olx_user_id}: tariff expired.")
             return
 
-        olx_app = user.olxapp
-        BASE_URL = f"https://www.{olx_app.client_domain}"
-        api_url = f"{BASE_URL}/api/partner/threads/"
-        headers = {
-            "Authorization": f"Bearer {user.access_token}",
-            "Version": "2.0",
-        }
-
-        response = requests.get(api_url, headers=headers)
+        base_url = f"https://www.{user.olxapp.client_domain}"
+        headers = _olx_headers(user)
+        response, threads = _list_threads(base_url, headers)
         if user.status != response.status_code:
             user.status = response.status_code
             user.save()
-            
-        if response.status_code == 200:
-            threads = response.json().get("data", [])
-            # Обрабатываем каждый thread
-            for thread in threads:
-                unread_count = thread.get("unread_count", 0)
-                total_count = int(thread.get("total_count") or 0)
-                thread_id = thread.get("id")
-                advert_id = thread.get("advert_id")
-                advert_url = f"{BASE_URL}/d/{advert_id}/"
-                interlocutor_id = thread.get("interlocutor_id")
-                chat_id = f"{thread_id}-{olx_user_id}-{interlocutor_id}"
-                olx_thread, created = OlxThread.objects.get_or_create(
-                    olx_user=user,
-                    thread_id=thread_id,
-                    defaults={"last_message_id": 0, "total_count": 0},
-                )
-                commands_url = f"{BASE_URL}/api/partner/threads/{thread_id}/commands"
-                if not created and olx_thread.total_count == total_count:
-                    if unread_count:
-                        requests.post(commands_url, headers=headers, json={"command": "mark-as-read"})
-                    continue
 
-                # получить имя пользователя
-                user_name = None
-                user_url = f"{BASE_URL}/api/partner/users/{interlocutor_id}"
-                user_info = requests.get(user_url, headers=headers)
-                if user_info.status_code == 200:
-                    user_data = user_info.json().get("data", {})
-                    user_name = user_data.get("name")
-                messages_url = f"{BASE_URL}/api/partner/threads/{thread_id}/messages"
-                messages = requests.get(messages_url, headers=headers)
-                if messages.status_code != 200:
-                    continue
-
-                messages = sorted(messages.json().get("data", []), key=lambda item: int(item.get("id") or 0))
-                if not messages:
-                    olx_thread.total_count = total_count
-                    olx_thread.save(update_fields=["total_count"])
-                    continue
-
-                last_message_id = olx_thread.last_message_id
-                if created and unread_count == 0:
-                    olx_thread.last_message_id = max(int(message.get("id") or 0) for message in messages)
-                    olx_thread.total_count = total_count
-                    olx_thread.save(update_fields=["last_message_id", "total_count"])
-                    continue
-
-                for message in messages:
-                    message_id = int(message.get("id") or 0)
-                    if message_id <= last_message_id:
-                        continue
-                    if created and not (message.get("type") == "received" and not message.get("is_read")):
-                        continue
-
-                    message_type = message.get("type")
-                    text = message.get("text")
-                    attachments = message.get("attachments", [])
-                    if message_type == "received":
-                        bitrix_tasks.send_messages.delay(
-                            app_instance.id,
-                            None,
-                            text,
-                            connector_code,
-                            line.line_id,
-                            pushName=user_name,
-                            message_id=message_id,
-                            attachments=attachments,
-                            chat_id=chat_id,
-                            chat_url=advert_url,
-                            user_id=interlocutor_id,
-                        )
-                    elif message_type == "sent":
-                        bitrix_tasks.send_messages.delay(
-                            app_instance.id,
-                            None,
-                            text,
-                            connector_code,
-                            line.line_id,
-                            pushName=user_name,
-                            attachments=attachments,
-                            chat_id=chat_id,
-                            chat_url=advert_url,
-                            user_id=interlocutor_id,
-                            manager_id=0,
-                        )
-
-                olx_thread.last_message_id = max(int(message.get("id") or 0) for message in messages)
-                olx_thread.total_count = total_count
-                olx_thread.save(update_fields=["last_message_id", "total_count"])
-                                
-                resp = requests.post(commands_url, headers=headers, json={"command": "mark-as-read"})
-        
-        elif response.status_code == 401:
+        if response.status_code == 401:
             refresh_token(olx_user_id)
-
-        else:
+            return
+        if response.status_code != 200:
             raise Exception(f"Failed to retrieve threads {user.olx_id}. Response status: {response.status_code}")
+
+        for data in threads:
+            unread_count = data.get("unread_count", 0)
+            total_count = int(data.get("total_count") or 0)
+            thread, created = _sync_thread(user, data)
+            thread_url = f"{base_url}/api/partner/threads/{thread.api_id}"
+            advert_url = f"{base_url}/d/{data.get('advert_id')}/"
+            if not created and thread.total_count == total_count:
+                if unread_count:
+                    requests.post(f"{thread_url}/commands", headers=headers, json={"command": "mark-as-read"})
+                continue
+
+            user_name = None
+            user_info = requests.get(f"{base_url}/api/partner/users/{thread.interlocutor_id}", headers=headers)
+            if user_info.status_code == 200:
+                user_name = user_info.json().get("data", {}).get("name")
+            messages = requests.get(f"{thread_url}/messages", headers=headers)
+            if messages.status_code != 200:
+                continue
+
+            messages = sorted(messages.json().get("data", []), key=_message_order)
+            thread.total_count = total_count
+            if not messages:
+                thread.save(update_fields=["total_count"])
+                continue
+
+            if created and unread_count == 0:
+                _remember_last_message(thread, messages[-1])
+                thread.save()
+                continue
+
+            for message in _new_messages(thread, messages):
+                message_type = message.get("type")
+                if created and not (message_type == "received" and not message.get("is_read")):
+                    continue
+                if message_type not in ("received", "sent"):
+                    continue
+                extra = {"manager_id": 0} if message_type == "sent" else {"message_id": message.get("uuid") or message.get("id")}
+                crm.send_message(
+                    None,
+                    message.get("text"),
+                    pushName=user_name,
+                    attachments=_crm_files(crm, message, headers),
+                    chat_id=thread.crm_chat_id,
+                    chat_url=advert_url,
+                    user_id=thread.interlocutor_id,
+                    **extra,
+                )
+
+            _remember_last_message(thread, messages[-1])
+            thread.save()
+            requests.post(f"{thread_url}/commands", headers=headers, json={"command": "mark-as-read"})
 
     except OlxUser.DoesNotExist:
         logger.debug(f"User with ID {olx_user_id} does not exist.")

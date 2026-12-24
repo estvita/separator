@@ -6,11 +6,7 @@ from urllib.parse import quote, urljoin
 
 import redis
 import requests
-
-try:
-    import requests_unixsocket
-except ImportError:
-    requests_unixsocket = None
+import requests_unixsocket
 
 from . import config
 
@@ -66,8 +62,6 @@ def build_unix_socket_url(path, query):
 def get_session():
     if not config.FORWARD_UNIX_SOCKET:
         return requests
-    if requests_unixsocket is None:
-        raise RuntimeError("requests-unixsocket is required for unix socket forwarding")
     return requests_unixsocket.Session()
 
 

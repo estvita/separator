@@ -5,6 +5,15 @@ from django.conf import settings
 from separator.waba.models import Phone
 from .models import Extension
 
+
+def set_calls_trial(waba_phone):
+    """Give the number a calls trial period once, when it has no paid calls period yet."""
+    if waba_phone.calls_date_end or "separator.home" not in settings.INSTALLED_APPS:
+        return
+    from separator.home.utils import get_trial
+    waba_phone.calls_date_end = get_trial(waba_phone.owner, "sip_ext")
+
+
 class PbxClient:
     def __init__(self):
         self.app = None
@@ -78,7 +87,7 @@ class PbxClient:
                 message
             }
         }
-        """ % (ext, phone, waba_phone.owner.email)
+        """ % (ext, phone, waba_phone.owner.email or "")
 
         data_ext = {"query": gqlAddUser}
         try:
@@ -111,20 +120,15 @@ class PbxClient:
             password = ext_user.get("extPassword")
         except requests.exceptions.RequestException:
             raise Exception(phone, resp_fetch.json())
-        
-        date_end = None
-        if "separator.home" in settings.INSTALLED_APPS:
-            from separator.home.utils import get_trial
-            date_end = get_trial(waba_phone.owner, "sip_ext")
 
         extension = Extension.objects.create(
             owner=waba_phone.owner,
             server=self.server,
             number=int(ext),
             password=password,
-            date_end=date_end
         )
         waba_phone.sip_extensions = extension
+        set_calls_trial(waba_phone)
         waba_phone.save()
         finish_create.delay(url, waba_phone.id, ext)
         return extension
@@ -156,18 +160,12 @@ class PbxClient:
         if not internal_number or not password:
             raise Exception(meta_phone, resp_data)
 
-        date_end = None
-        if "separator.home" in settings.INSTALLED_APPS:
-            from separator.home.utils import get_trial
-            date_end = get_trial(waba_phone.owner, "sip_ext")
-
         extension, created = Extension.objects.get_or_create(
             number=int(internal_number),
             defaults={
                 "owner": waba_phone.owner,
                 "server": self.server,
                 "password": password,
-                "date_end": date_end,
             },
         )
         if not created:
@@ -179,7 +177,8 @@ class PbxClient:
             extension.save(update_fields=["password"])
 
         waba_phone.sip_extensions = extension
-        waba_phone.save(update_fields=["sip_extensions"])
+        set_calls_trial(waba_phone)
+        waba_phone.save(update_fields=["sip_extensions", "calls_date_end"])
         return extension
 
 

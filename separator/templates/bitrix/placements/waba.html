@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n static %}
 {% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
@@ -6,12 +6,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% trans "WABA Widget" %}</title>
-    <script src="//api.bitrix24.com/api/v1/"></script>
+    <script nonce="{{ csp_nonce }}" src="//api.bitrix24.com/api/v1/"></script>
     {{ blocks|json_script:"widget-blocks-data" }}
     {{ sender_phones|json_script:"sender-phones-data" }}
     {{ templates_data_by_phone|json_script:"templates-data-by-phone" }}
     {{ interactives_data|json_script:"interactives-data" }}
-    {{ recipient_phones|json_script:"recipient-phones-data" }}
+    {{ placement_token|json_script:"placement-token" }}
+    <script nonce="{{ csp_nonce }}" src="{% static 'js/placement.js' %}"></script>
     <style>
         body { font-family: Arial, sans-serif; margin: 12px; }
         .row { margin-bottom: 10px; }
@@ -40,7 +41,7 @@
     <a id="addNumberBtn" class="button" href="{{ no_sender_app_url }}" target="_blank" rel="noopener">{% trans "Add number" %}</a>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
     const appUrl = "{{ no_sender_app_url|escapejs }}";
     const addNumberText = "{% trans 'Add number' %}";
@@ -147,8 +148,6 @@
         </div>
         <div id="interactive-params"></div>
     </div>
-    <input type="hidden" name="entity_id" value="{{ entity_id }}">
-    <input type="hidden" name="entity_type_code" value="{{ entity_type_code }}">
 </form>
 
 <div class="actions single" id="templateActions">
@@ -167,17 +166,16 @@
     <button id="closeBtn" type="button">{% trans "Close" %}</button>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
     const widgetBlocks = JSON.parse(document.getElementById('widget-blocks-data').textContent || '[]');
     const senderPhones = JSON.parse(document.getElementById('sender-phones-data').textContent || '[]');
     const templatesByPhone = JSON.parse(document.getElementById('templates-data-by-phone').textContent || '{}');
     const interactives = JSON.parse(document.getElementById('interactives-data').textContent || '[]');
-    const recipientPhones = JSON.parse(document.getElementById('recipient-phones-data').textContent || '[]');
+    let recipientPhones = [];
 
-    const authId = "{{ auth_id|escapejs }}";
-    const refreshId = "{{ refresh_id|escapejs }}";
-    const memberId = "{{ member_id|escapejs }}";
+    const entityId = "{{ entity_id|escapejs }}";
+    const entityType = "{{ entity_type_code|escapejs }}";
     const initialSenderId = "{{ initial_sender_phone_id|escapejs }}";
     const interactiveAppUrl = "{{ interactive_app_url|escapejs }}";
 
@@ -229,6 +227,7 @@
         apply: "{% trans 'Apply' %}",
         close: "{% trans 'Close' %}",
         sending: "{% trans 'Sending...' %}",
+        sendingSlow: "{% trans 'Sending takes longer than usual. Check the chat later.' %}",
         loading: "{% trans 'Loading...' %}",
         sendFailed: "{% trans 'Send failed' %}",
         messageSent: "{% trans 'Message sent' %}",
@@ -546,6 +545,63 @@
     function fillRecipients() {
         fillSelect(recipientNode, recipientPhones, 'value', 'label');
         state.recipientPhone = recipientNode.value || '';
+    }
+
+    function showRecipientPhones(phoneFields) {
+        const seen = {};
+        recipientPhones = [];
+        phoneFields.forEach((field) => {
+            (Array.isArray(field) ? field : []).forEach((item) => {
+                const digits = normalizePhoneDigits(item && (item.VALUE || item.value));
+                if (digits && !seen[digits]) {
+                    seen[digits] = true;
+                    recipientPhones.push({ value: '+' + digits, label: '+' + digits });
+                }
+            });
+        });
+        fillRecipients();
+        renderCurrentBlock();
+    }
+
+    // The client's numbers are read with the operator's rights: the entity, and for a deal or a quote
+    // its contact and company.
+    function loadRecipientPhones() {
+        const method = {
+            contact: 'crm.contact.get',
+            company: 'crm.company.get',
+            lead: 'crm.lead.get',
+            deal: 'crm.deal.get',
+            quote: 'crm.quote.get',
+        }[entityType];
+        if (!method || !entityId) {
+            return;
+        }
+        BX24.callMethod(method, { id: entityId }, function (result) {
+            if (result.error()) {
+                return;
+            }
+            const item = result.data() || {};
+            if (entityType !== 'deal' && entityType !== 'quote') {
+                showRecipientPhones([item.PHONE]);
+                return;
+            }
+            const calls = {};
+            if (Number(item.CONTACT_ID) > 0) {
+                calls.contact = ['crm.contact.get', { id: item.CONTACT_ID }];
+            }
+            if (Number(item.COMPANY_ID) > 0) {
+                calls.company = ['crm.company.get', { id: item.COMPANY_ID }];
+            }
+            if (!Object.keys(calls).length) {
+                return;
+            }
+            BX24.callBatch(calls, function (results) {
+                showRecipientPhones(['contact', 'company'].map((key) => {
+                    const answer = results[key];
+                    return answer && !answer.error() ? (answer.data() || {}).PHONE : null;
+                }));
+            });
+        });
     }
 
     function updateVisibleSections() {
@@ -913,17 +969,11 @@
     }
 
     function submitAction(payload) {
-        return fetch(window.location.pathname + window.location.search, {
-            method: 'POST',
-            body: payload,
-            credentials: 'same-origin',
-        })
-        .then((response) => response.json().then((result) => ({ response: response, result: result })))
-        .then((data) => {
-            if (!data.response.ok || !data.result.ok) {
-                throw data.result;
+        return Placement.post(payload).then((result) => {
+            if (!result.ok) {
+                throw result;
             }
-            return data.result;
+            return result;
         });
     }
 
@@ -941,9 +991,6 @@
         syncDomFromState();
         const payload = new FormData(formNode);
         payload.append('action', state.activeBlock === 'interactives' ? 'send_interactive' : 'send');
-        payload.append('AUTH_ID', authId);
-        payload.append('REFRESH_ID', refreshId);
-        payload.append('member_id', memberId);
         if (hasBX24() && typeof BX24.getAuth === 'function') {
             try {
                 const auth = BX24.getAuth();
@@ -959,8 +1006,15 @@
         setStatus(i18n.sending, '#8a6d00');
 
         submitAction(payload)
-        .then(() => {
-            setCommandSuccess({ ok: true }, i18n.messageSent, '#1b7f3a');
+        .then((result) => Placement.wait(result.job))
+        .then((job) => {
+            if (job.state === 'ok') {
+                setCommandSuccess({ ok: true }, i18n.messageSent, '#1b7f3a');
+            } else if (job.state === 'error') {
+                setCommandError({ error: job.error }, i18n.sendFailed, '#b00020');
+            } else {
+                setStatus(i18n.sendingSlow, '#8a6d00');
+            }
         })
         .catch((error) => {
             setCommandError(error, i18n.sendFailed, '#b00020');
@@ -979,9 +1033,6 @@
         const payload = new FormData(formNode);
         const action = state.selectedBlockAction || 'block_status';
         payload.append('action', action);
-        payload.append('AUTH_ID', authId);
-        payload.append('REFRESH_ID', refreshId);
-        payload.append('member_id', memberId);
 
         if (buttonNode) {
             buttonNode.disabled = true;
@@ -1093,6 +1144,7 @@
         }
         BX24.init(function () {
             renderCurrentBlock();
+            loadRecipientPhones();
 
             BX24.placement.call('bindSecondaryButtonClickCallback', null, function () {
                 BX24.placement.call('finish');

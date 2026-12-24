@@ -6,14 +6,15 @@ from django.utils.translation import gettext as _
 from rest_framework.authtoken.models import Token
 from django.contrib.auth.decorators import login_required
 from django.forms import ModelForm, modelformset_factory
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from redis import Redis
 from redis.exceptions import RedisError
 from separator.decorators import user_message
 from separator.asterx.models import Server, Context, Settings
-from separator.bitrix.models import User as BitrixUser, Credential, AppInstance, Bitrix
+from separator.bitrix.models import AppInstance, Bitrix
+from separator.asterx.utils import portal_access_token
 
 
 def attach_connection_statuses(servers):
@@ -219,15 +220,7 @@ def edit_asterx(request, server_id):
                 if srv.settings:
                     settings = srv.settings
                     portal = settings.app_instance.portal
-                    bitrix_user = BitrixUser.objects.filter(owner=server.owner, bitrix=portal).first()
-                    access_token = None
-                    if bitrix_user:
-                        credential = Credential.objects.filter(
-                            user=bitrix_user,
-                            app_instance=settings.app_instance,
-                        ).first()
-                        if credential:
-                            access_token = credential.access_token
+                    access_token = portal_access_token(settings.app_instance)
 
                     user_token = None
                     if server.owner:

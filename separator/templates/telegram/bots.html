@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}Telegram{% endblock title %}
+{% block content %}
+  <div class="container">
+    <h3>{% trans "Your Telegram bots" %}</h3>
+    {% include "includes/channel_search.html" with placeholder=_("Bot username, name, line or portal") %}
+    {% if page_obj.object_list %}
+      <table class="table table-bordered">
+        <thead>
+          <tr>
+            <th>{% trans "Bot" %}</th>
+            <th>{% trans "CRM" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for bot in page_obj %}
+            <tr>
+              <td>
+                <a href="{% url 'telegram-bot' bot.bot_id %}">@{{ bot.username }}</a>
+                {% if not bot.is_active %}<span class="badge bg-secondary">{% trans "disconnected" %}</span>{% endif %}
+              </td>
+              <td>
+                <a href="{% url 'telegram-bot' bot.bot_id %}" class="btn btn-outline-primary btn-sm text-nowrap">
+                  {% if bot.knot.twenty_account_id %}Twenty{% elif bot.knot.line %}{{ bot.knot.line.name }} ({{ bot.knot.line.line_id }}){% else %}{% trans "Connect CRM" %}{% endif %}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% include "includes/pagination.html" %}
+    {% else %}
+      <p>{% trans "No Telegram bots connected yet." %}</p>
+    {% endif %}
+
+    <h3>{% trans "Connect Telegram bot" %}</h3>
+    {% if can_create %}
+      <form method="POST" action="{% url 'telegram-bots' %}" class="mb-3">
+        {% csrf_token %}
+        <p class="text-muted mb-2">{% trans "Create a new bot right in Telegram, no token copying needed." %}</p>
+        <button type="submit" name="action" value="create" class="btn btn-primary">{% trans "Create bot in Telegram" %}</button>
+      </form>
+    {% endif %}
+    <form method="POST" action="{% url 'telegram-bots' %}">
+      {% csrf_token %}
+      <p class="text-muted mb-2">{% trans "Or connect an existing bot with its token from @BotFather." %}</p>
+      <div class="d-flex align-items-center gap-2" style="max-width: 640px;">
+        <input type="password" name="token" class="form-control" placeholder="123456789:AA..." autocomplete="off" required>
+        <button type="submit" name="action" value="connect" class="btn btn-secondary text-nowrap">{% trans "Connect" %}</button>
+      </div>
+    </form>
+  </div>
+{% endblock content %}

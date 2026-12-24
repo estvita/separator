@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import softphone_views, views
 from .api import views as api_views
 
 urlpatterns = [
@@ -11,6 +11,10 @@ urlpatterns = [
     path('es-link/', api_views.embedded_signup_link, name='embedded_signup_link'),
     path('popup-callback/', api_views.embedded_signup_popup_callback, name='embedded_signup_popup_callback'),
     path('popup-message/', api_views.embedded_signup_popup_message, name='embedded_signup_popup_message'),
+    path('phone/', softphone_views.phone_page, name='waba-phone'),
+    path('phone/api/session/', softphone_views.phone_session, name='waba-phone-session'),
+    path('phone/api/calls/<uuid:call_id>/recording/', softphone_views.recording_upload, name='waba-phone-recording-upload'),
+    path('phone/api/recording/', softphone_views.recording_download, name='waba-phone-recording'),
     path('phone/<str:phone_id>/', views.phone_details, name='phone-details'),
     path('account/<str:waba_id>/', views.waba_account_details, name='waba-account-details'),
     path('broadcast/', views.broadcast_page, name='broadcast-page'),

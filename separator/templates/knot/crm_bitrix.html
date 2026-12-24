@@ -1,0 +1,50 @@
+{% load i18n %}
+<table class="table table-bordered mb-4">
+  <thead>
+    <tr>
+      <th>{% trans "Line ID" %}</th>
+      <th>{% trans "Expiry Date" %}</th>
+      <th>{% trans "Bitrix24 Line" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        {% if knot.line %}
+          {% if knot.line.portal and knot.line.connector %}
+            <a href="https://{{ knot.line.portal.domain }}/contact_center/connector/?ID={{ knot.line.connector.code }}&LINE={{ knot.line.line_id }}" target="_blank" rel="noopener noreferrer">
+              {{ knot.line.name }} ({{ knot.line.line_id }})
+            </a>
+          {% else %}
+            {{ knot.line.name }} ({{ knot.line.line_id }})
+          {% endif %}
+        {% else %}
+          {% trans "No line" %}
+        {% endif %}
+      </td>
+      <td {% if knot.is_expired %}class="text-danger"{% endif %}>
+        {% if knot.date_end %}{{ knot.date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
+      </td>
+      <td>
+        {% if lines is not None %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="link_line">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <select name="line_id" class="form-control" style="max-width: 420px;" required>
+              <option value="" disabled selected>{% trans "Select a line" %}</option>
+              {% for line in lines %}
+                <option value="{{ line.id }}">{{ line.line_id }} ({{ line.name }}) - {{ line.portal.domain }}</option>
+              {% endfor %}
+              {% for instance in instances %}
+                <option value="create__{{ instance.id }}">+ {% trans "add line" %} {{ instance.portal.domain }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-secondary">{% trans "Connect" %}</button>
+          </div>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>

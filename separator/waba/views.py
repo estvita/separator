@@ -3,7 +3,7 @@ import redis
 import logging
 import ast
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 
 from django.contrib import messages
@@ -18,6 +18,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseBadRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.db.models.functions import Cast
 from django_celery_beat.models import ClockedSchedule, PeriodicTask
 from rest_framework.authtoken.models import Token
@@ -25,43 +26,102 @@ from rest_framework.authtoken.models import Token
 from urllib.parse import urlencode, urlparse, urlunparse, parse_qsl
 from separator.decorators import login_message_required, user_message
 
-import separator.bitrix.utils as bitrix_utils
-import separator.bitrix.tasks as bitrix_tasks
-from separator.bitrix.models import Line, User as BitrixUser
 
 from .forms import InteractiveForm, PartnerAppForm
-from .models import App, Interactive, PartnerApp, Waba, Phone, Template, TemplateBroadcast, TemplateBroadcastRecipient, CtwaEvents
+from .models import (
+    MEDIA_FORMATS, App, Interactive, PartnerApp, Waba, Phone, Template, TemplateBroadcast, TemplateBroadcastRecipient,
+    CtwaEvents,
+)
 from separator.users.models import SiteProfile
-import separator.waba.bitrix as waba_bitrix
+from separator.users.tasks import assign_site
+from separator.knot import crm as knot_crm
+from separator.knot import lines as knot_lines
+from separator.knot import search as knot_search
+from separator.knot.models import Knot
 import separator.waba.utils as waba_utils
+from separator.waba import broadcast_csv, softphone
 import separator.waba.tasks as waba_tasks
 
 from separator.voip.tasks import create_extension_task
-from django.conf import settings
 
 logger = logging.getLogger(__name__)
 redis_client = redis.StrictRedis.from_url(settings.REDIS_URL)
 WABA_OPEN_TOKEN_TTL = 300
-WABA_STATUS_FIELDS = (
-    "name,timezone_id,message_template_namespace,account_review_status,"
-    "business_verification_status,country,ownership_type,primary_business_location,"
-    "marketing_messages_onboarding_status,owner_business_info"
-)
-PHONE_STATUS_FIELDS = (
-    "display_phone_number,verified_name,status,quality_rating,country_code,"
-    "country_dial_code,code_verification_status,account_mode,host_platform,"
-    "messaging_limit_tier,is_official_business_account,official_business_account"
-)
+
+
+def _meta_value(value):
+    if value is None or value == "":
+        return "—"
+    return str(value)
+
+
+def meta_rows(data, prefix=""):
+    """Flatten a Meta Graph API response into (parameter, value) rows for a table."""
+    rows = []
+    for key, value in data.items():
+        if key == "paging":
+            continue
+        name = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict):
+            rows += meta_rows(value, name) if value else [(name, "—")]
+        elif isinstance(value, list) and any(isinstance(item, (dict, list)) for item in value):
+            for index, item in enumerate(value):
+                item_name = f"{name}[{index}]"
+                if isinstance(item, dict):
+                    rows += meta_rows(item, item_name)
+                else:
+                    rows.append((item_name, _meta_value(item)))
+        elif isinstance(value, list):
+            rows.append((name, ", ".join(str(item) for item in value) or "—"))
+        else:
+            rows.append((name, _meta_value(value)))
+    return rows
+
+
+def health_status_items(status_data):
+    """One summary item per health_status entity that is LIMITED or BLOCKED for messaging or SIP calls."""
+    fields = (("can_send_message", _("Messaging")), ("can_receive_call_sip", _("SIP calls")))
+    items = []
+    for entity in (status_data.get("health_status") or {}).get("entities") or []:
+        problems = [
+            (label, entity[field])
+            for field, label in fields
+            if entity.get(field) and entity[field] != "AVAILABLE"
+        ]
+        if not problems:
+            continue
+        lines = [
+            " ".join(part for part in (error.get("error_description"), error.get("possible_solution")) if part)
+            for error in entity.get("errors") or []
+        ]
+        lines += [str(info) for info in entity.get("additional_info") or []]
+        items.append({
+            "level": "danger" if any(status == "BLOCKED" for _label, status in problems) else "warning",
+            "title": "{}: {}".format(
+                entity.get("entity_type") or "",
+                ", ".join(f"{label} {status}" for label, status in problems),
+            ),
+            "text": "\n".join(line for line in lines if line),
+        })
+    return items
 
 
 def build_phone_status_summary(status_data, phone=None):
     summary = {
-        "items": [],
+        "items": health_status_items(status_data),
         "can_register": False,
         "needs_verification": False,
         "needs_oba_application": False,
+        "messaging_limit": status_data.get("whatsapp_business_manager_messaging_limit"),
         "ok": False,
     }
+    name_status = status_data.get("name_status")
+    if name_status and name_status not in {"APPROVED", "AVAILABLE_WITHOUT_REVIEW"}:
+        summary["items"].append({
+            "level": "warning",
+            "title": _("Display name is not approved"),
+            "text": _("Display name status: %(status)s") % {"status": name_status},
+        })
     status = status_data.get("status")
     code_status = status_data.get("code_verification_status")
     is_official_business_account = status_data.get("is_official_business_account")
@@ -91,9 +151,71 @@ def build_phone_status_summary(status_data, phone=None):
             "text": _("You can submit an application for Official Business Account status."),
         })
 
-    if not summary["items"]:
-        summary["ok"] = True
+    if "routing_roles" in status_data:
+        summary["items"] += build_routing_items(status_data["routing_roles"], phone)
+    summary["ok"] = not any(item["level"] in {"danger", "warning"} for item in summary["items"])
     return summary
+
+
+ROUTING_MESSAGE_ROLES = (
+    ("ctwa", gettext_lazy("Click to WhatsApp ad replies")),
+    ("marketing", gettext_lazy("Marketing message replies")),
+    ("utility", gettext_lazy("Utility message replies")),
+)
+
+
+def build_routing_items(routing, phone):
+    """Alerts for our Conversation Routing roles on the number: get_phone_routing_roles() or {"error": text}."""
+    routing_path = _("In Meta Business Suite open WhatsApp accounts → this number → Conversation routing and select "
+                     "our app for %(target)s.")
+    if "error" in routing:
+        return [{
+            "level": "warning",
+            "title": _("Conversation routing was not checked"),
+            "text": str(routing["error"]),
+        }]
+    if not routing.get("enabled"):
+        return [{
+            "level": "info",
+            "title": _("Conversation routing is not enabled"),
+            "text": _("All messages and calls of this number reach us."),
+        }]
+    roles = set(routing.get("roles") or [])
+    items = []
+    if not roles:
+        items.append({
+            "level": "danger",
+            "title": _("Messages and calls of this number do not reach us"),
+            "text": routing_path % {"target": _("customer messages and for calls with customers")},
+        })
+    else:
+        if "customer_service" not in roles:
+            items.append({
+                "level": "warning",
+                "title": _("Customer messages go to another app"),
+                "text": routing_path % {"target": '"Customer sends a message"'},
+            })
+        if getattr(phone, "calling", None) == "enabled" and "calls" not in roles:
+            items.append({
+                "level": "warning",
+                "title": _("Calls go to another app"),
+                "text": routing_path % {"target": '"Calls with customers"'},
+            })
+        missing = [str(label) for role, label in ROUTING_MESSAGE_ROLES if role not in roles]
+        if missing:
+            items.append({
+                "level": "info",
+                "title": _("These messages go to another app"),
+                "text": "\n".join(missing),
+            })
+    if routing.get("is_standby"):
+        items.append({
+            "level": "info",
+            "title": _("Standby"),
+            "text": _("We receive copies of conversations handled by another app; replies to them are sent from "
+                      "that app."),
+        })
+    return items
 
 
 def phone_verification_session_key(phone):
@@ -128,12 +250,11 @@ def format_meta_user_error(error):
     return text
 
 
-def delete_voximplant(phone):
-    if phone.voximplant_id and phone.line_id:
-        context = waba_bitrix.get_waba_context_for_phone(phone)
-        bitrix_tasks.call_api.delay(context["app_instance"].id, "voximplant.sip.delete", {"CONFIG_ID": phone.voximplant_id})
-        phone.voximplant_id = None
-        phone.voximplant_reg_id = None
+def disconnect_bitrix(phone):
+    """Calls of the number no longer go to Bitrix24: its SIP line leaves the portal's telephony."""
+    route = softphone.crm_route("b24")
+    if route:
+        route.disconnect(phone)
 
 
 def get_current_sip_server(request):
@@ -156,44 +277,70 @@ def ensure_phone_extension(phone):
     return phone.sip_extensions
 
 
+CRM_ACCOUNT_ERRORS = {
+    "b24": gettext_lazy("Select the Bitrix24 portal"),
+    "amo": gettext_lazy("Select the amoCRM account"),
+    "twenty": gettext_lazy("Select the Twenty workspace"),
+}
+
+
+def _crm_routes(user, phone):
+    """Number page: the accounts of each CRM the calls of a number may go to."""
+    routes = []
+    for kind in Phone.CRM_DESTS:
+        route = softphone.crm_route(kind)
+        if route:
+            routes.append({"kind": kind, "accounts": route.accounts(user, phone), "current": route.current(phone)})
+    return routes
+
+
+def _crm_account(request, phone, call_dest):
+    """(route, account) chosen for the CRM of call_dest; account None keeps the number's current one.
+    (None, None) on a bad choice."""
+    route = softphone.crm_route(call_dest)
+    if not route:
+        return None, None
+    value = request.POST.get(f"crm_account_{call_dest}") or ""
+    if value and value == route.current(phone):
+        return route, None
+    account = route.account(request.user, value)
+    return (route, account) if account else (None, None)
+
+
 @login_required
 def phone_details(request, phone_id):
     phone = Phone.objects.select_related(
         "owner",
-        "line__portal",
-        "line__connector",
+        "knot__line__portal",
+        "knot__line__connector",
         "waba__app__sip_server",
     ).filter(phone_id=phone_id).first()
     if not phone:
         raise Http404
     if not request.user.is_superuser and phone.owner_id != request.user.id:
-        portal_id = phone.line.portal_id if phone.line_id and phone.line else None
-
-        has_admin_access = False
-        if phone.owner_id and portal_id and phone.availabletoB24admins:
-            has_admin_access = BitrixUser.objects.filter(
-                owner=request.user,
-                bitrix_id=portal_id,
-                admin=True,
-                active=True,
-            ).exists()
+        has_admin_access = bool(
+            phone.owner_id and phone.availabletoB24admins and knot_lines.is_crm_admin(request.user, phone.knot)
+        )
 
         if not has_admin_access:
             messages.error(request, _("This number is linked to another user."))
             return redirect("waba")
-    phone_status_json = ""
+    phone_status_data = None
+    phone_status_rows = []
     phone_status_error = ""
     phone_status_summary = None
+    call_settings_data = None
+    call_settings_rows = []
+    call_settings_error = ""
     verification_session_key = phone_verification_session_key(phone)
     verification_code_requested = request.session.pop(verification_session_key, False)
     ctwa_query = request.GET.get("ctwa_q", "").strip()
     ctwa_status = request.GET.get("ctwa_status", "").strip()
     templates_qs = Template.objects.filter(waba=phone.waba)
-    templates = list(waba_utils.prefetch_template_components(templates_qs))
+    templates = list(templates_qs)
     for template in templates:
         template.bitrix_code = waba_utils.build_bitrix_template_code(template)
 
-    templates_data = waba_utils.serialize_templates_for_frontend(templates)
 
     latest_event_subquery = CtwaEvents.objects.filter(
         ctwa_id=OuterRef("pk")
@@ -228,15 +375,11 @@ def phone_details(request, phone_id):
     active_tab = request.POST.get("tab") or request.GET.get("tab") or "crm"
     if active_tab not in {"crm", "templates", "ctwa", "calls", "status"}:
         active_tab = "crm"
-    portals, instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, instances, _lines = knot_lines.available(request, "waba")
     instances = list(instances)
-    waba_lines = list(
-        Line.objects.filter(portal__in=portals)
-        .select_related("portal", "connector")
-        .order_by("portal__domain", "name", "line_id")
-    )
+    waba_lines = list(knot_lines.portal_lines(portals))
     for line in waba_lines:
-        line.status_label = waba_bitrix.line_status_label(line)
+        line.status_label = knot_lines.status_label(line)
 
     def redirect_to_phone_tab(tab_name):
         return redirect(f"{reverse('phone-details', kwargs={'phone_id': phone.phone_id})}?tab={tab_name}")
@@ -251,10 +394,14 @@ def phone_details(request, phone_id):
                 messages.error(request, _("Select a line"))
             else:
                 try:
-                    waba_bitrix.relink_waba_phone(phone, line_id)
+                    knot_lines.relink(phone, line_id, request=request, portals=portals)
                     messages.success(request, _("Line connected"))
                 except Exception as e:
                     messages.error(request, str(e))
+            return redirect_to_phone_tab("crm")
+        if action == 'unlink_line':
+            if knot_lines.unlink(phone, request=request):
+                messages.success(request, _("Line disconnected"))
             return redirect_to_phone_tab("crm")
         if action == 'send_message':
             template = request.POST.get('template')
@@ -309,6 +456,12 @@ def phone_details(request, phone_id):
             if call_dest not in allowed_call_dest:
                 messages.error(request, _("Invalid call destination"))
                 return redirect_to_phone_tab("calls")
+            crm = account = None
+            if call_dest in Phone.CRM_DESTS:
+                crm, account = _crm_account(request, phone, call_dest)
+                if not crm:
+                    messages.error(request, CRM_ACCOUNT_ERRORS[call_dest])
+                    return redirect_to_phone_tab("calls")
 
             try:
                 previous_calling = {
@@ -318,6 +471,7 @@ def phone_details(request, phone_id):
                     "sip_status": phone.sip_status,
                     "sip_hostname": phone.sip_hostname,
                     "sip_port": phone.sip_port,
+                    "srtp_key_exchange_protocol": phone.srtp_key_exchange_protocol,
                 }
                 update_fields = {"calling", "call_dest", "additional_codecs"}
                 phone.call_dest = call_dest
@@ -327,13 +481,33 @@ def phone_details(request, phone_id):
                     phone.calling = "disabled"
                     phone.save(update_fields=list(update_fields))
                     waba_tasks.call_management.delay(phone.id)
-                    delete_voximplant(phone)
-                    phone.save(update_fields=["voximplant_id", "voximplant_reg_id"])
+                    disconnect_bitrix(phone)
+
+                elif call_dest in Phone.SOFTPHONE_DESTS:
+                    # Browser WebRTC accepts only DTLS-SRTP; SIP is not used.
+                    phone.calling = "enabled"
+                    phone.sip_status = "disabled"
+                    phone.srtp_key_exchange_protocol = "DTLS"
+                    phone.web_recording = request.POST.get("web_recording") == "on"
+                    update_fields.update({"sip_status", "srtp_key_exchange_protocol", "web_recording"})
+                    phone.save(update_fields=list(update_fields))
+                    try:
+                        waba_tasks.call_management(phone.id)
+                    except Exception:
+                        for field, value in previous_calling.items():
+                            setattr(phone, field, value)
+                        phone.save(update_fields=list(previous_calling.keys()))
+                        raise
+                    if account:
+                        crm.connect(phone, account)
+                    softphone.disconnect_other_crms(phone, call_dest)
 
                 else:
                     phone.calling = "enabled"
                     phone.sip_status = "enabled"
-                    update_fields.update({"sip_status", "sip_hostname", "sip_port"})
+                    # Our SIP server and SIP trunks take SDES; the softphone destinations leave DTLS behind.
+                    phone.srtp_key_exchange_protocol = "SDES"
+                    update_fields.update({"sip_status", "sip_hostname", "sip_port", "srtp_key_exchange_protocol"})
 
                     if call_dest == "pbx":
                         sip_hostname = request.POST.get('sip_hostname', '').strip()
@@ -360,19 +534,25 @@ def phone_details(request, phone_id):
                         raise
 
                     if call_dest == "pbx":
-                        delete_voximplant(phone)
-                        phone.save(update_fields=["voximplant_id", "voximplant_reg_id"])
+                        disconnect_bitrix(phone)
                     elif call_dest == "ext":
                         ensure_phone_extension(phone)
-                        delete_voximplant(phone)
-                        phone.save(update_fields=["voximplant_id", "voximplant_reg_id"])
+                        disconnect_bitrix(phone)
                     elif call_dest == "b24":
-                        ensure_phone_extension(phone)
-                        context = waba_bitrix.get_waba_context_for_phone(phone)
-                        transaction.on_commit(
-                            lambda phone_id=phone.id, app_instance_id=context["app_instance"].id:
-                            bitrix_tasks.register_voximplant_sip.delay(phone_id, app_instance_id)
-                        )
+                        try:
+                            ensure_phone_extension(phone)
+                            crm.connect(phone, account)
+                        except Exception:
+                            # Meta already sends calls to our SIP server: put the number and Meta back.
+                            for field, value in previous_calling.items():
+                                setattr(phone, field, value)
+                            phone.save(update_fields=list(previous_calling.keys()))
+                            try:
+                                waba_tasks.call_management(phone.id)
+                            except Exception:
+                                logger.exception("Phone %s: calling settings not restored in Meta", phone.pk)
+                            raise
+                        softphone.disconnect_other_crms(phone, call_dest)
 
                 if call_dest == "disabled":
                     messages.info(request, _("Voice calls feature is disabled"))
@@ -436,15 +616,14 @@ def phone_details(request, phone_id):
                 phone.save(update_fields=update_fields)
 
                 if sms_service_changed:
-                    try:
-                        waba_bitrix.get_waba_context_for_phone(phone)
-                    except Exception:
+                    crm = knot_crm.target(phone.knot)
+                    if not crm:
                         messages.warning(
                             request,
                             _("Bitrix portal is not connected for this phone, SMS provider sync was skipped."),
                         )
                     else:
-                        transaction.on_commit(lambda: waba_bitrix.sync_waba_sms_sender(phone))
+                        transaction.on_commit(crm.register_sms_sender)
 
                 messages.success(request, _("Bitrix settings updated."))
             else:
@@ -455,18 +634,30 @@ def phone_details(request, phone_id):
                 phone_status_error = _("App is not connected to this phone WABA account.")
             else:
                 try:
-                    status_data = waba_utils.call_api(
-                        waba=phone.waba,
-                        endpoint=phone.phone_id,
-                        payload={"fields": PHONE_STATUS_FIELDS},
-                    )
-                    phone_status_json = json.dumps(status_data, ensure_ascii=False, indent=2)
-                    phone_status_summary = build_phone_status_summary(status_data, phone=phone)
-                    if not phone_status_summary["needs_verification"]:
-                        request.session.pop(verification_session_key, None)
-                        verification_code_requested = False
+                    phone_status_data = waba_utils.get_phone_status(phone)
                 except Exception as e:
+                    phone_status_data = {}
                     phone_status_error = str(e)
+                try:
+                    phone_status_data["routing_roles"] = waba_utils.get_phone_routing_roles(phone)
+                except Exception as e:
+                    phone_status_data["routing_roles"] = {"error": str(e)}
+                phone_status_rows = meta_rows(phone_status_data)
+                phone_status_summary = build_phone_status_summary(phone_status_data, phone=phone)
+                if phone_status_error:
+                    phone_status_summary["ok"] = False
+                elif not phone_status_summary["needs_verification"]:
+                    request.session.pop(verification_session_key, None)
+                    verification_code_requested = False
+        elif action == "check_call_settings":
+            if not phone.waba or not phone.waba.app:
+                call_settings_error = _("App is not connected to this phone WABA account.")
+            else:
+                try:
+                    call_settings_data = waba_utils.get_phone_call_settings(phone)
+                    call_settings_rows = meta_rows(call_settings_data)
+                except Exception as e:
+                    call_settings_error = str(e)
         elif action == "request_verification_code":
             if not phone.waba or not phone.waba.app:
                 messages.error(request, _("App is not connected to this phone WABA account."))
@@ -581,15 +772,20 @@ def phone_details(request, phone_id):
                     messages.error(request, format_meta_user_error(e))
             return redirect_to_phone_tab("status")
     
-    if not request.user.is_superuser and phone.date_end and timezone.now() > phone.date_end:
-        messages.error(request, _('The tariff has expired ') + str(phone.date_end))
+    if not request.user.is_superuser and phone.knot.date_end and timezone.now() > phone.knot.date_end:
+        messages.error(request, _('The tariff has expired ') + str(phone.knot.date_end))
         return redirect("waba")
     return render(request, 'waba/phone.html', {
+        'crm_routes': _crm_routes(request.user, phone),
         'phone': phone,
         'templates': templates,
-        'phone_status_json': phone_status_json,
+        'phone_status_data': phone_status_data,
+        'phone_status_rows': phone_status_rows,
         'phone_status_error': phone_status_error,
         'phone_status_summary': phone_status_summary,
+        'call_settings_data': call_settings_data,
+        'call_settings_rows': call_settings_rows,
+        'call_settings_error': call_settings_error,
         'verification_code_requested': verification_code_requested,
         'ctwa_page_obj': ctwa_page_obj,
         'ctwa_q': ctwa_query,
@@ -603,53 +799,127 @@ def phone_details(request, phone_id):
     })
 
 
+# A double click sends the broadcast form twice within this many seconds.
+DOUBLE_SUBMIT_SECONDS = 10
+
+
+def _same_broadcast_just_created(owner, phone, template, text, scheduled_at, recipients):
+    """The user created a broadcast with the same template, text, time and recipients seconds ago."""
+    candidates = TemplateBroadcast.objects.filter(
+        owner=owner, phone=phone, template=template, text=text, scheduled_at=scheduled_at,
+        recipients_count=len(recipients),
+        created_at__gte=timezone.now() - timedelta(seconds=DOUBLE_SUBMIT_SECONDS),
+    ).exclude(status="cancelled")
+    wanted = set(recipients)
+    return any(set(item.recipients.values_list("recipient_phone", flat=True)) == wanted for item in candidates)
+
+
+def _broadcast_limit_error(limit, used, count):
+    """Error text when a free broadcast of count messages does not fit into the limit, else None."""
+    if not limit or used + count <= limit:
+        return None
+    return _(
+        "Free broadcast limit for this month: %(left)s of %(limit)s messages left. Renew the CRM tariff to send more."
+    ) % {"left": max(limit - used, 0), "limit": limit}
+
+
+def _broadcast_note(phone, quota):
+    if not phone.knot.is_expired():
+        if phone.knot.date_end:
+            return _("no limit: CRM tariff paid until %(date)s") % {
+                "date": timezone.localtime(phone.knot.date_end).strftime("%Y-%m-%d")
+            }
+        return _("no limit")
+    limit, used = quota
+    if not limit:
+        return _("free: unlimited")
+    return _("free: %(left)s of %(limit)s messages left this month") % {"left": max(limit - used, 0), "limit": limit}
+
+
 @login_required
 def broadcast_page(request):
-    now = timezone.now()
-    active_phone_filter = Q(date_end__isnull=True) | Q(date_end__gt=now)
-    phones = Phone.objects.filter(owner=request.user).filter(active_phone_filter).select_related("waba")
+    phones = list(Phone.objects.filter(owner=request.user).select_related("waba", "knot").order_by("phone", "id"))
+    templates_by_waba = {}
+    for template in Template.objects.filter(waba_id__in={phone.waba_id for phone in phones if phone.waba_id}):
+        templates_by_waba.setdefault(template.waba_id, []).append(template)
+    templates_by_phone = {phone.id: templates_by_waba.get(phone.waba_id, []) for phone in phones}
     templates_data_by_phone = {}
-    templates_by_phone = {}
-    for phone in phones:
-        tqs = waba_utils.prefetch_template_components(Template.objects.filter(waba=phone.waba))
-        templates_by_phone[phone.id] = tqs
-        templates_data_by_phone[phone.id] = waba_utils.serialize_templates_for_frontend(tqs)
+    for phone_id, templates in templates_by_phone.items():
+        data = waba_utils.serialize_templates_for_frontend(templates)
+        for template, item in zip(templates, data):
+            item["csv_columns"] = [column for column, _form_key in broadcast_csv.csv_columns(template)]
+        templates_data_by_phone[phone_id] = data
 
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'send_message':
             phone_id = request.POST.get('phone_id')
             template_id = request.POST.get('template')
-            recipient_phones_raw = request.POST.get('recipient_phone') or ""
-            recipients = [p.strip() for p in recipient_phones_raw.strip().splitlines() if p.strip()]
-            if not recipients:
-                messages.error(request, _("Please provide at least one recipient phone number."))
-                return redirect('broadcast-page')
+            recipients_file = request.FILES.get('recipients_csv')
             try:
-                phone = Phone.objects.filter(owner=request.user, id=phone_id).select_related("waba").first()
+                phone = next((item for item in phones if str(item.id) == str(phone_id)), None)
                 if not phone:
                     messages.error(request, _("Phone not found"))
                     return redirect('broadcast-page')
-                if phone.date_end and phone.date_end <= now:
-                    messages.error(request, _('The tariff has expired ') + str(phone.date_end))
-                    return redirect('broadcast-page')
-                template_obj = templates_by_phone.get(phone.id, Template.objects.none()).filter(id=template_id).first()
+                template_obj = next(
+                    (item for item in templates_by_phone[phone.id] if str(item.id) == str(template_id)), None
+                )
                 if not template_obj:
                     messages.error(request, _("Template not found"))
                     return redirect('broadcast-page')
 
-                for component in template_obj.components.all():
-                    if component.type == "HEADER" and component.format in {"IMAGE", "VIDEO", "DOCUMENT", "GIF"}:
-                        media_key = f"media__{component.id}"
+                # A file gives the recipients and the text variables of each; the phone list field is then ignored.
+                csv_rows, skipped = None, []
+                if recipients_file:
+                    try:
+                        parsed = broadcast_csv.parse_recipients_csv(recipients_file, template_obj)
+                    except ValueError as exc:
+                        messages.error(request, str(exc))
+                        return redirect('broadcast-page')
+                    csv_rows, skipped = parsed.rows, parsed.skipped
+                    recipients = [number for number, _values in csv_rows]
+                else:
+                    recipient_phones_raw = request.POST.get('recipient_phone') or ""
+                    # Duplicates are dropped: one message per recipient, and they do not use up the free limit.
+                    recipients = list(dict.fromkeys(p.strip() for p in recipient_phones_raw.splitlines() if p.strip()))
+                    if not recipients:
+                        messages.error(request, _("Please provide at least one recipient phone number."))
+                        return redirect('broadcast-page')
+
+                # Paid knot: no limit. Unpaid knot: free within the limit; checked before media goes to Meta.
+                if phone.knot.is_expired():
+                    limit, used = waba_utils.broadcast_quota([phone], request.user.site_id)[phone.id]
+                    error = _broadcast_limit_error(limit, used, len(recipients))
+                    if error:
+                        messages.error(request, error)
+                        return redirect('broadcast-page')
+
+                for part in template_obj.parts:
+                    if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS:
+                        media_key = f"media__{part['index']}"
                         if request.POST.get(media_key):
                             raise ValueError("Upload a media file instead of a URL")
                         media_file = request.FILES.get(media_key)
                         if not media_file or not media_file.size:
                             raise ValueError("Upload a media file for this template")
 
-                components_payload = waba_utils.build_template_components_payload(
-                    template_obj, request.POST, request.FILES, phone
-                )
+                recipient_components = {}
+                if csv_rows is None:
+                    components_payload = waba_utils.build_template_components_payload(
+                        template_obj, request.POST, request.FILES, phone, check_tariff=False
+                    )
+                else:
+                    # The media goes to Meta once; every recipient gets its id with their own text variables.
+                    components_payload = None
+                    header_media = waba_utils.upload_header_media(
+                        template_obj, request.POST, request.FILES, phone, check_tariff=False
+                    )
+                    form_data = request.POST.dict()
+                    for number, values in csv_rows:
+                        recipient_components[number] = waba_utils.build_template_components_payload(
+                            template_obj, {**form_data, **values}, {}, phone,
+                            check_tariff=False, header_media=header_media,
+                        )
 
                 schedule_raw = (request.POST.get("schedule_at") or "").strip()
                 schedule_date = (request.POST.get("schedule_date") or "").strip()
@@ -675,55 +945,82 @@ def broadcast_page(request):
 
                 broadcast_name = timezone.now().strftime("%Y-%m-%d %H:%M:%S")
                 broadcast_text = waba_utils.build_broadcast_text(template_obj, request.POST)
-                broadcast = TemplateBroadcast.objects.create(
-                    template=template_obj,
-                    phone=phone,
-                    owner=request.user,
-                    name=broadcast_name,
-                    text=broadcast_text,
-                    recipients_count=len(recipients),
-                    status="pending",
-                    scheduled_at=scheduled_at,
-                )
-                TemplateBroadcastRecipient.objects.bulk_create([
-                    TemplateBroadcastRecipient(
-                        broadcast=broadcast,
-                        recipient_phone=recipient,
+                with transaction.atomic():
+                    # The knot row lock serializes broadcasts of one number: together they cannot exceed the limit.
+                    knot = Knot.objects.select_for_update().get(pk=phone.knot.pk)
+                    free = knot.is_expired()
+                    if free:
+                        phone.knot = knot
+                        limit, used = waba_utils.broadcast_quota([phone], request.user.site_id)[phone.id]
+                        error = _broadcast_limit_error(limit, used, len(recipients))
+                        if error:
+                            messages.error(request, error)
+                            return redirect('broadcast-page')
+                    # The knot lock also makes a repeated submit wait for the first one and then see it.
+                    if _same_broadcast_just_created(request.user, phone, template_obj, broadcast_text,
+                                                    scheduled_at, recipients):
+                        messages.warning(request, _(
+                            "The same broadcast was created a few seconds ago; the repeated form was ignored."
+                        ))
+                        return redirect('broadcast-page')
+                    broadcast = TemplateBroadcast.objects.create(
+                        template=template_obj,
+                        phone=phone,
+                        owner=request.user,
+                        name=broadcast_name,
+                        text=broadcast_text,
+                        recipients_count=len(recipients),
                         status="pending",
+                        scheduled_at=scheduled_at,
+                        free=free,
                     )
-                    for recipient in recipients
-                ])
-                if scheduled_at and scheduled_at > timezone.now():
-                    clocked_schedule = ClockedSchedule.objects.create(
-                        clocked_time=scheduled_at,
-                    )
-                    periodic_task = PeriodicTask.objects.create(
-                        name=f"waba-broadcast-{broadcast.id}",
-                        task=waba_tasks.send_message.name,
-                        clocked=clocked_schedule,
-                        one_off=True,
-                        args=json.dumps([template_obj.id, recipients, phone.id]),
-                        kwargs=json.dumps({
-                            "components": components_payload,
-                            "broadcast_id": broadcast.id,
-                        }),
-                    )
-                    broadcast.scheduled_task_id = str(periodic_task.id)
-                    broadcast.save(update_fields=["scheduled_task_id"])
-                    messages.success(request, _('The mailing has been scheduled.'))
-                else:
-                    waba_tasks.send_message.delay(
-                        template_obj.id,
-                        recipients,
-                        phone.id,
-                        components=components_payload,
-                        broadcast_id=broadcast.id,
-                    )
-                    messages.success(request, _('The mailing has been added to the queue.'))
+                    TemplateBroadcastRecipient.objects.bulk_create([
+                        TemplateBroadcastRecipient(
+                            broadcast=broadcast,
+                            recipient_phone=recipient,
+                            status="pending",
+                            components=recipient_components.get(recipient),
+                        )
+                        for recipient in recipients
+                    ])
+                    if scheduled_at and scheduled_at > timezone.now():
+                        clocked_schedule = ClockedSchedule.objects.create(
+                            clocked_time=scheduled_at,
+                        )
+                        periodic_task = PeriodicTask.objects.create(
+                            name=f"waba-broadcast-{broadcast.id}",
+                            task=waba_tasks.send_message.name,
+                            clocked=clocked_schedule,
+                            one_off=True,
+                            args=json.dumps([template_obj.id, recipients, phone.id]),
+                            kwargs=json.dumps({
+                                "components": components_payload,
+                                "broadcast_id": broadcast.id,
+                            }),
+                        )
+                        broadcast.scheduled_task_id = str(periodic_task.id)
+                        broadcast.save(update_fields=["scheduled_task_id"])
+                        messages.success(request, _('The mailing has been scheduled.'))
+                    else:
+                        transaction.on_commit(lambda: waba_tasks.send_message.delay(
+                            template_obj.id,
+                            recipients,
+                            phone.id,
+                            components=components_payload,
+                            broadcast_id=broadcast.id,
+                        ))
+                        messages.success(request, _('The mailing has been added to the queue.'))
+                if skipped:
+                    messages.warning(request, broadcast_csv.skipped_report(skipped))
                 return redirect('broadcast-page')
             except Exception as e:
                 messages.error(request, str(e))
                 return redirect('broadcast-page')
+
+    free_phones = [phone for phone in phones if phone.knot.is_expired()]
+    quota = waba_utils.broadcast_quota(free_phones, request.user.site_id)
+    for phone in phones:
+        phone.broadcast_note = _broadcast_note(phone, quota.get(phone.id))
 
     broadcasts_qs = TemplateBroadcast.objects.filter(owner=request.user).order_by("-created_at")
     b_from = request.GET.get("broadcast_from")
@@ -800,7 +1097,7 @@ def broadcast_details(request, broadcast_id):
 
 @login_required
 def interactive_messages(request):
-    portals, _instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, _instances, _lines = knot_lines.available(request, "waba")
     selected_portal_id = request.GET.get("filter_portal_id", "all")
     selected_portal = None
     if selected_portal_id and selected_portal_id != "all":
@@ -839,7 +1136,7 @@ def build_interactive_shortcode(item):
 
 @login_required
 def interactive_message_create(request):
-    portals, _instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, _instances, _lines = knot_lines.available(request, "waba")
     form = InteractiveForm(request.POST or None, portals=portals)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
@@ -856,7 +1153,7 @@ def interactive_message_create(request):
 
 @login_required
 def interactive_message_edit(request, message_id):
-    portals, _instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, _instances, _lines = knot_lines.available(request, "waba")
     item = get_object_or_404(Interactive.objects.filter(portal__in=portals).filter(**{"global": False}), id=message_id)
     form = InteractiveForm(request.POST or None, instance=item, portals=portals)
     if request.method == "POST" and form.is_valid():
@@ -872,7 +1169,7 @@ def interactive_message_edit(request, message_id):
 
 @login_required
 def interactive_message_delete(request, message_id):
-    portals, _instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, _instances, _lines = knot_lines.available(request, "waba")
     item = get_object_or_404(Interactive.objects.filter(portal__in=portals).filter(**{"global": False}), id=message_id)
     if request.method == "POST":
         item.delete()
@@ -893,7 +1190,9 @@ def waba_account_details(request, waba_id):
         phones = waba.phones.all().order_by("phone", "id")
     else:
         phones = waba.phones.filter(owner=request.user).order_by("phone", "id")
-    status_json = ""
+    status_data = None
+    status_rows = []
+    status_summary = None
     status_error = ""
 
     if request.method == "POST" and request.POST.get("action") == "check_status":
@@ -901,74 +1200,36 @@ def waba_account_details(request, waba_id):
             status_error = _("App is not connected to this WABA account.")
         else:
             try:
-                status_data = waba_utils.call_api(
-                    waba=waba,
-                    endpoint=waba.waba_id,
-                    payload={"fields": WABA_STATUS_FIELDS},
-                )
-                status_json = json.dumps(status_data, ensure_ascii=False, indent=2)
+                status_data = waba_utils.get_waba_status(waba)
+                status_rows = meta_rows(status_data)
+                items = health_status_items(status_data)
+                status_summary = {"items": items, "ok": not items}
             except Exception as e:
                 status_error = str(e)
 
     return render(request, "waba/account.html", {
         "waba": waba,
         "phones": phones,
-        "status_json": status_json,
+        "status_data": status_data,
+        "status_rows": status_rows,
+        "status_summary": status_summary,
         "status_error": status_error,
     })
 
 
 @login_message_required(code="waba")
 def waba_view(request):
-    portals, instances, _lines = bitrix_utils.get_instances(request, "waba")
+    portals, instances, _lines = knot_lines.available(request, "waba")
     if not instances.exists():
         user_message(request, "waba_install")
 
-    if request.method == "POST" and "filter_portal_id" in request.POST:
-        filter_portal_id = request.POST.get("filter_portal_id")
-        if filter_portal_id in {"all", "free"}:
-            request.session["waba_portal_filter"] = filter_portal_id
-        elif filter_portal_id:
-            selected_portal = portals.filter(id=filter_portal_id).first()
-            if selected_portal:
-                request.session["waba_portal_filter"] = str(selected_portal.id)
-        return redirect('waba')
+    phones = (
+        Phone.objects.filter(Q(knot__line__portal__in=portals) | Q(owner=request.user))
+        .select_related("sip_extensions", "knot", "knot__line")
+        .order_by("phone", "id")
+    )
+    page_obj, q, free = knot_search.channel_page(request, phones, ("phone", "phone_id", "waba__waba_id"))
 
-    selected_portal_id = request.session.get("waba_portal_filter", "all")
-    selected_portal = None
-    show_free_numbers = selected_portal_id == "free"
-    if selected_portal_id and selected_portal_id not in {"all", "free"}:
-        selected_portal = portals.filter(id=selected_portal_id).first()
-        if not selected_portal:
-            selected_portal_id = "all"
-            request.session.pop("waba_portal_filter", None)
-
-    if selected_portal:
-        phones = Phone.objects.filter(
-            Q(line__portal=selected_portal) | Q(owner=request.user, line__isnull=True)
-        ).distinct()
-    elif show_free_numbers:
-        phones = Phone.objects.filter(owner=request.user, line__isnull=True)
-    else:
-        phones = Phone.objects.filter(
-            Q(line__portal__in=portals) | Q(owner=request.user)
-        ).distinct()
-    phones = phones.select_related("sip_extensions").order_by("phone", "id")
-
-    if request.method == "POST" and request.POST.get("days"):
-        request.session['waba_days'] = request.POST["days"]
-
-    try:
-        days = int(request.session.get('waba_days', 7))
-    except Exception:
-        days = 7
-
-    expire_notif_dt = timezone.now() + timezone.timedelta(days=days)
-    for phone in phones:
-        if getattr(phone, "date_end", None) and phone.date_end <= expire_notif_dt:
-            phone.expiring_soon = True
-        else:
-            phone.expiring_soon = False
     domain = request.get_host().split(':')[0]
     waba_app = App.objects.filter(sites__domain__iexact=domain).first()
     waba_open_url = ""
@@ -977,10 +1238,9 @@ def waba_view(request):
         redis_client.setex(f"waba_open_token:{token}", WABA_OPEN_TOKEN_TTL, request.user.id)
         waba_open_url = f"{reverse('waba-open')}?{urlencode({'token': token})}"
     return render(request, "waba/list.html", {
-        "phones": phones,
-        "days": days,
-        "portals": portals,
-        "selected_portal_id": selected_portal_id,
+        "page_obj": page_obj,
+        "q": q,
+        "free": free,
         "waba_auth_flow": waba_app.auth_flow if waba_app else "",
         "waba_open_url": waba_open_url,
     })
@@ -998,6 +1258,7 @@ def waba_open(request):
         return redirect(f"{settings.LOGIN_URL}?next={reverse('waba')}")
 
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    assign_site(request, user)
     return redirect("waba")
 
 

@@ -10,30 +10,44 @@ from drf_spectacular.views import SpectacularAPIView
 from drf_spectacular.views import SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
 
-from separator.bitrix.views import log_and_serve_temp_file, proxy_waba_media_file
+from separator.knot import media as knot_media
 from separator.bitrix.api.views import SmsViewSet, BizprocViewSet
 from separator.olx.api.views import OlxAuthorizationAPIView
 from separator.waba.api.views import partner_graph_proxy
+from separator.amo.views import hook as amo_hook
+from separator.twenty.views import TwentyReadView, TwentySendView, TwentyStatusView, TwentyTemplatesView
+from separator.twenty.phone import TwentyPhoneDialView, TwentyPhoneTicketView
+from separator.twenty.connect import activate_connection, disconnect_connection, redeem_connection, start_connection
 from django.conf.urls.i18n import i18n_patterns
 
+# Service: admin, language switch, media
 urlpatterns = [
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
-    # ...
-    # Logging temp file access
-    path("media/temp/", log_and_serve_temp_file),
-    path("media/waba/", proxy_waba_media_file),
+    # Files passed to CRMs by link: local temp files and channel files fetched on request
+    path("media/temp/", knot_media.serve),
     # Media files
     *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
 ]
 
+# Cabinet: user pages, Russian without a prefix, English under /en/. Paths of the default language have no prefix,
+# so the external ones among them keep working as listed in separator/tests/compat/external_urls.txt.
 i18n_app_patterns = [
     path("users/", include("separator.users.urls", namespace="users")),
+    path("accounts/messenger/", include("separator.users.messenger_urls")),
+    path("accounts/telegram/", include("separator.telegram.login_urls")),
     path("accounts/", include("allauth.urls")),
     path("waba/", include("separator.waba.urls")),
     path("waweb/", include("separator.waweb.urls")),
     path("bitbot/", include("separator.bitbot.urls")),
+    path("telegram/", include("separator.telegram.urls")),
+    path("olx/", include("separator.olx.urls")),
+    # amoCRM: installations; also OAuth redirect, widget, email link, call recordings (external)
+    path("amo/", include("separator.amo.urls")),
+    path("twenty/", include("separator.twenty.urls")),
+    # Bitrix24: portals/; also app-install/, app-settings/, placement/, bitrix/link/ (external, kept at the root)
+    path("", include("separator.bitrix.urls")),
 ]
 
 if settings.ASTERX_SERVER:
@@ -47,14 +61,13 @@ else:
 
 urlpatterns += i18n_patterns(
     *i18n_app_patterns,
-    path("", include("separator.bitrix.urls")),
-    path("", include("separator.olx.urls")),
     prefix_default_language=False,
 )
 
-# API URLS
+# API and hooks: external systems, no language prefix. Exact paths go before the api_router include, whose
+# viewsets also match api/<prefix>/<pk>/ (api/bitrix/sms/ would be read as a portal pk).
 urlpatterns += [
-    # API base url
+    # WhatsApp Business: partner apps Graph API proxy
     path(
         "api/waba/partner/<str:object_id>/<path:endpoint>",
         partner_graph_proxy,
@@ -65,7 +78,27 @@ urlpatterns += [
         partner_graph_proxy,
         name="waba-partner-graph-object-proxy",
     ),
-    path("api/", include("config.api_router")),
+    # Bitrix24: SMS provider and business process robots
+    path("api/bitrix/sms/", SmsViewSet.as_view({"post": "create"}), name="sms"),
+    path("api/bitrix/bizproc/", BizprocViewSet.as_view({"post": "create"}), name="bizproc"),
+    # OLX: OAuth redirect_uri
+    path(
+        "api/olx/authorization/",
+        OlxAuthorizationAPIView.as_view(),
+        name="olx-authorization",
+    ),
+    # amoCRM integration webhook URL: GET disconnect hook, POST Chats API hook (manager messages)
+    path("api/amo/", amo_hook, name="amo-hook"),
+    path("api/twenty/send/", TwentySendView.as_view(), name="twenty-send"),
+    path("api/twenty/read/", TwentyReadView.as_view(), name="twenty-read"),
+    path("api/twenty/templates/", TwentyTemplatesView.as_view(), name="twenty-templates"),
+    path("api/twenty/connect/status/", TwentyStatusView.as_view(), name="twenty-connect-status"),
+    path("api/twenty/phone/ticket/", TwentyPhoneTicketView.as_view(), name="twenty-phone-ticket"),
+    path("api/twenty/phone/dial/", TwentyPhoneDialView.as_view(), name="twenty-phone-dial"),
+    path("api/twenty/connect/start/", start_connection, name="twenty-connect-start"),
+    path("api/twenty/connect/redeem/", redeem_connection, name="twenty-connect-redeem"),
+    path("api/twenty/connect/activate/", activate_connection, name="twenty-connect-activate"),
+    path("api/twenty/connect/disconnect/", disconnect_connection, name="twenty-connect-disconnect"),
     # DRF auth token
     path("api/auth-token/", obtain_auth_token),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
@@ -74,13 +107,8 @@ urlpatterns += [
         SpectacularSwaggerView.as_view(url_name="api-schema"),
         name="api-docs",
     ),
-    path("api/bitrix/sms/", SmsViewSet.as_view({"post": "create"}), name="sms"),
-    path("api/bitrix/bizproc/", BizprocViewSet.as_view({"post": "create"}), name="bizproc"),
-    path(
-        "api/olx/authorization/",
-        OlxAuthorizationAPIView.as_view(),
-        name="olx-authorization",
-    ),
+    # Webhooks of channels and Bitrix24 events: api/bitrix/, api/waba/, api/waweb/, api/telegram/, api/asterx/, api/ext/
+    path("api/", include("config.api_router")),
 ]
 
 if "separator.home" in settings.INSTALLED_APPS:

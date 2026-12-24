@@ -1,0 +1,37 @@
+{
+  "widget": {
+    "name": "",
+    "short_description": "Llamadas y chats de WhatsApp Business en Kommo",
+    "description": "La integración está instalada. Abra su configuración y elija un número de WhatsApp: en la pestaña «Messages» para recibir los chats en Kommo y en la pestaña «Calls» para atender llamadas en el navegador. Permita al navegador usar el micrófono. Instrucciones: https://separator.biz/docs/",
+    "tour_description": "Conecte su número de WhatsApp Business (Cloud API) a Kommo. Los mensajes de los clientes llegan a los chats de Kommo y los gerentes responden desde la tarjeta del lead. Las llamadas entrantes de WhatsApp se atienden directamente en el navegador: tarjeta emergente de llamada, conversación sin teléfono, grabación de la llamada y registro de llamadas en la tarjeta del contacto. La llamada puede ir primero al gerente responsable y luego a todos. Se necesita un número de WhatsApp Business conectado en su cuenta de separator.biz.",
+    "call_action": "Llamar por WhatsApp"
+  },
+  "phone": {
+    "incoming": "Llamada entrante de WhatsApp",
+    "answer": "Responder",
+    "decline": "Rechazar",
+    "hangup": "Colgar",
+    "connecting": "Conectando…",
+    "in_call": "En llamada",
+    "taken": "Un compañero atendió la llamada",
+    "failed": "No se pudo atender la llamada",
+    "no_mic": "Sin acceso al micrófono",
+    "outgoing": "Llamada saliente de WhatsApp",
+    "from_line": "Desde el número",
+    "call": "Llamar",
+    "cancel": "Cancelar",
+    "calling": "Llamando…",
+    "busy": "Ya hay una llamada en curso",
+    "no_permission": "El cliente no ha permitido llamadas de su empresa",
+    "limit": "Se superó el límite de llamadas de WhatsApp",
+    "rejected": "El cliente rechazó la llamada",
+    "dial_failed": "No se pudo realizar la llamada",
+    "no_lines": "No hay número de WhatsApp para llamadas: conecte un número en la configuración de la integración",
+    "expired": "La suscripción de llamadas de este número ha vencido"
+  },
+  "settings": {
+    "note": "Comentario (opcional)",
+    "connecting": "Conectando la integración…",
+    "failed": "No se pudo cargar la configuración. Recarga la página"
+  }
+}

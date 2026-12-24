@@ -7,48 +7,22 @@
 {% block content %}
 <div class="container">
   <h3>{% trans "Your WhatsApp Cloud numbers" %}</h3>
-  <form method="post" class="mb-2">
-      {% csrf_token %}
-      <div class="d-flex align-items-center">
-          <label for="days" class="me-2 mb-0">{% trans "Expires in (days)" %}:</label>
-          <input type="number" id="days" name="days" value="{{ days|default:7 }}" min="1" class="form-control me-3" style="width:100px;">
-
-          <label for="filter_portal_id" class="me-2 mb-0">{% trans "Portal" %}:</label>
-          <select name="filter_portal_id" id="filter_portal_id" class="form-control me-3" style="width:auto;">
-              <option value="all" {% if selected_portal_id == "all" %}selected{% endif %}>{% trans "All" %}</option>
-              <option value="free" {% if selected_portal_id == "free" %}selected{% endif %}>Свободные номера</option>
-              {% for portal in portals %}
-                  <option value="{{ portal.id }}" {% if portal.id|stringformat:"s" == selected_portal_id|stringformat:"s" %}selected{% endif %}>{{ portal.domain }}</option>
-              {% endfor %}
-          </select>
-
-          <button type="submit" class="btn btn-primary btn-sm me-2" name="action" value="apply">{% trans "Apply" %}</button>
-      </div>
-  </form>
-  {% if phones %}
+  {% include "includes/channel_search.html" with placeholder=_("Number, phone ID, WABA ID, line or portal") %}
+  {% if page_obj.object_list %}
     <table class="table table-bordered">
       <thead>
         <tr>
           <th>{% trans "Number" %}</th>
           <th>{% trans "Type" %}</th>
-          <th>{% trans "Expiry Date" %} </th>
           <th>{% trans "Calls" %} </th>
           <th>{% trans "CRM" %}</th>
         </tr>
       </thead>
       <tbody>
-        {% for phone in phones %}
-          <tr {% if phone.expiring_soon %}style="background: #ffdddd;"{% endif %}>
+        {% for phone in page_obj %}
+          <tr>
             <td><a href="{% url 'phone-details' phone.phone_id %}">{{ phone.phone }}</a> </td>
             <td>{{ phone.type }}</td>
-            <td>
-              {% if phone.date_end %}
-                {% trans "Messages" %}: {{ phone.date_end }}<br>
-              {% endif %}
-              {% if phone.sip_extensions %}
-                {% trans "Calls" %}: {{ phone.sip_extensions.date_end }}
-              {% endif %}
-            </td>
             <td>
             <a href="{% url 'phone-details' phone.phone_id %}?tab=calls">
               {% if phone.calling == 'disabled' %}
@@ -60,13 +34,14 @@
             </td>
             <td>
               <a href="{% url 'phone-details' phone.phone_id %}?tab=crm" class="btn btn-outline-primary btn-sm text-nowrap">
-                {% trans "Connect CRM" %}
+                {% if phone.knot.twenty_account_id %}Twenty{% else %}{% trans "Connect CRM" %}{% endif %}
               </a>
             </td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    {% include "includes/pagination.html" %}
   {% else %}
     <p>{% trans "You don't have any connected sessions." %}</p>
   {% endif %}
@@ -91,8 +66,8 @@
   </div>
 
 </div>
-<script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
-<script>
+<script nonce="{{ csp_nonce }}" async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+<script nonce="{{ csp_nonce }}">
 let wabaPopupRequestId = null;
 let wabaPopupCode = null;
 let wabaPopupSession = null;

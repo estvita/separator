@@ -32,9 +32,12 @@ Default buffered paths:
 /api/bitrix/sms/
 /api/bitrix/bizproc/
 /api/waba/
+/api/amo/
+/api/telegram/
 ```
 
-Only `POST` requests are accepted. Other methods return `404`.
+Only `POST` requests are accepted. Other methods return `404`: the amoCRM disconnect hook (`GET /api/amo/`) is not
+buffered.
 
 ## Environment Variables
 
@@ -47,7 +50,7 @@ WEBHOOK_BUFFER_REDIS_SOCKET_TIMEOUT=10
 WEBHOOK_BUFFER_REDIS_HEALTH_CHECK_INTERVAL=30
 WEBHOOK_BUFFER_STREAM=webhook:incoming
 WEBHOOK_BUFFER_DEAD_STREAM=webhook:dead
-WEBHOOK_BUFFER_PATHS=/api/bitrix/,/api/bitrix/sms/,/api/bitrix/bizproc/,/api/waba/
+WEBHOOK_BUFFER_PATHS=/api/bitrix/,/api/bitrix/sms/,/api/bitrix/bizproc/,/api/waba/,/api/amo/,/api/telegram/
 
 WEBHOOK_FORWARD_URL=http://127.0.0.1:8000
 WEBHOOK_FORWARD_UNIX_SOCKET=
@@ -122,6 +125,18 @@ server {
     }
 
     location = /api/waba/ {
+        proxy_intercept_errors on;
+        error_page 500 502 503 504 = @webhook_buffer;
+        proxy_pass http://separator_main;
+    }
+
+    location = /api/amo/ {
+        proxy_intercept_errors on;
+        error_page 500 502 503 504 = @webhook_buffer;
+        proxy_pass http://separator_main;
+    }
+
+    location = /api/telegram/ {
         proxy_intercept_errors on;
         error_page 500 502 503 504 = @webhook_buffer;
         proxy_pass http://separator_main;
@@ -216,7 +231,8 @@ WEBHOOK_BUFFER_REDIS_URL=redis://127.0.0.1:6381/0
 
 ## Notes
 
-- The WABA raw request body is preserved, so downstream signature verification can still use the original payload.
+- The raw request body and headers are preserved, so downstream signature checks still pass: WABA
+  `X-Hub-Signature-256`, amoCRM Chats API `X-Signature`, Telegram `X-Telegram-Bot-Api-Secret-Token`.
 - The original `Host` header is preserved because some webhook handlers depend on it.
 - The `Content-Length` header is removed before forwarding because it must match the replayed request.
 - Webhook processing should be idempotent because retries can deliver the same webhook more than once.

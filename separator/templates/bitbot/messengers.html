@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<div class="container">
+  <h3>{% trans "Messengers" %}</h3>
+
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <a href="{% url 'bitbot_list' %}" class="btn btn-secondary">{% trans "Chat Bots" %}</a>
+    <a href="{% url 'connector_list' %}" class="btn btn-secondary">{% trans "Connectors" %}</a>
+    {% if app_instances %}
+    <form method="get" class="d-flex align-items-center gap-2">
+      <select name="portal" class="form-select">
+        {% for instance in app_instances %}
+          <option value="{{ instance.portal_id }}" {% if app_instance and instance.pk == app_instance.pk %}selected{% endif %}>{{ instance.portal.domain }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">{% trans "Apply" %}</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if app_instance %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="portal" value="{{ app_instance.portal_id }}">
+    <table class="table table-bordered align-middle">
+      <thead>
+        <tr>
+          <th></th>
+          <th>{% trans "Icon" %}</th>
+          <th>{% trans "Name" %}</th>
+          <th>{% trans "Service" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for connector in connectors %}
+        <tr>
+          <td>
+            <input type="checkbox" class="form-check-input" name="connectors" value="{{ connector.id }}"
+                   {% if connector.registered %}checked{% endif %}
+                   {% if not connector.has_icon and not connector.registered %}disabled{% endif %}>
+          </td>
+          <td>
+            {% if connector.has_icon %}
+              <img src="{{ connector.icon.url }}" alt="" width="32" height="32">
+            {% else %}
+              <span class="text-danger">{% trans "No icon. Set it in the admin panel." %}</span>
+            {% endif %}
+          </td>
+          <td>{{ connector.name }}</td>
+          <td>{{ connector.get_service_display|default:"" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">{% trans "No available connectors" %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if connectors %}
+    <button type="submit" class="btn btn-success">{% trans "Save" %}</button>
+    {% endif %}
+  </form>
+  {% else %}
+  <p>{% trans "No portals with BitBot where you are an administrator." %}</p>
+  {% endif %}
+</div>
+{% endblock %}

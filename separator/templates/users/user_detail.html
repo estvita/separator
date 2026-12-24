@@ -11,7 +11,7 @@
     <div class="row">
       <div class="col-sm-12">
         <h2>{{ object.name }}</h2>
-        <p>{{ object.email }}</p>
+        <p>{{ object.email|default:object.phone_number|default:"" }}</p>
       </div>
     </div>
     {% if object == request.user %}

@@ -6,46 +6,17 @@ Celery is required for the integration service.
 
 **### Integration Setup Process**
 
-For convenience, a separate configuration file `docker-compose.evolution.yml` is provided to run Evolution API alongside Separator in Docker.
-
-1.  **Configure environment**
-    
-    **Option A: Automatic Setup (Recommended)**
-    Run the following command to generate keys and configuration files automatically:
-    ```bash
-    make setup-evolution
-    # OR manually: python scripts/init_evolution.py
-    ```
-    This script will:
-    *   Generate a secure `AUTHENTICATION_API_KEY`.
-    *   Create a unified `.env` file with settings for both Separator and Evolution.
-
-    **Option B: Manual Setup**
-    Copy the example configuration:
-    ```bash
-    cp docs/example/env.example .env
-    ```
-    Edit `.env` and set your `AUTHENTICATION_API_KEY` in the Evolution settings section.
-
-2.  **Start the services**
-    Use the following command to start Separator together with Evolution API:
-    ```bash
-    docker compose -f docker-compose.yml -f docker-compose.evolution.yml up -d --build
-    ```
-    
-    *Note: If you used the automatic setup, the Evolution server will be automatically registered in the Separator database upon startup.*
+Install Evolution API following [its documentation](https://doc.evolution-api.com/). In the Evolution API settings, set the global webhook to Separator: `WEBHOOK_GLOBAL_URL=https://<separator-host>/api/waweb/?api-key=<token>`, where `<token>` is the API token of a Separator user.
 
 **#### Settings on the Separator side**
 Separator supports working with multiple Evolution API servers.
 
 + In the Separator admin panel, create a `waweb` connector.
 + Install the [local application in Bitrix](bitrix.md).
-+ In the `waweb/server/` section, add the Evolution API server (if not created automatically).
-  + **Server URL**: `http://evolution:8080` (internal Docker address)
-  + **API Key**: Your key from `AUTHENTICATION_API_KEY` (in the `.env` file)
++ In the `waweb/server/` section, add the Evolution API server.
+  + **Server URL**: the address of the Evolution API server
+  + **API Key**: the Evolution API key (`AUTHENTICATION_API_KEY` in the Evolution API settings)
   + **max_connections**: Number of WhatsApp sessions per server (default is 100).
-
-> **Note:** Thanks to the internal Docker network, Separator automatically trusts requests from Evolution API, so you do not need to specify an API key in the webhook settings (`WEBHOOK_GLOBAL_URL`).
 
 **### Connecting a WhatsApp Number to Bitrix24**
 The connection is done from the user interface at /waweb/

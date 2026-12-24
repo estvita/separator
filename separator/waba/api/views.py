@@ -23,6 +23,7 @@ from separator.waba.utils import (
     build_popup_embedded_signup_config,
     event_processing,
     get_api_credentials,
+    is_ignored_status_webhook,
     messages_processing,
 )
 
@@ -109,10 +110,17 @@ class WabaWebhook(GenericViewSet, CreateModelMixin):
         # Pass raw body for signature verification in the task
         raw_body = request.body.decode('utf-8')
 
+        data = None
+        try:
+            data = json.loads(raw_body)
+            if isinstance(data, dict) and is_ignored_status_webhook(data):
+                return HttpResponse("Mark, call me!")
+        except Exception:
+            pass
+
         task = event_processing
-        if settings.WABA_EVENTS_SEPARATOR:
+        if settings.WABA_EVENTS_SEPARATOR and isinstance(data, dict):
             try:
-                data = json.loads(raw_body)
                 for entry in data.get("entry") or []:
                     for change in entry.get("changes") or []:
                         field = change.get("field")
@@ -147,7 +155,7 @@ class WabaWebhook(GenericViewSet, CreateModelMixin):
 
         if hub_mode == "subscribe" and hub_verify_token:
             try:
-                app = App.objects.get(
+                App.objects.get(
                     verify_token=hub_verify_token,
                     # owner=request.user.id,
                 )
@@ -191,7 +199,7 @@ def partner_graph_proxy(request, object_id, endpoint=""):
     waba, edge, phone = _resolve_partner_proxy_waba(request.user, object_id, endpoint)
     if not waba or not waba.app:
         return Response({"error": "unsupported endpoint or object not found", "edge": edge}, status=404)
-    if phone and phone.date_end and phone.date_end <= timezone.now():
+    if phone and phone.knot.date_end and phone.knot.date_end <= timezone.now():
         return Response({"error": "phone tariff expired"}, status=402)
 
     endpoint = (endpoint or "").strip("/")

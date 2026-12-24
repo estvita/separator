@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load allauth account %}
+{% load allauth account messenger %}
 {% block bodyclass %}account-page{% endblock bodyclass %}
 {% block head_title %}
     {% trans "Sign In" %}
@@ -20,6 +20,14 @@
             {% blocktranslate %}If you have not created an account yet, then please {{ link }}sign up{{ end_link }} first.{% endblocktranslate %}
         {% endelement %}
         {% url 'account_login' as login_url %}
+        {% messenger_channels as channels %}
+        {% if channels.any and not form.is_bound and request.GET.method != "email" %}
+            {# First visit: choose how to sign in; the email form opens with ?method=email. #}
+            {% element p %}
+                {% trans "Choose how to sign in:" %}
+            {% endelement %}
+            {% include "account/method_buttons.html" with kind="login" %}
+        {% else %}
         {% element form form=form method="post" action=login_url tags="entrance,login" %}
             {% slot body %}
                 {% csrf_token %}
@@ -33,6 +41,10 @@
                 {% endelement %}
             {% endslot %}
         {% endelement %}
+        {% if channels.any %}
+            <p class="mt-3"><a href="{{ login_url }}{% if redirect_field_value %}?{{ redirect_field_name|default:'next' }}={{ redirect_field_value|urlencode }}{% endif %}">{% trans "Other ways to sign in" %}</a></p>
+        {% endif %}
+        {% endif %}
     {% endif %}
     {% if LOGIN_BY_CODE_ENABLED or PASSKEY_LOGIN_ENABLED %}
         {% element hr %}

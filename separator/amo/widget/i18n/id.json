@@ -1,0 +1,37 @@
+{
+  "widget": {
+    "name": "",
+    "short_description": "Panggilan dan chat WhatsApp Business di Kommo",
+    "description": "Integrasi telah dipasang. Buka pengaturannya dan pilih nomor WhatsApp: di tab “Messages” agar chat masuk ke Kommo, dan di tab “Calls” untuk menerima panggilan di browser. Izinkan browser mengakses mikrofon. Petunjuk: https://separator.biz/docs/",
+    "tour_description": "Hubungkan nomor WhatsApp Business (Cloud API) Anda ke Kommo. Pesan pelanggan masuk ke chat Kommo, dan manajer membalas dari kartu lead. Panggilan WhatsApp masuk dijawab langsung di browser: kartu panggilan pop-up, berbicara tanpa telepon, rekaman panggilan, dan log panggilan di kartu kontak. Panggilan dapat diarahkan terlebih dahulu ke manajer yang bertanggung jawab, lalu ke semua. Diperlukan nomor WhatsApp Business yang terhubung di akun separator.biz Anda.",
+    "call_action": "Telepon via WhatsApp"
+  },
+  "phone": {
+    "incoming": "Panggilan WhatsApp masuk",
+    "answer": "Jawab",
+    "decline": "Tolak",
+    "hangup": "Tutup",
+    "connecting": "Menghubungkan…",
+    "in_call": "Sedang menelepon",
+    "taken": "Panggilan dijawab oleh rekan",
+    "failed": "Gagal menjawab panggilan",
+    "no_mic": "Tidak ada akses ke mikrofon",
+    "outgoing": "Panggilan WhatsApp keluar",
+    "from_line": "Dari nomor",
+    "call": "Telepon",
+    "cancel": "Batal",
+    "calling": "Memanggil…",
+    "busy": "Panggilan sedang berlangsung",
+    "no_permission": "Pelanggan belum mengizinkan panggilan dari bisnis Anda",
+    "limit": "Batas panggilan WhatsApp terlampaui",
+    "rejected": "Pelanggan menolak panggilan",
+    "dial_failed": "Gagal melakukan panggilan",
+    "no_lines": "Tidak ada nomor WhatsApp untuk panggilan: hubungkan nomor di pengaturan integrasi",
+    "expired": "Langganan panggilan untuk nomor ini telah berakhir"
+  },
+  "settings": {
+    "note": "Komentar (opsional)",
+    "connecting": "Menghubungkan integrasi…",
+    "failed": "Gagal memuat pengaturan. Muat ulang halaman"
+  }
+}

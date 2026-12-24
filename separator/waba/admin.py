@@ -6,7 +6,7 @@ from django.utils.html import format_html
 from django.urls import reverse
 from django import forms
 from urllib.parse import urlencode
-import separator.waba.bitrix as waba_bitrix
+from separator.knot import lines as knot_lines
 import separator.waba.utils as waba_utils
 
 from .models import (
@@ -21,20 +21,18 @@ from .models import (
     Error,
     Ctwa,
     CtwaEvents,
-    Bot,
-    TemplateComponent,
+    WebCall,
 )
 from .tasks import call_management, force_sync_waba_phones
+from separator.knot.admin import KnotInline
+from separator.admin_secrets import WriteOnlySecretsForm
 
-class AppAdminForm(forms.ModelForm):
+class AppAdminForm(WriteOnlySecretsForm):
+    secret_fields = ("client_secret", "access_token", "openai_api_key")
+
     class Meta:
         model = App
         fields = '__all__'
-        widgets = {
-            'client_secret': forms.PasswordInput(render_value=True),
-            'access_token': forms.PasswordInput(render_value=True),
-            'openai_api_key': forms.PasswordInput(render_value=True),
-        }
 
 
 class ApiCallAdminForm(forms.ModelForm):
@@ -51,7 +49,6 @@ class AppAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "client_id",
-        "verify_token",
         "api_version",
         "es_version",
         "auth_flow",
@@ -64,14 +61,14 @@ class PartnerAppAdmin(admin.ModelAdmin):
     list_filter = ("active", "app")
     search_fields = ("name", "id", "owner__email", "webhook_url", "redirect_url")
     autocomplete_fields = ("owner", "app")
-    readonly_fields = ("id", "verify_token", "created_at", "updated_at")
+    readonly_fields = ("id", "created_at", "updated_at")
 
 
 class TemplateInline(admin.TabularInline):
     model = Template
     extra = 0
     fields = ("template_link", "category", "lang", "status", "default")
-    readonly_fields = ("id", "category", "name", "template_link", "content", "lang", "status", "owner")
+    readonly_fields = ("template_link", "category", "lang", "status")
 
     def template_link(self, instance):
         if not instance.pk:
@@ -98,6 +95,7 @@ class WabaAdmin(admin.ModelAdmin):
     list_filter = ("subscribed", "app", "partner_app")
     search_fields = ["waba_id", "owner__email"]
     readonly_fields = ("ctwa_records_link",)
+    exclude = ("access_token",)
     inlines = [PhoneInline, TemplateInline]
     actions = ["force_sync_phones", "force_sync_templates"]
 
@@ -138,25 +136,10 @@ class WabaAdmin(admin.ModelAdmin):
 
 @admin.register(Template)
 class TemplateAdmin(admin.ModelAdmin):
-    autocomplete_fields = ['owner']
-    list_display = ("id", "name", "lang", "owner", "waba", "status", "category")
+    list_display = ("id", "name", "lang", "waba", "status", "category")
     list_filter = ["category", "status", "lang"]
-    search_fields = ["waba__waba_id", "id", "name", "owner__email"]
-    readonly_fields = ("content",)
-    inlines = []
-
-
-class TemplateComponentInline(admin.TabularInline):
-    model = TemplateComponent
-    extra = 0
-    fields = ("type", "format", "text", "index")
-    readonly_fields = ("type", "format", "text", "index")
-
-
-
-TemplateAdmin.inlines = [
-    TemplateComponentInline,
-]
+    search_fields = ["waba__waba_id", "id", "name", "waba__owner__email"]
+    readonly_fields = ("components",)
 
 
 @admin.register(Interactive)
@@ -169,8 +152,10 @@ class InteractiveAdmin(admin.ModelAdmin):
 
 @admin.register(Phone)
 class PhoneAdmin(admin.ModelAdmin):
-    autocomplete_fields = ['owner', 'waba', 'line', 'sip_extensions']
-    list_display = ("phone_id", "phone", "web_link", "owner", "waba_link", "date_end", "type", "file_proxy", "read_receipts")
+    autocomplete_fields = ['owner', 'waba', 'sip_extensions']
+    inlines = (KnotInline,)
+    list_display = ("phone_id", "phone", "web_link", "owner", "waba_link", "knot__date_end", "calls_date_end", "type", "file_proxy", "read_receipts")
+    list_select_related = ("owner", "waba", "knot")
     search_fields = ("phone", "phone_id", "owner__email")
     list_filter = ("calling", "type", "file_proxy", "read_receipts")
     fieldsets = (
@@ -179,15 +164,12 @@ class PhoneAdmin(admin.ModelAdmin):
                 "phone",
                 "phone_id",
                 "type",
-                "pin",
                 "waba",
                 "owner",
-                "date_end",
             )
         }),
         ("Bitrix24", {
             "fields": (
-                "line",
                 "sms_service",
                 "ChatFromSms",
                 "read_receipts",
@@ -196,18 +178,16 @@ class PhoneAdmin(admin.ModelAdmin):
                 "transcribe_model",
                 "availableInB24",
                 "availabletoB24admins",
-                "voximplant_id",
-                "voximplant_reg_id",
             )
         }),
         ("Calling", {
             "fields": (
+                "calls_date_end",
                 "call_dest",
                 "calling",
                 "srtp_key_exchange_protocol",
                 "callback_permission_status",
                 "sip_status",
-                "sip_user_password",
                 "sip_hostname",
                 "sip_port",
                 "sip_extensions",
@@ -235,10 +215,14 @@ class PhoneAdmin(admin.ModelAdmin):
 
         transaction.on_commit(lambda: call_management.delay(obj.id))
 
-        if obj.line_id:
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        line_id = obj.knot.line_id
+        if line_id:
             def send_connect():
                 try:
-                    waba_bitrix.relink_waba_phone(obj, obj.line.id)
+                    knot_lines.relink(obj, line_id, request=request)
                     messages.info(request, "Line connected")
                 except Exception as e:
                     messages.warning(request, f"Error: {e}")
@@ -281,13 +265,6 @@ class CtwaEventsInline(admin.TabularInline):
 
 
 CtwaAdmin.inlines = [CtwaEventsInline]
-
-@admin.register(Bot)
-class BotAdmin(admin.ModelAdmin):
-    list_display = ['id', 'phone__phone']
-    autocomplete_fields = ['phone']
-    search_fields = ['phone__phone']
-
 
 @admin.register(ApiCall)
 class ApiCallAdmin(admin.ModelAdmin):
@@ -349,3 +326,11 @@ class ApiCallAdmin(admin.ModelAdmin):
             )
         except Exception as e:
             self.message_user(request, f"WABA API error: {e}", level=messages.ERROR)
+
+
+@admin.register(WebCall)
+class WebCallAdmin(admin.ModelAdmin):
+    list_display = ("id", "phone", "direction", "client", "status", "operator", "duration", "created_at", "finished")
+    list_filter = ("status", "direction", "finished")
+    search_fields = ("wa_call_id", "client", "operator")
+    readonly_fields = [field.name for field in WebCall._meta.fields]

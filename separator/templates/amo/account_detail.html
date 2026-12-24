@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+  {{ installation.account.domain }}
+{% endblock title %}
+
+{% block content %}
+<div class="container">
+  <p><a href="{% url 'amo:installations' %}">&larr; {% trans "Your amoCRM" %}</a></p>
+  <h3>
+    <a href="https://{{ installation.account.domain }}/" target="_blank" rel="noopener">{{ installation.account.domain }}</a>
+    <span class="badge {% if installation.active %}bg-success{% else %}bg-danger{% endif %} fs-6 align-middle">{% if installation.active %}{% trans "Connected" %}{% else %}{% trans "Disconnected" %}{% endif %}</span>
+  </h3>
+  <p class="mb-1"><strong>{% trans "Application" %}:</strong> {{ installation.app.name }}</p>
+  <p class="mb-4"><strong>{% trans "Access token valid until" %}:</strong> {{ installation.expires_at|default:"—" }}</p>
+
+  <h4>{% trans "Messages" %}</h4>
+  {% if default_source %}
+    <form method="POST" class="d-flex align-items-center mb-1" style="max-width: 520px;">
+      {% csrf_token %}
+      <label class="me-2 text-nowrap" for="default-source">{% trans "Default number" %}</label>
+      <select class="form-control" id="default-source" name="default_source" {% if not chat_sources %}disabled{% endif %}>
+        {% if default_source not in chat_sources %}<option value="" selected>{{ default_source.name }}</option>{% endif %}
+        {% for source in chat_sources %}
+          <option value="{{ source.pk }}" {% if source.pk == default_source.pk %}selected{% endif %}>{{ source.name }}</option>
+        {% endfor %}
+      </select>
+      {% if chat_sources %}<button type="submit" class="btn btn-primary ms-2">{% trans "Save" %}</button>{% endif %}
+    </form>
+    <p class="text-muted small mb-4">{% trans "A manager message sent in amoCRM through a source of no number goes out from this number." %}</p>
+  {% else %}
+    <p class="text-muted mb-4">{% trans "No numbers send messages to this account yet." %}</p>
+  {% endif %}
+
+  <h4>{% trans "WhatsApp numbers" %}</h4>
+  {% for route, can_edit in routes %}
+    <div class="card mb-3" id="route-{{ route.pk }}" style="max-width: 720px;">
+      <div class="card-header">
+        <a href="{% url 'phone-details' route.phone.phone_id %}?tab=calls">{{ route.phone.phone }}</a>
+      </div>
+      <div class="card-body">
+        {% include "amo/_route_settings.html" with route=route can_edit=can_edit %}
+      </div>
+    </div>
+  {% empty %}
+    <p>{% trans "No WhatsApp numbers send calls to this account yet. Connect a number in the application window in amoCRM or on the number page." %}</p>
+  {% endfor %}
+</div>
+{% endblock content %}

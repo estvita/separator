@@ -17,7 +17,7 @@
       <button class="btn btn-primary connect-btn" type="submit" name="save_bot">{% trans "Save" %}</button>
       <a href="{% url 'bitbot_list' %}" class="btn btn-secondary">{% trans "Back" %}</a>
       {% if object %}
-      <button class="btn btn-outline-danger connect-btn" type="submit" name="delete_bot" onclick="return confirm('{% trans "Delete bot?" %}')">{% trans "Delete bot" %}</button>
+      <button class="btn btn-outline-danger connect-btn" type="submit" name="delete_bot" data-confirm="{% trans "Delete bot?" %}">{% trans "Delete bot" %}</button>
       {% endif %}
     </div>
     {% if form.errors %}<pre class="mt-2 text-danger small">{{ form.errors.as_text }}</pre>{% endif %}
@@ -49,7 +49,7 @@
           {% empty %}<span class="text-muted">{% trans "No translations" %}</span>{% endfor %}
         </td>
         <td>
-          <form method="post" onsubmit="return confirm('{% trans "Delete this command?" %}');">
+          <form method="post" data-confirm="{% trans "Delete this command?" %}">
             {% csrf_token %}
             <input type="hidden" name="command_id" value="{{ c.id }}">
             <button type="submit" name="delete_command" class="btn btn-sm btn-danger connect-btn">{% trans "Delete" %}</button>
@@ -105,7 +105,7 @@
   {% endif %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function() {
   const addBtn = document.getElementById('add-lang-row');
   const tbody = document.querySelector('#lang-table tbody');

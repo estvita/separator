@@ -6,37 +6,19 @@
 {% block content %}
 <div class="container">
   <h3>{% trans "Your WhatsApp Web Numbers" %}</h3>
-  <form method="post" class="mb-2">
-      {% csrf_token %}
-      <div class="d-flex align-items-center">
-          <label for="days" class="me-2 mb-0">{% trans "Expires in (days)" %}:</label>
-          <input type="number" id="days" name="days" value="{{ days|default:7 }}" min="1" class="form-control me-3" style="width:100px;">
-          
-          <label for="filter_portal_id" class="me-2 mb-0">{% trans "Portal" %}:</label>
-          <select name="filter_portal_id" id="filter_portal_id" class="form-control me-3" style="width:auto;">
-              <option value="all" {% if selected_portal_id == "all" %}selected{% endif %}>{% trans "All" %}</option>
-              {% for portal in portals %}
-                  <option value="{{ portal.id }}" {% if portal.id == selected_portal_id %}selected{% endif %}>{{ portal.domain }}</option>
-              {% endfor %}
-          </select>            
-          
-          <button type="submit" class="btn btn-primary btn-sm me-2" name="action" value="apply">{% trans "Apply" %}</button>
-      </div>
-  </form>
-  {% if sessions %}
+  {% include "includes/channel_search.html" with placeholder=_("Number, session ID, line or portal") %}
+  {% if page_obj.object_list %}
     <table class="table table-bordered">
       <thead>
         <tr>
           <th>{% trans "Number" %}</th>
           <th>{% trans "Status" %}</th>
-          <th>{% trans "Expiry Date" %}</th>
-          <th>{% trans "Line ID" %}</th>
-          <th>{% trans "Bitrix24 Line" %}</th>
+          <th>{% trans "CRM" %}</th>
         </tr>
       </thead>
       <tbody>
-        {% for session in sessions %}
-          <tr id="session-{{ session.pk }}" {% if session.expiring_soon %}style="background: #ffdddd;"{% endif %}>
+        {% for session in page_obj %}
+          <tr id="session-{{ session.pk }}">
             <!-- Phone -->
             <td>
               {% if session.show_link %}
@@ -56,48 +38,16 @@
                 <a class="btn btn-secondary connect-btn" href="{% url 'qr_code_page' session_id=session.session %}">{% trans "Connect" %}</a>
               {% endif %}
             </td>
-            <!-- Expiry Date -->
             <td>
-              {% if session.date_end %}
-                {{ session.date_end|date:"Y-m-d H:i:s" }}
-              {% else %}
-                {% trans "Not Set" %}
-              {% endif %}
-            </td>
-            <!-- Line ID -->
-            <td>
-              {% if session.line %}
-                <span style="color: green;">
-                  <a href="https://{{ session.line.portal.domain }}/contact_center/connector/?ID={{ session.line.connector.code }}&LINE={{ session.line.line_id }}" target="_blank">
-                    {{ session.line.name }} ({{ session.line.line_id }})</a>                  
-                </span>
-              {% else %}
-                {% trans "No line" %}
-              {% endif %}
-            </td>
-            <!-- Bitrix24 -->
-            <td>
-              <form method="POST" action="{% url 'waweb' %}">
-                {% csrf_token %}
-                <div class="form-group d-flex align-items-center">
-                  <select id="line_id" name="line_id" class="form-control mr-2">
-                    <option value="" disabled {% if not wa.line %}selected{% endif %}>{% trans "Select a line" %}</option>
-                    {% for line in wa_lines %}
-                      <option value="{{ line.id }}">{{ line.line_id }} ({{ line.name }}) - {{ line.portal.domain }}</option>
-                    {% endfor %}
-                    {% for instance in instances %}
-                      <option value="create__{{ instance.id }}">➕ {% trans "add line" %} {{ instance.portal.domain }}</option>
-                    {% endfor %}
-                  </select>
-                  <input type="hidden" name="session_id" value="{{ session.id }}" />
-                  <button type="submit" name="action" value="link" class="btn btn-secondary connect-btn">{% trans "Connect" %}</button>
-                </div>
-              </form>
+              <a href="{% url 'waweb-session' session.pk %}" class="btn btn-outline-primary btn-sm text-nowrap">
+                {% if session.knot.twenty_account_id %}Twenty{% elif session.knot.line %}{{ session.knot.line.name }} ({{ session.knot.line.line_id }}){% else %}{% trans "Connect CRM" %}{% endif %}
+              </a>
             </td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    {% include "includes/pagination.html" %}
   {% else %}
     <p>{% trans "You don't have any connected sessions." %}</p>
   {% endif %}

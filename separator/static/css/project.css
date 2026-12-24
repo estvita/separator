@@ -16,6 +16,12 @@
   max-width: 360px;
 }
 
+/* Lists with actions (email addresses): the buttons stand in one row. */
+.account-page form.allauth-form-list {
+  max-width: none;
+  margin-bottom: 1.5rem;
+}
+
 
 .responsive-object {
   position: relative;

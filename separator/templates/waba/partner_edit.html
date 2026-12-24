@@ -40,7 +40,7 @@
   </form>
 
   <hr>
-  <form method="post" onsubmit="return confirm('{% trans "Delete partner app?" %}');">
+  <form method="post" data-confirm="{% trans "Delete partner app?" %}">
     {% csrf_token %}
     <input type="hidden" name="action" value="delete">
     <button type="submit" class="btn btn-danger">{% trans "Delete" %}</button>

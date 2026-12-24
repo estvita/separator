@@ -12,7 +12,7 @@
   <div class="d-flex align-items-center gap-2 mb-3">
     <form method="get" class="d-flex align-items-center mb-0">
       <label for="filter_portal_id" class="me-2 mb-0">{% trans "Portal" %}:</label>
-      <select name="filter_portal_id" id="filter_portal_id" class="form-control" style="width:auto;" onchange="this.form.submit()">
+      <select name="filter_portal_id" id="filter_portal_id" class="form-control" style="width:auto;" data-autosubmit>
         <option value="all" {% if selected_portal_id == "all" %}selected{% endif %}>{% trans "All" %}</option>
         {% for portal in portals %}
           <option value="{{ portal.id }}" {% if portal.id|stringformat:"s" == selected_portal_id|stringformat:"s" %}selected{% endif %}>{{ portal.domain }}</option>
@@ -55,7 +55,7 @@
           </td>
           <td>
             {% if not item.global %}
-              <form method="post" action="{% url 'waba-interactive-delete' item.id %}" onsubmit="return confirm('{% trans "Delete interactive message?" %}');">
+              <form method="post" action="{% url 'waba-interactive-delete' item.id %}" data-confirm="{% trans "Delete interactive message?" %}">
                 {% csrf_token %}
                 <a href="{% url 'waba-interactive-edit' item.id %}" class="btn btn-sm btn-secondary">{% trans "Edit" %}</a>
                 <button type="submit" class="btn btn-sm btn-danger">{% trans "Delete" %}</button>

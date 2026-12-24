@@ -25,8 +25,11 @@ class User(AbstractUser):
     name = CharField(_("Name of User"), blank=True, null=True, max_length=255)
     first_name = CharField(_("First Name"), blank=True, null=True, max_length=150)
     last_name = CharField(_("Last Name"), blank=True, null=True, max_length=150)
-    email = EmailField(_("email address"), unique=True)
+    # Empty for users who signed up with a messenger (separator.users.messenger_login); never "" because of unique.
+    email = EmailField(_("email address"), unique=True, null=True, blank=True)
     phone_number = PhoneNumberField(_("Phone number"), blank=True, null=True)
+    # Confirmed by the user (Telegram contact or WhatsApp number); MCP finds clients by verified phones only.
+    phone_verified = models.BooleanField(_("Phone verified"), default=False, db_default=False)
     integrator = models.BooleanField(default=False)
     username = None  # type: ignore[assignment]
 
@@ -34,6 +37,14 @@ class User(AbstractUser):
     REQUIRED_FIELDS = []
 
     objects: ClassVar[UserManager] = UserManager()
+
+    def __str__(self):
+        return self.email or (str(self.phone_number) if self.phone_number else f"user {self.pk}")
+
+    def save(self, *args, **kwargs):
+        if not self.email:
+            self.email = None
+        super().save(*args, **kwargs)
 
     def get_absolute_url(self) -> str:
         """Get URL for user's detail view.
@@ -68,3 +79,43 @@ class SiteProfile(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE)
     hide_language_selector = models.BooleanField(default=False)
     hide_pbx = models.BooleanField(default=False)
+    broadcast_limit = models.PositiveIntegerField(
+        default=0, db_default=0,
+        help_text="Default free broadcast messages per calendar month for a number; 0 = unlimited",
+    )
+    # No database constraint or index: the table exists in production (docs/compatibility.md) and holds a few rows.
+    telegram_manager_bot = models.ForeignKey(
+        "telegram.ManagerBot",
+        on_delete=models.SET_NULL,
+        related_name="site_profiles",
+        null=True,
+        blank=True,
+        db_constraint=False,
+        db_index=False,
+    )
+    # Technical WhatsApp number: inbound login codes on it sign users in (separator.users.messenger_login).
+    whatsapp_phone = models.ForeignKey(
+        "waba.Phone",
+        on_delete=models.SET_NULL,
+        related_name="site_profiles",
+        null=True,
+        blank=True,
+        db_constraint=False,
+        db_index=False,
+        help_text="WhatsApp number that receives sign-in codes",
+    )
+
+    @classmethod
+    def for_request(cls, request):
+        """Profile of the site with the request host, with its sign-in channels: one query per request, kept on it.
+
+        The manager bot's token is not loaded: pages need only its username."""
+        if not hasattr(request, "_site_profile"):
+            domain = request.get_host().split(":")[0]
+            request._site_profile = (
+                cls.objects.select_related("site", "telegram_manager_bot", "whatsapp_phone")
+                .defer("telegram_manager_bot__token")
+                .filter(site__domain__iexact=domain)
+                .first()
+            )
+        return request._site_profile

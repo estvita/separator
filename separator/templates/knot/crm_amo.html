@@ -1,0 +1,27 @@
+{% load i18n %}
+<p>
+  {% trans "Expiry Date" %}:
+  <span {% if knot.is_expired %}class="text-danger"{% endif %}>
+    {% if knot.date_end %}{{ knot.date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
+  </span>
+</p>
+{% if knot.line %}
+  <p>{% blocktrans with line=knot.line.name %}Messages go to the Bitrix24 line {{ line }}. Disconnect the line to send them to amoCRM.{% endblocktrans %}</p>
+{% elif accounts %}
+  <form method="POST" action="{% url 'amo:channel-chat' knot.pk %}" class="d-flex align-items-center" style="max-width: 520px;">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <select name="installation" class="form-control">
+      <option value="">{% trans "Disabled" %}</option>
+      {% for account in accounts %}
+        <option value="{{ account.pk }}" {% if account.pk == current_id %}selected{% endif %}>{{ account.account.domain }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary ms-2 text-nowrap">{% trans "Save" %}</button>
+  </form>
+  {% if current_id and not knot.amo_source.installation.app.has_chats %}
+    <p class="text-muted small mt-2">{% trans "The chat channel of this amoCRM application is not issued yet: messages will flow once it is set up." %}</p>
+  {% endif %}
+{% else %}
+  <p>{% trans "No amoCRM accounts are connected for this channel type." %} <a href="{% url 'amo:installations' %}">{% trans "Connect amoCRM" %}</a></p>
+{% endif %}

@@ -1,5 +1,6 @@
 import re
 import os
+import random
 import logging
 import requests
 from copy import deepcopy
@@ -8,13 +9,11 @@ from django.conf import settings
 from django.utils import timezone
 from datetime import timedelta
 
-from .crest import BitrixAccessDeniedError, call_method, refresh_token
-from .models import ApiCall, AppInstance, Credential, Feature, FeatureGrant
+from .crest import BitrixAccessDeniedError, BitrixOperationTimeLimitError, call_method, refresh_token
+from .models import ApiCall, AppInstance, CallRoute, Credential, Feature, FeatureGrant
 from .retry import RETRY_KWARGS, TRANSIENT_ERRORS
 
 from separator.waba.models import Phone
-from separator.waweb.models import Session
-from separator.users.models import User
 
 logger = logging.getLogger("django")
 
@@ -71,6 +70,7 @@ def call_api(id, method, payload, b24_user=None):
 
 @shared_task(queue="bitrix", **RETRY_KWARGS)
 def register_voximplant_sip(phone_id, app_instance_id):
+    """Add the number to the portal's telephony as a SIP line and route its calls there (CallRoute)."""
     phone = Phone.objects.select_related("sip_extensions__server").get(id=phone_id)
     if phone.call_dest != "b24":
         return {"status": "skipped", "reason": "call destination changed"}
@@ -97,16 +97,14 @@ def register_voximplant_sip(phone_id, app_instance_id):
     if not voximplant_id or not voximplant_reg_id:
         raise Exception("Bitrix did not return Voximplant registration IDs")
 
-    updated = Phone.objects.filter(
-        id=phone_id,
-        call_dest="b24",
-    ).update(
-        voximplant_id=int(voximplant_id),
-        voximplant_reg_id=int(voximplant_reg_id),
+    CallRoute.objects.update_or_create(
+        phone=phone,
+        defaults={
+            "app_instance": app_instance,
+            "voximplant_id": int(voximplant_id),
+            "voximplant_reg_id": int(voximplant_reg_id),
+        },
     )
-    if not updated:
-        raise
-
     return result
 
 
@@ -239,6 +237,8 @@ def get_app_info(instance_id=None):
 
     try:
         resp = call_method(app_instance, "app.info", {})
+        if not isinstance(resp, dict):
+            return {"status": "skipped", "reason": "no_active_users"}
         license_value = (resp.get("result") or {}).get("LICENSE")
         if license_value is not None and app_instance.portal.license != license_value:
             app_instance.portal.license = license_value
@@ -263,13 +263,14 @@ def get_app_info(instance_id=None):
 
 # Регистрация SMS-провайдера
 @shared_task(queue='bitrix', **RETRY_KWARGS)
-def messageservice_add(app_instance_id, entity_id, service):
+def messageservice_add(app_instance_id, knot_id):
+    from separator.knot.models import Knot
+
     try:
         app_instance = AppInstance.objects.get(id=app_instance_id)
-        if service == "waweb":
-            entity = Session.objects.get(id=entity_id)
-        elif service == "waba":
-            entity = Phone.objects.get(id=entity_id)
+        knot = Knot.objects.get(id=knot_id)
+        service = knot.service
+        entity = knot.channel
         if hasattr(entity, 'sms_service'):
             phone = re.sub(r'\D', '', entity.phone)
             domain = app_instance.app.site.domain
@@ -298,7 +299,7 @@ def messageservice_add(app_instance_id, entity_id, service):
 
         else:
             raise Exception("Entity has no sms_service attribute!")
-    except Exception as e:
+    except Exception:
         raise
 
 
@@ -346,71 +347,12 @@ def save_ctwa(instace_id, ctwa_id, chat_id, source_id=None):
         pass
 
 
-@shared_task(queue='bitrix', **RETRY_KWARGS)
-def prepare_waba_message(phone_id, app_instance_id, line_id, code, recipient_field, bitrix_echo, uploaded_media=None):
-    from .utils import parse_interactive_code, parse_template_code
-    from separator.waba.models import Interactive, TemplateComponent
-    from separator.waba.tasks import send_phone_message
+SEND_MESSAGES_OPERATION_LIMIT_MAX_RETRIES = 12
 
-    phone = Phone.objects.select_related("waba").get(id=phone_id)
-    app_instance = AppInstance.objects.get(id=app_instance_id)
-    try:
-        if code.startswith("template+"):
-            media_header = False
-            if uploaded_media:
-                template_id = code.split("+", 2)[1]
-                header_format = TemplateComponent.objects.filter(
-                    template_id=template_id, type="HEADER",
-                ).values_list("format", flat=True).first()
-                media_header = header_format == uploaded_media["type"].upper()
-                if media_header:
-                    code_parts = code.split("+", 2)
-                    if len(code_parts) > 2:
-                        params = [item for item in code_parts[2].split("|") if not item.strip().startswith("file_link:")]
-                        code = "+".join(code_parts[:2]) + ("+" + "|".join(params) if params else "")
-            content = parse_template_code(code, appinstance=app_instance, line_id=line_id)
-        elif code.startswith("interactive+"):
-            media_header = bool(uploaded_media) and Interactive.objects.filter(
-                id=code.split("+", 2)[1], type__in={"button", "cta_url"},
-            ).exists()
-            content = parse_interactive_code(code, appinstance=app_instance, phone=None if media_header else phone)
-        else:
-            raise ValueError("Invalid message code")
-    except TRANSIENT_ERRORS:
-        raise
-    except Exception as exc:
-        error_echo = dict(bitrix_echo)
-        error_echo["text"] = f"[color=#ff0000]{exc}[/color]"
-        send_messages.delay(**error_echo)
-        return None
 
-    followup = None
-    if uploaded_media:
-        media_type = uploaded_media["type"]
-        media = {"id": uploaded_media["id"]}
-        if media_type == "document":
-            media["filename"] = uploaded_media["filename"]
-        attachment = {"url": uploaded_media["url"], "name": uploaded_media["filename"]}
-        if media_header:
-            echo = dict(bitrix_echo)
-            echo["attachments"] = [attachment]
-            bitrix_echo = echo
-            if content["type"] == "template":
-                components = content["template"].setdefault("components", [])
-                components.insert(0, {"type": "header", "parameters": [{"type": media_type, media_type: media}]})
-            else:
-                content["interactive"]["header"] = {"type": media_type, media_type: media}
-        else:
-            file_echo = dict(bitrix_echo)
-            file_echo["text"] = uploaded_media["echo_text"]
-            file_echo["attachments"] = [attachment]
-            followup = {
-                "message": {"messaging_product": "whatsapp", **recipient_field, "type": media_type, media_type: media},
-                "bitrix_echo": file_echo,
-            }
-
-    message = {"messaging_product": "whatsapp", **recipient_field, **content}
-    return send_phone_message.delay(phone_id, message, bitrix_echo=bitrix_echo, followup=followup).id
+def operation_time_limit_countdown(exc):
+    """Delay until the OPERATION_TIME_LIMIT block ends, spread so queued messages do not hit Bitrix at once."""
+    return exc.retry_after + random.randint(5, 60)
 
 
 @shared_task(bind=True, max_retries=5, default_retry_delay=5, queue='bitrix')
@@ -501,10 +443,20 @@ def send_messages(self, app_instance_id, user_phone, text, connector,
 
     except BitrixAccessDeniedError:
         raise
+    except BitrixOperationTimeLimitError as e:
+        raise self.retry(
+            exc=e,
+            countdown=operation_time_limit_countdown(e),
+            max_retries=SEND_MESSAGES_OPERATION_LIMIT_MAX_RETRIES,
+        )
     except requests.exceptions.ReadTimeout as e:
         raise self.retry(exc=e)
     except Exception as e:
         raise self.retry(exc=e)
+
+
+# Bitrix errors of imopenlines.operator.another.finish that mean there is nothing to finish.
+AUTO_FINISH_IGNORED_ERRORS = ("NOT_LOAD_SESSION_OR_CHAT",)
 
 
 def auto_finish_chat(instance_id, data):
@@ -524,13 +476,31 @@ def auto_finish_chat(instance_id, data):
             "CRM_ENTITY_TYPE": entity_type,
             "CRM_ENTITY": entity_id
         }
-        chat_data = call_method(app_instance, "imopenlines.crm.chat.getLastId", payload, admin=True)
-        if "result" in chat_data:
-            chat_id = chat_data.get("result")
-            return call_method(app_instance, "imopenlines.operator.another.finish", {"CHAT_ID": chat_id}, admin=True)
-        else:
-            return f"chat not found: {chat_data}"
+        # ACTIVE_ONLY defaults to Y: only chats with an open session.
+        chat_data = call_method(app_instance, "imopenlines.crm.chat.get", payload, admin=True)
+        if "result" not in chat_data:
+            return f"chats not found: {chat_data}"
+        chat_ids = [chat["CHAT_ID"] for chat in chat_data["result"] or []]
+        if not chat_ids:
+            return "no active chats"
+        for chat_id in chat_ids:
+            finish_openline_chat.delay(instance_id, chat_id)
+        return f"queued chats: {chat_ids}"
     except Exception:
+        raise
+
+
+@shared_task(queue='bitrix', **RETRY_KWARGS)
+def finish_openline_chat(instance_id, chat_id):
+    app_instance = AppInstance.objects.get(id=instance_id)
+    try:
+        return call_method(app_instance, "imopenlines.operator.another.finish", {"CHAT_ID": chat_id}, admin=True)
+    except BitrixAccessDeniedError:
+        raise
+    except Exception as e:
+        ignored = next((code for code in AUTO_FINISH_IGNORED_ERRORS if code in str(e)), None)
+        if ignored:
+            return f"chat {chat_id} not finished: {ignored}"
         raise
 
 @shared_task(queue='default')
@@ -538,6 +508,10 @@ def delete_temp_file(file_path):
     if os.path.exists(file_path):
         try:
             os.remove(file_path)
+            try:
+                os.rmdir(os.path.dirname(file_path))
+            except OSError:
+                pass
             return f"Deleted temp file: {file_path}"
         except Exception as e:
             raise Exception(f"Error deleting temp file {file_path}: {e}")

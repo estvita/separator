@@ -1,0 +1,13 @@
+{% load allauth %}
+<form method="{{ attrs.method }}"
+      {% if attrs.action %}action="{{ attrs.action }}"{% endif %}
+      class="allauth-form{% if 'list' in attrs.tags %} allauth-form-list{% endif %}">
+    {% slot body %}
+    {% endslot %}
+    {% if slots.actions %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            {% slot actions %}
+            {% endslot %}
+        </div>
+    {% endif %}
+</form>

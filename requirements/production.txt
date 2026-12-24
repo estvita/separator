@@ -17,6 +17,7 @@ fido2
 gunicorn
 phonenumberslite
 python-magic
+qrcode
 psycopg2-binary
 redis
 requests

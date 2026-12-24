@@ -1,0 +1,141 @@
+# Checks of every commit on main; a release tag is a commit on main, so it is not checked again (docs/development.md).
+# No secrets and no deploy: production is reached only through /deploy from a local checkout.
+# The private separator/home repository calls this workflow with home: true: the test job then checks out
+# estvita/separator at `ref` with the caller's commit in separator/home and runs the whole suite with it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      home:
+        description: Check out the calling repository into separator/home and test with config.settings.vendor.
+        type: boolean
+        default: false
+      ref:
+        description: The ref of estvita/separator to test with separator/home (the release tag, or main).
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        # The major version of the production cluster.
+        image: postgres:15
+        env:
+          POSTGRES_USER: separator
+          POSTGRES_PASSWORD: separator
+          POSTGRES_DB: separator
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U separator" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Without separator/home config.settings.vendor does not import.
+      DJANGO_SETTINGS_MODULE: ${{ inputs.home && 'config.settings.vendor' || 'config.settings.production' }}
+      DJANGO_READ_DOT_ENV_FILE: "False"
+      # Test-only values for the variables in separator/tests/compat/required_env.txt and the settings.
+      DATABASE_URL: postgres://separator:separator@localhost:5432/separator
+      REDIS_URL: redis://localhost:6379/0
+      SALT_KEY: ci-test-salt-key
+      DJANGO_SECRET_KEY: ci-test-secret-key-not-used-anywhere-else-0123456789abcdef
+      CSRF_TRUSTED_ORIGINS: http://localhost
+      # The WABA webhook tests post unsigned requests, as on the dev server.
+      WABA_VERIFY_SIGNATURE: "False"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ inputs.home && 'estvita/separator' || github.repository }}
+          ref: ${{ inputs.home && inputs.ref || '' }}
+          persist-credentials: false
+      - name: separator/home is never committed to the public repository
+        run: |
+          test -z "$(git ls-files separator/home)" || { echo "separator/home is private: remove it from the index"; exit 1; }
+      - name: separator/home from the calling private repository
+        if: inputs.home
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: separator/home
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13.7"
+      - name: System libraries (WeasyPrint, python-magic, gettext)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libpango-1.0-0 libpangoft2-1.0-0 libmagic1 gettext
+      - name: Install the production lock and the test tools
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps -r requirements/lock.txt
+          python -m pip install --disable-pip-version-check -r requirements/dev.txt
+          python -m pip check
+      - name: Migrations are complete
+        run: python manage.py makemigrations --check --dry-run
+      - name: Compatibility guards and knot boundaries
+        run: python manage.py test separator.tests separator.knot.tests.test_boundaries
+      - name: Full test suite
+        run: python manage.py test
+
+  webhook-buffer:
+    # webhook-buffer runs from its own venv: build it only from requirements/webhook-buffer.lock,
+    # as node.sh build does, and test it there (separator/webhook_buffer/tests).
+    # Not repeated for the private repository: separator/home does not touch the buffer.
+    if: ${{ !inputs.home }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WEBHOOK_BUFFER_TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13.7"
+      - name: Build the venv from the webhook-buffer lock only
+        run: |
+          python -m venv "$RUNNER_TEMP/buffer"
+          "$RUNNER_TEMP/buffer/bin/pip" install --disable-pip-version-check --no-input --no-deps -r requirements/webhook-buffer.lock
+          "$RUNNER_TEMP/buffer/bin/pip" check
+      - name: The modules import, as in node.sh build
+        run: '"$RUNNER_TEMP/buffer/bin/python" -c "import separator.webhook_buffer.wsgi, separator.webhook_buffer.worker"'
+      - name: webhook-buffer tests
+        run: '"$RUNNER_TEMP/buffer/bin/python" -m unittest discover -s separator/webhook_buffer/tests -t . -v'
+
+  audit:
+    # Visible but not blocking: the owner decides on findings (docs/compatibility.md, "Dependencies").
+    if: ${{ !inputs.home }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13.7"
+      - run: python -m pip install --disable-pip-version-check pip-audit==2.10.1
+      - run: pip-audit -r requirements/lock.txt --require-hashes --disable-pip
+      - run: pip-audit -r requirements/webhook-buffer.lock --require-hashes --disable-pip

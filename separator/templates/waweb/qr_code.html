@@ -5,7 +5,7 @@
 <img src="data:image/png;base64,{{ qr_image }}" alt="{% trans 'QR Code' %}">
 {% if public_id %}
 <p>{% trans "Public link:" %}
-<input type="text" value="{{ request.scheme }}://{{ request.get_host }}/waweb/shareqr/{{ public_id }}/" readonly style="width:300px" onclick="this.select();">
+<input type="text" value="{{ request.scheme }}://{{ request.get_host }}/waweb/shareqr/{{ public_id }}/" readonly style="width:300px" data-select-on-click>
 </p>
 {% endif %}
 <a href="{% url 'waweb' %}">{% trans "Back" %}</a>

@@ -27,8 +27,10 @@ class AccountAdapter(DefaultAccountAdapter):
         if 'user' in ctx:
             ctx['user_id'] = ctx['user'].pk
             del ctx['user']
-            
-        send_allauth_email_task.delay(template_prefix, email, ctx)
+
+        # After the commit: requests run in a transaction (ATOMIC_REQUESTS), and on signup the worker would look
+        # for a user that is not committed yet and skip the confirmation email.
+        send_allauth_email_task.delay_on_commit(template_prefix, email, ctx)
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):

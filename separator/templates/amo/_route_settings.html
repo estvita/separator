@@ -1,0 +1,35 @@
+{% load i18n %}{# Call settings of one number. Context: route, can_edit; widget_token + phone for the widget frame. #}
+<form method="POST" style="max-width: 420px;">
+  {% if widget_token %}
+    <input type="hidden" name="token" value="{{ widget_token }}">
+    <input type="hidden" name="tab" value="calls">
+    <input type="hidden" name="action" value="settings">
+    <input type="hidden" name="phone" value="{{ route.phone_id }}">
+  {% else %}
+    {% csrf_token %}
+    <input type="hidden" name="route" value="{{ route.pk }}">
+  {% endif %}
+  <fieldset {% if not can_edit %}disabled{% endif %}>
+    <label class="form-label" for="routing-{{ route.pk }}">{% trans "Who receives calls" %}</label>
+    <select class="form-control mb-2" id="routing-{{ route.pk }}" name="routing">
+      <option value="all" {% if route.routing == "all" %}selected{% endif %}>{% trans "All operators online" %}</option>
+      <option value="responsible" {% if route.routing == "responsible" %}selected{% endif %}>{% trans "Responsible user first, then everyone" %}</option>
+    </select>
+    <label class="form-label" for="timeout-{{ route.pk }}">{% trans "Seconds before calling everyone" %}</label>
+    <input type="number" min="5" max="40" class="form-control mb-2" id="timeout-{{ route.pk }}"
+           name="responsible_timeout" value="{{ route.responsible_timeout }}">
+    <div class="form-check">
+      <input type="checkbox" class="form-check-input" id="recording-{{ route.pk }}" name="recording"
+             {% if route.phone.web_recording %}checked{% endif %}>
+      <label class="form-check-label" for="recording-{{ route.pk }}">{% trans "Record calls" %}</label>
+    </div>
+    <label class="form-label mt-2" for="unknown-{{ route.pk }}">{% trans "Call from an unknown number" %}</label>
+    <select class="form-control mb-3" id="unknown-{{ route.pk }}" name="unknown_number">
+      <option value="nothing" {% if route.unknown_number == "nothing" %}selected{% endif %}>{% trans "Do nothing" %}</option>
+      <option value="contact" {% if route.unknown_number == "contact" %}selected{% endif %}>{% trans "Create a contact" %}</option>
+      <option value="unsorted" {% if route.unknown_number == "unsorted" %}selected{% endif %}>{% trans "Incoming lead in Unsorted (outgoing calls: contact)" %}</option>
+    </select>
+    {% if can_edit %}<button type="submit" class="btn btn-primary">{% trans "Save" %}</button>{% endif %}
+  </fieldset>
+  {% if not can_edit %}<p class="text-muted small mt-2 mb-0">{% trans "Only the number owner can change these settings." %}</p>{% endif %}
+</form>

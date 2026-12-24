@@ -19,7 +19,6 @@ class Extension(models.Model):
     server = models.ForeignKey(Server, on_delete=models.SET_NULL, related_name="extensions", null=True)
     number = models.PositiveIntegerField(unique=True)
     password = EncryptedCharField(max_length=255)
-    date_end = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return str(self.number)

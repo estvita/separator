@@ -281,11 +281,15 @@ private_media/
 .envs/*
 !.envs/.local/
 test.py
-docker-compose.vendor.yml
 .vscode/settings.json
 .codex
 .agents
 skills-lock.json
 AGENTS.md
+!separator/knot/AGENTS.md
 test/
+.mcp.json
+.claude/CLAUDE.md
+
+# The private module of gulin.kz: a clone of estvita/separator-private, never committed here.
 /separator/home/

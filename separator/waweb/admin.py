@@ -6,52 +6,46 @@ from django.utils.translation import gettext_lazy as _
 from django import forms
 import requests
 from .models import Session, Server
-import separator.bitrix.utils as bitrix_utils
-
-
-class SessionAdminForm(forms.ModelForm):
-    class Meta:
-        model = Session
-        fields = '__all__'
-        widgets = {
-            'apikey': forms.PasswordInput(render_value=True),
-        }
+from separator.knot import lines as knot_lines
+from separator.knot.admin import KnotInline
+from separator.admin_secrets import WriteOnlySecretsForm
 
 
 @admin.register(Session)
 class SessionAdmin(admin.ModelAdmin):
-    form = SessionAdminForm
-    autocomplete_fields = ['owner', 'server', 'line']
-    list_display = ('session', 'server', 'phone', 'date_end', 'status', 'owner')
-    search_fields = ("session", 'phone', "owner__email", "line__name")
+    exclude = ('apikey',)
+    autocomplete_fields = ['owner', 'server']
+    inlines = (KnotInline,)
+    list_display = ('session', 'server', 'phone', 'knot__date_end', 'status', 'owner')
+    list_select_related = ("server", "owner", "knot")
+    search_fields = ("session", 'phone', "owner__email", "knot__line__name")
     list_filter = ("status", "server")
     readonly_fields = ('session',)
     list_per_page = 30
 
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        if obj.phone and obj.app_instance:
-            app_instance = obj.app_instance
-            line_id = obj.line.id if obj.line else f"create__{app_instance.id}"
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        line = obj.knot.line
+        if obj.phone and line:
+            line_id = line.id
 
             def send_connect():
                 try:
-                    resp = bitrix_utils.connect_line(request, line_id, obj, "waweb")
+                    resp = knot_lines.connect(request, line_id, obj, "waweb")
                     messages.info(request, resp)
                 except Exception as e:
                     messages.warning(request, f"Error: {e}")
 
             transaction.on_commit(send_connect)
 
-class ServerForm(forms.ModelForm):
-    url = forms.CharField(label="Server URL", help_text="http://evolution:8080")
+class ServerForm(WriteOnlySecretsForm):
+    url = forms.CharField(label="Server URL", help_text="https://evolution.example.com")
+    secret_fields = ("api_key",)
 
     class Meta:
         model = Server
         fields = '__all__'
-        widgets = {
-            'api_key': forms.PasswordInput(render_value=True),
-        }
 
     def clean(self):
         cleaned_data = super().clean()
@@ -78,7 +72,7 @@ class ServerForm(forms.ModelForm):
 @admin.register(Server)
 class ServerAdmin(admin.ModelAdmin):
     form = ServerForm
-    list_display = ('url', 'api_key', 'max_connections', 'connected')
+    list_display = ('url', 'max_connections', 'connected')
     search_fields = ['url']
     fieldsets = (
         (None, {

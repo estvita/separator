@@ -3,6 +3,7 @@
 
 from pathlib import Path
 from kombu import Queue
+from django.utils.csp import CSP
 
 import environ
 
@@ -21,6 +22,8 @@ SAVE_UNBOUND_WABA_EVENTS = env.bool("SAVE_UNBOUND_WABA_EVENTS", default=False)
 WABA_AUTO_DELETE_ENTITIES = env.bool("WABA_AUTO_DELETE_ENTITIES", default=False)
 WABA_VERIFY_SIGNATURE = env.bool("WABA_VERIFY_SIGNATURE", default=True)
 WABA_EVENTS_SEPARATOR = env.bool("WABA_EVENTS_SEPARATOR", default=False)
+# Message statuses the webhook does not queue; "failed" and site broadcast statuses are always queued.
+WABA_IGNORED_STATUSES = env.list("WABA_IGNORED_STATUSES", default=["sent", "delivered", "read", "played"])
 WABA_SEND_BITRIX_MESSAGES_ASYNC = env.bool("WABA_SEND_BITRIX_MESSAGES_ASYNC", default=False)
 WABA_SEND_MEDIA_CAPTION_SEPARATELY = env.bool("WABA_SEND_MEDIA_CAPTION_SEPARATELY", default=False)
 
@@ -29,6 +32,7 @@ BITRIX_TEMP_FILE_BASE_URL = env("BITRIX_TEMP_FILE_BASE_URL", default="")
 OPENAI_API_BASE_URL = env("OPENAI_API_BASE_URL", default="https://api.openai.com")
 
 OLX_CHECK_ATTEMTS = env("OLX_CHECK_ATTEMTS", default=10)
+TELEGRAM_API_URL = env("TELEGRAM_API_URL", default="https://api.telegram.org")
 CHECK_PHONE_NUMBER = env.bool("CHECK_PHONE_NUMBER", False)
 
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
@@ -123,7 +127,11 @@ LOCAL_APPS = [
     "separator.waweb",
     "separator.asterx",
     "separator.voip",
-    "separator.bitbot"
+    "separator.bitbot",
+    "separator.knot",
+    "separator.telegram",
+    "separator.amo",
+    "separator.twenty",
 ]
 
 # Asterisk Connector AsterX
@@ -133,6 +141,10 @@ if ASTERX_SERVER:
     DJANGO_APPS = ["daphne"] + DJANGO_APPS
     ASGI_APPLICATION = 'config.asgi.application'
 
+    from redis.asyncio.retry import Retry
+    from redis.backoff import NoBackoff
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
@@ -141,6 +153,9 @@ if ASTERX_SERVER:
                     "address": ASTERX_REDIS_URL,
                     "socket_timeout": 10,
                     "socket_connect_timeout": 5,
+                    # HAProxy drops idle connections: reconnect once instead of failing the command.
+                    "retry": Retry(NoBackoff(), 1),
+                    "retry_on_error": [RedisConnectionError],
                 }],
                 "prefix": "asterx",
                 "group_expiry": ASTERX_GROUP_EXPIRY,
@@ -193,6 +208,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/dev/ref/settings/#middleware
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -201,9 +217,9 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "separator.csp.PackageScriptsMiddleware",
+    "separator.bitrix.frames.FrameAncestorsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
-    "django.contrib.flatpages.middleware.FlatpageFallbackMiddleware",
 ]
 
 if CHECK_PHONE_NUMBER:
@@ -248,6 +264,8 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
+                # {{ csp_nonce }} for <script nonce="..."> (SECURE_CSP script-src).
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.template.context_processors.i18n",
                 "django.template.context_processors.media",
@@ -255,6 +273,7 @@ TEMPLATES = [
                 "django.template.context_processors.tz",
                 "django.contrib.messages.context_processors.messages",
                 "separator.users.context_processors.allauth_settings",
+                "separator.users.context_processors.phone_verification",
                 "separator.context_processors.footer_links_visibility",
                 "separator.context_processors.installed_apps",
                 "separator.context_processors.site_name",
@@ -283,9 +302,25 @@ FIXTURE_DIRS = (str(APPS_DIR / "fixtures"),)
 SESSION_COOKIE_HTTPONLY = True
 # https://docs.djangoproject.com/en/dev/ref/settings/#csrf-cookie-httponly
 CSRF_COOKIE_HTTPONLY = True
-# https://docs.djangoproject.com/en/dev/ref/settings/#x-frame-options
-# X_FRAME_OPTIONS = "DENY"
-X_FRAME_OPTIONS = "ALLOWALL"
+# https://docs.djangoproject.com/en/dev/ref/settings/#secure-csp
+# Pages open in iframes of Bitrix24 portals and amoCRM/Kommo accounts; nobody else may frame them.
+# An on-premise Bitrix24 portal is added per session: separator.bitrix.frames.
+# Scripts: every <script> needs nonce="{{ csp_nonce }}" (an external one too: 'strict-dynamic' ignores host lists);
+# scripts it inserts run without one. Inline on* handlers and javascript: URLs are blocked: use the data-* handlers of
+# static/js/project.js. Guard: separator/tests/test_csp_templates.py. Admin, CMS and API pages, whose templates come
+# from packages, go without the script directives: separator.csp.
+SECURE_CSP = {
+    "frame-ancestors": [
+        CSP.SELF,
+        *(f"https://*.bitrix24.{zone}" for zone in ("ru", "kz", "uz", "by", "com", "eu", "de")),
+        "https://*.amocrm.ru",
+        "https://*.amocrm.com",
+        "https://*.kommo.com",
+    ],
+    "script-src": [CSP.NONCE, CSP.STRICT_DYNAMIC],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+}
 
 # Required for Meta Embedded Signup popup flow.
 # Context: https://github.com/estvita/separator/issues/2#issuecomment-4562199729
@@ -374,6 +409,20 @@ CELERY_TASK_SEND_SENT_EVENT = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 
+# Memory. No code reads task results: storing them (with the arguments, see RESULT_EXTENDED)
+# only fills the replicated Redis for a day.
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#task-ignore-result
+CELERY_TASK_IGNORE_RESULT = True
+# A worker reserves one message per process instead of four: fewer payloads held in memory and in `unacked`.
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#worker-prefetch-multiplier
+CELERY_WORKER_PREFETCH_MULTIPLIER = env.int("CELERY_WORKER_PREFETCH_MULTIPLIER", default=1)
+# Prefork children are replaced after N tasks or once their resident memory exceeds the limit (KiB),
+# so long-lived workers stop growing between deploys.
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#worker-max-tasks-per-child
+CELERY_WORKER_MAX_TASKS_PER_CHILD = env.int("CELERY_WORKER_MAX_TASKS_PER_CHILD", default=300)
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html#worker-max-memory-per-child
+CELERY_WORKER_MAX_MEMORY_PER_CHILD = env.int("CELERY_WORKER_MAX_MEMORY_PER_CHILD", default=300_000)
+
 CELERY_BROKER_TRANSPORT_OPTIONS = {
     "socket_timeout": 5,
     "socket_connect_timeout": 5,
@@ -391,11 +440,16 @@ CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_QUEUES = (
     Queue('default'),
     Queue('bitrix'),
+    Queue('bitrix_sms'),
     Queue('olx'),
     Queue('waweb'),
     Queue('waba'),
     Queue('waba_messages'),
-    Queue('bitbot'),
+    # WABA template broadcasts: one task per recipient, kept apart from the urgent tasks of `waba`.
+    Queue('waba_bulk'),
+    Queue('telegram'),
+    # amoCRM: calls, chats and token upkeep of installations.
+    Queue('amo'),
 )
 
 

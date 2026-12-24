@@ -1,0 +1,26 @@
+{% load i18n static %}
+{% comment %}
+Ways to sign in (kind="login") or sign up (kind="signup"): the messengers of the site (channels from the
+messenger_channels tag), then email. Messengers open the code page, which signs in and signs up alike; email opens the
+form with ?method=email.
+{% endcomment %}
+<div class="d-flex flex-wrap gap-2">
+  {% if kind == "login" %}{% url 'account_login' as base_url %}{% else %}{% url 'account_signup' as base_url %}{% endif %}
+  {% url 'messenger-login' as messenger_url %}
+  {% if channels.whatsapp %}
+    <a class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #008069;" href="{{ messenger_url }}?channel=whatsapp{% if redirect_field_value %}&{{ redirect_field_name|default:'next' }}={{ redirect_field_value|urlencode }}{% endif %}">
+      {% include "account/messenger_icon.html" with channel="whatsapp" %}
+      WhatsApp
+    </a>
+  {% endif %}
+  {% if channels.telegram %}
+    <a class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #167ac6;" href="{{ messenger_url }}?channel=telegram{% if redirect_field_value %}&{{ redirect_field_name|default:'next' }}={{ redirect_field_value|urlencode }}{% endif %}">
+      {% include "account/messenger_icon.html" with channel="telegram" %}
+      Telegram
+    </a>
+  {% endif %}
+  <a class="btn d-inline-flex align-items-center gap-2 text-white" style="background-color: #495057;" href="{{ base_url }}?method=email{% if redirect_field_value %}&{{ redirect_field_name|default:'next' }}={{ redirect_field_value|urlencode }}{% endif %}">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 6l9 7 9-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    Email
+  </a>
+</div>

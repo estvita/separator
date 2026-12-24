@@ -1,0 +1,57 @@
+{% load i18n %}
+{% if data %}
+  {{ data|json_script:key }}
+  <div class="d-flex justify-content-end align-items-center gap-2 mb-2">
+    <span class="small text-success d-none" data-copy-json-done="{{ key }}">{% trans "Copied" %}</span>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-json="{{ key }}">{% trans "Copy JSON" %}</button>
+  </div>
+{% endif %}
+<div class="table-responsive">
+  <table class="table table-striped table-sm align-middle">
+    <thead>
+      <tr>
+        <th>{% trans "Parameter" %}</th>
+        <th>{% trans "Value" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for name, value in rows %}
+        <tr>
+          <td><code>{{ name }}</code></td>
+          <td class="text-break">{{ value }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    if (window.metaCopyJsonBound) return;
+    window.metaCopyJsonBound = true;
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-copy-json]");
+      if (!button) return;
+      var key = button.getAttribute("data-copy-json");
+      var source = document.getElementById(key);
+      if (!source) return;
+      var text = JSON.stringify(JSON.parse(source.textContent), null, 2);
+      var done = document.querySelector('[data-copy-json-done="' + key + '"]');
+      var showDone = function () {
+        if (!done) return;
+        done.classList.remove("d-none");
+        setTimeout(function () { done.classList.add("d-none"); }, 1500);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(showDone);
+        return;
+      }
+      var area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      document.body.removeChild(area);
+      showDone();
+    });
+  })();
+</script>

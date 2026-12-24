@@ -1,14 +1,10 @@
 from django.urls import path
 
-from .api.views import OlxAuthorizationAPIView
-from .views import olx_account_adverts, olx_accounts
+from .views import olx_account_adverts, olx_account_detail, olx_accounts
 
+# Included under olx/ (config/urls.py). The OAuth redirect_uri api/olx/authorization/ is in the API section there.
 urlpatterns = [
-    path("olx/accounts/", olx_accounts, name="olx-accounts"),
-    path("olx/accounts/<int:account_id>/adverts/", olx_account_adverts, name="olx-account-adverts"),
-    path(
-        "api/olx/authorization/",
-        OlxAuthorizationAPIView.as_view(),
-        name="olx-authorization",
-    ),
+    path("", olx_accounts, name="olx-accounts"),
+    path("<int:account_id>/", olx_account_detail, name="olx-account"),
+    path("<int:account_id>/adverts/", olx_account_adverts, name="olx-account-adverts"),
 ]

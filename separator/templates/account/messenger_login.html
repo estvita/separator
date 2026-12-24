@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block bodyclass %}account-page{% endblock bodyclass %}
+{% block head_title %}{% if purpose == "link" %}{% trans "Link Telegram" %}{% elif purpose == "verify" %}{% trans "Verify phone number" %}{% else %}{% trans "Sign in" %}{% endif %}{% endblock head_title %}
+{% block content %}
+  {% comment %}
+  Step 1: send login_<nonce> from a messenger: the app (button), its web version in this browser (button), a phone
+  next to the computer (QR, shown on wide screens only) or by hand (the code with a copy button, under the cards). Step 2: the 6-digit
+  answer.
+  {% endcomment %}
+  <div class="container" style="max-width: 640px;">
+    <h1 class="mb-4">{% if purpose == "link" %}{% trans "Link Telegram" %}{% elif purpose == "verify" %}{% trans "Verify phone number" %}{% else %}{% trans "Sign in with a messenger" %}{% endif %}</h1>
+
+    {% include "account/_messenger_code.html" %}
+  </div>
+{% endblock content %}
+{% block javascript %}
+  {{ block.super }}
+  <script nonce="{{ csp_nonce }}" defer src="{% static 'js/messenger_login.js' %}"></script>
+{% endblock javascript %}

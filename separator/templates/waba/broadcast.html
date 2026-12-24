@@ -31,7 +31,7 @@
           <label for="phone_id">{% trans "Sender number" %}</label>
           <select class="form-control" id="phone_id" name="phone_id" required>
             {% for phone in phones %}
-              <option value="{{ phone.id }}">{{ phone.phone }}</option>
+              <option value="{{ phone.id }}">{{ phone.phone }} — {{ phone.broadcast_note }}</option>
             {% endfor %}
           </select>
         </div>
@@ -39,6 +39,18 @@
           <label for="recipient_phone">{% trans "Recipient Phones (one per line)" %}</label>
           <textarea class="form-control" id="recipient_phone" name="recipient_phone"
           placeholder="{% trans 'Enter recipient phone numbers, one per line' %}" rows="4" required></textarea>
+        </div>
+        <div class="form-group mt-2">
+          <label for="recipients_csv">{% trans "Or a recipients file (CSV)" %}</label>
+          <input class="form-control" type="file" id="recipients_csv" name="recipients_csv" accept=".csv,text/csv">
+          <div class="form-text">
+            <a href="#" id="csv-template-link">{% trans "Download the CSV template" %}</a>.
+            {% trans "Column phone: the number in international format, for example 77011234567; the other columns are the template variables. One row per recipient." %}
+          </div>
+          <div class="form-text text-primary" id="csv-file-note" hidden>
+            {% trans "Recipients and template variables are taken from the file." %}
+            <a href="#" id="csv-file-remove">{% trans "Remove file" %}</a>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary mt-3">{% trans "Send" %}</button>
       </div>
@@ -72,7 +84,13 @@
         </td>
         <td><pre class="mb-0" style="white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:120px;overflow-y:auto;">{{ broadcast.text }}</pre></td>
         <td>{{ broadcast.recipients_count }}</td>
-        <td>{{ broadcast.delivered_count }}</td>
+        <td>
+          {% if broadcast.free %}
+            <span title="{% trans 'Delivery statistics are available with a paid CRM tariff' %}">—</span>
+          {% else %}
+            {{ broadcast.delivered_count }}
+          {% endif %}
+        </td>
         <td>{{ broadcast.status }}</td>
       </tr>
       {% empty %}
@@ -104,7 +122,7 @@
   <a href="{% url 'waba' %}" class="btn btn-secondary">{% trans "Numbers" %}</a>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const dataNode = document.getElementById("templates-data-by-phone");
     if (!dataNode) return;
@@ -113,6 +131,12 @@
     const phoneSelect = document.getElementById("phone_id");
     const templateSelect = document.getElementById("template");
     const paramsNode = document.getElementById("template-params");
+    const recipientsNode = document.getElementById("recipient_phone");
+    const csvInput = document.getElementById("recipients_csv");
+    const csvLink = document.getElementById("csv-template-link");
+    const csvNote = document.getElementById("csv-file-note");
+    const csvRemove = document.getElementById("csv-file-remove");
+    let csvUrl = null;
     
     function labelForComponent(comp) {
       let label = comp.type || "COMPONENT";
@@ -154,12 +178,48 @@
       return templatesByPhone[String(phoneId)] || templatesByPhone[Number(phoneId)] || [];
     }
 
+    function currentTemplate() {
+      const list = templatesForPhone(phoneSelect.value);
+      return list.find((item) => String(item.id) === String(templateSelect.value));
+    }
+
+    // The CSV template of the selected template: the header row only; ";" and a BOM, so Excel splits the columns
+    // and shows Cyrillic as is.
+    function updateCsvLink() {
+      if (csvUrl) {
+        URL.revokeObjectURL(csvUrl);
+        csvUrl = null;
+      }
+      const tpl = currentTemplate();
+      csvLink.hidden = !tpl;
+      if (!tpl) {
+        return;
+      }
+      const header = ["phone"].concat(tpl.csv_columns || []).join(";");
+      csvUrl = URL.createObjectURL(new Blob(["\ufeff" + header + "\r\n"], { type: "text/csv;charset=utf-8" }));
+      csvLink.href = csvUrl;
+      csvLink.download = (tpl.label.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "recipients") + ".csv";
+    }
+
+    // With a file attached, the recipients and the text variables come from it; media and location stay in the form.
+    function applyFileMode() {
+      const fromFile = Boolean(csvInput.files && csvInput.files.length);
+      csvNote.hidden = !fromFile;
+      const inputs = [recipientsNode].concat(Array.from(paramsNode.querySelectorAll("[name^='param__']")));
+      inputs.forEach((input) => {
+        input.disabled = fromFile;
+        input.required = !fromFile;
+      });
+    }
+
     function renderTemplateFields(templateId) {
       paramsNode.innerHTML = "";
       const phoneId = phoneSelect.value;
       const list = templatesForPhone(phoneId);
       const tpl = list.find((item) => String(item.id) === String(templateId));
+      updateCsvLink();
       if (!tpl) {
+        applyFileMode();
         return;
       }
 
@@ -228,6 +288,7 @@
           });
         }
       });
+      applyFileMode();
     }
 
     function fillTemplates() {
@@ -244,6 +305,8 @@
         renderTemplateFields(list[0].id);
       } else {
         paramsNode.innerHTML = "";
+        updateCsvLink();
+        applyFileMode();
       }
     }
 
@@ -253,10 +316,19 @@
     templateSelect.addEventListener("change", function () {
       renderTemplateFields(templateSelect.value);
     });
+    csvInput.addEventListener("change", applyFileMode);
+    csvRemove.addEventListener("click", function (e) {
+      e.preventDefault();
+      csvInput.value = "";
+      applyFileMode();
+    });
 
     function validateTemplateParams() {
       const inputs = paramsNode.querySelectorAll("input, textarea");
       for (const input of inputs) {
+        if (input.disabled) {
+          continue;
+        }
         if (input.type === "file") {
           if (!input.files || !input.files.length) {
             input.focus();
@@ -276,7 +348,10 @@
         if (!validateTemplateParams()) {
           e.preventDefault();
           alert("{% trans 'Please заполните параметры шаблона.' %}");
+          return;
         }
+        // One click, one broadcast: the button stays disabled until the page reloads.
+        formNode.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });
       });
     }
 

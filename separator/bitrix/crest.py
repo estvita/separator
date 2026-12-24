@@ -1,9 +1,11 @@
 import logging
 import re
+import time
 import requests
 from urllib.parse import urlparse
 from django.utils import timezone
 
+from django.core.cache import cache
 from django.db import transaction
 from django.conf import settings
 
@@ -11,9 +13,23 @@ from .models import AppInstance, Credential, User
 
 logger = logging.getLogger("django")
 
+# https://apidocs.bitrix24.ru/limits.html: OPERATION_TIME_LIMIT blocks the method
+# for the application for 5 minutes, without a Retry-After header.
+OPERATION_TIME_LIMIT_BLOCK_SECONDS = 300
+
 
 class BitrixAccessDeniedError(Exception):
     pass
+
+
+class BitrixOperationTimeLimitError(Exception):
+    def __init__(self, message, retry_after):
+        super().__init__(message, retry_after)
+        self.retry_after = retry_after
+
+
+def _operation_time_limit_key(appinstance, b24_method):
+    return f"bitrix:operation_time_limit:{appinstance.id}:{b24_method}"
 
 
 def _save_instance_status(appinstance, status):
@@ -55,6 +71,14 @@ def call_method(appinstance: AppInstance,
         data = {}
     
     portal = appinstance.portal
+    limit_key = _operation_time_limit_key(appinstance, b24_method)
+    blocked_until = cache.get(limit_key)
+    if blocked_until:
+        raise BitrixOperationTimeLimitError(
+            f"Bitrix method {b24_method} is blocked by OPERATION_TIME_LIMIT for {portal.domain}",
+            max(int(blocked_until - time.time()), 1),
+        )
+
     if b24_user_id:
         b24_user = User.objects.get(id=b24_user_id)
         b24_users = [b24_user]
@@ -185,6 +209,22 @@ def call_method(appinstance: AppInstance,
                 last_exc = Exception(f"Failed to call bitrix: {appinstance.portal.domain} "
                                      f"status {response.status_code}, response: {response.text}")
                 break
+            elif response.status_code == 429:
+                resp_data = _response_json(response, b24_method)
+                if resp_data.get("error") == "OPERATION_TIME_LIMIT":
+                    cache.set(
+                        limit_key,
+                        time.time() + OPERATION_TIME_LIMIT_BLOCK_SECONDS,
+                        OPERATION_TIME_LIMIT_BLOCK_SECONDS,
+                    )
+                    raise BitrixOperationTimeLimitError(
+                        f"Failed to call bitrix: {portal.domain} status 429, "
+                        f"response: {response.text} method: {b24_method}",
+                        OPERATION_TIME_LIMIT_BLOCK_SECONDS,
+                    )
+                last_exc = Exception(f"Failed to call bitrix: {appinstance.portal.domain} "
+                                     f"status {response.status_code}, response: {response.text}")
+                break
             else:
                 last_exc = Exception(f"Failed to call bitrix: {appinstance.portal.domain} "
                                 f"status {response.status_code}, response: {response.text}")
@@ -192,7 +232,7 @@ def call_method(appinstance: AppInstance,
             
     if last_exc:
         raise Exception(f"{last_exc} method: {b24_method} data:{data}")
-    raise Exception("No active users for portal")
+    return "No active users for portal"
 
 
 def refresh_token(credential: Credential, raise_request_exception=False):

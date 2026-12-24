@@ -32,10 +32,10 @@
     {# Placed at the top of the document so pages load faster with defer #}
     {% block javascript %}
       <!-- Bootstrap JS -->
-      <script defer src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+      <script nonce="{{ csp_nonce }}" defer src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
       <!-- Your stuff: Third-party javascript libraries go here -->
       <!-- place project specific Javascript in this file -->
-      <script defer src="{% static 'js/project.js' %}"></script>
+      <script nonce="{{ csp_nonce }}" defer src="{% static 'js/project.js' %}"></script>
 
     {% endblock javascript %}
   </head>
@@ -61,6 +61,16 @@
         </nav>
       </div>
       <div class="container">
+        {% if PHONE_UNVERIFIED %}
+          {% url 'users:update' as profile_url %}
+          <div class="alert alert-warning">
+            {% if request.user.phone_number %}
+              {% blocktrans %}Your phone number is not verified. <a href="{{ profile_url }}">Verify it in your profile</a>.{% endblocktrans %}
+            {% else %}
+              {% blocktrans %}Add and verify your phone number <a href="{{ profile_url }}">in your profile</a>.{% endblocktrans %}
+            {% endif %}
+          </div>
+        {% endif %}
         {% if messages %}
           {% for message in messages %}
             <div class="alert alert-dismissible {% if message.tags %}alert-{{ message.tags }}{% endif %}">
@@ -72,7 +82,7 @@
             </div>
           {% endfor %}
         {% endif %}
-        <div class="container flex-grow-1">
+        <main class="container flex-grow-1">
           {% block main %}
             {% block content %}
               <div class="mt-4">
@@ -91,6 +101,26 @@
                       </div>
                     </div>
                   </div>
+                  <div class="col-6 col-sm-4 col-md-2 col-xl-1">
+                    <div class="card h-100 shadow-sm text-center">
+                      <div class="card-body p-2">
+                        <a href="{% url 'amo:installations' %}" class="text-decoration-none text-dark stretched-link">
+                          <img src="{% static 'images/icons/amocrm.svg' %}" alt="amoCRM" class="mb-2" style="width: 48px; height: 48px;">
+                          <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">amoCRM</h6>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-sm-4 col-md-2 col-xl-1">
+                    <div class="card h-100 shadow-sm text-center">
+                      <div class="card-body p-2">
+                        <a href="{% url 'twenty-accounts' %}" class="text-decoration-none text-dark stretched-link">
+                          <div class="mb-2" style="font-size: 2rem; line-height: 48px;">20</div>
+                          <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">Twenty</h6>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Messengers -->
@@ -104,6 +134,16 @@
                         <a href="/waba/" class="text-decoration-none text-dark stretched-link">
                           <img src="{% static 'images/icons/whatsapp.svg' %}" alt="WhatsApp Cloud" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">WhatsApp Cloud</h6>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-sm-4 col-md-2 col-xl-1">
+                    <div class="card h-100 shadow-sm text-center">
+                      <div class="card-body p-2">
+                        <a href="{% url 'telegram-bots' %}" class="text-decoration-none text-dark stretched-link">
+                          <img src="{% static 'images/icons/telegram.svg' %}" alt="Telegram" class="mb-2" style="height: 48px;">
+                          <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">Telegram</h6>
                         </a>
                       </div>
                     </div>
@@ -145,7 +185,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/olx/accounts/" class="text-decoration-none text-dark stretched-link">
+                        <a href="{% url 'olx-accounts' %}" class="text-decoration-none text-dark stretched-link">
                           <img src="{% static 'images/icons/olx.svg' %}" alt="OLX" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">OLX</h6>
                         </a>
@@ -174,7 +214,7 @@
               </div>
             {% endblock content %}
           {% endblock main %}
-        </div>
+        </main>
       </div>
     {% endblock body %}
     <!-- /container -->

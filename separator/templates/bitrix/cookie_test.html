@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block content %}
-<script>
+<script nonce="{{ csp_nonce }}">
     document.cookie = "testcookiesupport=1; SameSite=None; Secure";
     if (document.cookie.indexOf("testcookiesupport=1") !== -1) {
         window.location.href = "{{ app_url|safe }}";
@@ -19,7 +19,7 @@
     </ul>
     <p>{% trans "After that, open the application again from the menu." %}</p>
     <p><strong>2. {% trans "Or open the site in a new tab and connect there." %}</strong></p>
-    <button type="button" class="btn btn-primary connect-btn" onclick="location.reload()">{% trans "Check" %}</button>
+    <button type="button" class="btn btn-primary connect-btn" data-reload>{% trans "Check" %}</button>
 </div>
 <noscript>
     <p>{% trans "Enable JavaScript for this app to work." %}</p>

@@ -1,0 +1,49 @@
+# Deferred removals: code kept for the previous release and removed in a later one.
+# Rules and lifecycle: docs/compatibility.md, "Deferred removals".
+# Checked by separator/tests/test_compat.py.
+#
+# [[item]]
+# id = "amo-token-v1"            # unique; marks the kept code: # compat: amo-token-v1
+# what = "Old amo token cache key"
+# kind = "cache"                 # field | table | task | url | mcp | env | ws | cache | api | other
+# since = "unreleased"           # the release in which the code stopped using it
+# status = "waiting"             # waiting | removing
+# migration = "amo.0009_drop_x"  # for status = "removing" and kind field / table
+# task = "separator.amo.tasks.x" # for status = "removing" and kind task
+# url = "/api/old/"              # for status = "removing" and kind url, the path as in external_urls.txt
+# tool = "get_client.old_arg"    # for status = "removing" and kind mcp: a tool or tool.argument
+
+[[item]]
+id = "telegram-chat-crm-chat-id"
+what = "Column telegram_chat.crm_chat_id (tg-<pk>): the CRM chat id of a Telegram chat is the client's Telegram id now"
+kind = "field"
+since = "2.6.20"
+status = "waiting"
+
+[[item]]
+id = "amo-call-table"
+what = "Table amo_call: amoCRM calls live in waba_webcall now; the previous release still reads and writes it"
+kind = "table"
+since = "unreleased"
+status = "waiting"
+
+[[item]]
+id = "amo-route-recording"
+what = "Column amo_route.recording (nullable now): recording is waba_phone.web_recording"
+kind = "field"
+since = "unreleased"
+status = "waiting"
+
+[[item]]
+id = "amo-call-tasks"
+what = "No-op tasks separator.amo.tasks.ring_all and check_alive for messages sent by the previous release"
+kind = "task"
+since = "unreleased"
+status = "waiting"
+
+[[item]]
+id = "phone-voximplant-columns"
+what = "Columns waba_phone.voximplant_id and voximplant_reg_id: the SIP line IDs live in bitrix_callroute now; the previous release still reads and writes them"
+kind = "field"
+since = "unreleased"
+status = "waiting"

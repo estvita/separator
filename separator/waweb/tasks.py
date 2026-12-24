@@ -11,8 +11,7 @@ import separator.waweb.utils as utils
 from separator.waweb.models import Session
 
 from django.conf import settings
-import separator.bitrix.utils as bitrix_utils
-import separator.bitrix.tasks as bitrix_tasks
+from separator.knot import crm as knot_crm
 
 redis_client = redis.StrictRedis.from_url(settings.REDIS_URL)
 
@@ -20,7 +19,7 @@ redis_client = redis.StrictRedis.from_url(settings.REDIS_URL)
 def send_message(session_id, recipient, content, cont_type="string", caption=None):
     try:
         session = Session.objects.get(session=session_id)
-        if session.date_end and timezone.now() > session.date_end:
+        if session.knot.date_end and timezone.now() > session.knot.date_end:
             return "subscription has expired"
         server = session.server
         headers = {"apikey": session.apikey or server.api_key}
@@ -59,19 +58,19 @@ def send_message(session_id, recipient, content, cont_type="string", caption=Non
         else:
             raise Exception(f"Request failed: {resp.status_code}, {resp.text}")
 
-    except Exception as e:
+    except Exception:
         raise
 
 
 @shared_task(queue='waweb')
 def delete_sessions(days):
     now = timezone.now()
-    filters = Q((Q(phone__isnull=True) | Q(phone='')) & Q(date_end__lt=now))
+    filters = Q((Q(phone__isnull=True) | Q(phone='')) & Q(knot__date_end__lt=now))
     if days is not None:
         try:
             days_int = int(days)
             date_limit = now - timedelta(days=days_int)
-            filters = filters | Q(date_end__lt=date_limit)
+            filters = filters | Q(knot__date_end__lt=date_limit)
         except (TypeError, ValueError):
             pass
 
@@ -89,7 +88,7 @@ def event_processor(event_data):
         raise Exception({'sessionId is required'})
     
     try:
-        uuid_obj = uuid.UUID(sessionid)
+        uuid.UUID(sessionid)
     except ValueError:
         raise Exception({'Invalid UUID format for sessionId'})
 
@@ -126,15 +125,16 @@ def event_processor(event_data):
                     url = f"{other_session.server.url.rstrip('/')}/instance/delete/{other_session.session}"
                     requests.delete(url, headers=headers)
 
-            if not session.date_end and "separator.home" in settings.INSTALLED_APPS:
+            if not session.knot.date_end and "separator.home" in settings.INSTALLED_APPS:
                 from separator.home.utils import get_trial
-                session.date_end = get_trial(session.owner, "waweb")
+                session.knot.date_end = get_trial(session.owner, "waweb")
+                session.knot.save(update_fields=["date_end"])
             
             session.phone = number
             session.save()
 
     elif event in ["messages.upsert", "send.message"]:
-        if session.date_end and timezone.now() > session.date_end:
+        if session.knot.date_end and timezone.now() > session.knot.date_end:
             return "subscription has expired"
         
         message = data.get('message', {})
@@ -303,8 +303,8 @@ def event_processor(event_data):
         try:
             
             # отправка сообщения в битрикс
-            if session.line:
-                line = session.line
+            crm = knot_crm.target(session.knot)
+            if crm:
                 # Prepare file if present
                 file_content_bytes = None
                 if file_data:
@@ -318,9 +318,7 @@ def event_processor(event_data):
                 if fromme:
                     file_url = None
                     if file_content_bytes:
-                         file_url = bitrix_utils.save_temp_file(
-                             file_content_bytes, fileName, session.app_instance
-                         )
+                         file_url = crm.file_url(file_content_bytes, fileName)
                     
                     source = data.get("source", "")
                     if source in (None, "unknown"):
@@ -339,12 +337,9 @@ def event_processor(event_data):
                     if text and not attach:
                         text = f"{from_app} {text}"
                     if text or attach:
-                        bitrix_tasks.send_messages.delay(
-                            session.app_instance.id,
+                        crm.send_message(
                             remote_user,
                             text,
-                            line.connector.code,
-                            line.line_id,
                             attachments=attach,
                             manager_id=0,
                         )
@@ -353,9 +348,7 @@ def event_processor(event_data):
                     # Incoming message -> use temporary link for connector ingestion
                     download_url = None
                     if file_content_bytes:
-                         download_url = bitrix_utils.save_temp_file(
-                             file_content_bytes, fileName, session.app_instance
-                         )
+                         download_url = crm.file_url(file_content_bytes, fileName)
 
                     if download_url:
                         attach = [
@@ -364,17 +357,14 @@ def event_processor(event_data):
                                 "name": fileName
                             }
                         ]
-                    bitrix_tasks.send_messages.delay(
-                        session.app_instance.id,
+                    crm.send_message(
                         remote_user,
                         text,
-                        line.connector.code,
-                        line.line_id,
                         pushName=pushName,
                         message_id=message_id,
                         attachments=attach,
                         profilepic_url=profilepic_url,
                     )
                     
-        except Exception as e:
+        except Exception:
             raise Exception(event_data)
