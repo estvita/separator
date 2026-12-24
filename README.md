@@ -1,99 +1,81 @@
-[Русский](README.ru.md)
+# Separator
 
-## Separator.biz: Bitrix24 Integration Hub 
+Self-hosted hub that connects messaging channels to CRMs. One installation serves any number of users and their accounts: every channel (a WhatsApp number, a Telegram bot, an OLX account…) is linked to at most one CRM, and messages, files and calls flow both ways.
 
-### Description
+**Channels**
 
-One separator installation allows you to create and manage an unlimited number of local and mass-distributed Bitrix24 applications with OAuth 2.0 authorization.
+- WhatsApp Cloud API (WABA): messages, templates, broadcasts, calls with a browser softphone — [docs](docs/waba.md)
+- WhatsApp Web — [docs](docs/waweb.md)
+- Telegram bots
+- OLX — [docs](docs/olx.md)
+- Asterisk PBX (AsterX) — [docs](docs/asterx.md)
+- Chat-bot connector BitBot: Dify, Typebot, Langflow — [docs](docs/bitbot.md)
 
-## Video Instructions on YouTube
+**CRMs**
 
-https://www.youtube.com/playlist?list=PLeniNJl73vVmmsG1XzTlimbZJf969LIpS
+- Bitrix24: open lines, telephony, local and marketplace apps with OAuth 2.0 — [docs](docs/bitrix.md)
+- amoCRM / Kommo
+- Twenty
 
-## Installation
+Channels and CRMs never call each other directly: they meet in `separator/knot` (the channel ↔ CRM link and the paid period), so a new channel works with every CRM and the other way round.
 
-### Data Encryption
+**Stack:** Python 3.13, Django, Celery, Django Channels, PostgreSQL, Redis.
 
-Sensitive data (tokens, secrets, passwords) in the database is encrypted using `SALT_KEY`.
-If you are migrating an existing installation to use encryption, please follow the [Encryption Migration Guide](docs/encryption_migration.md).
+## Install
 
-### Manual Installation
+Needs Python 3.13, PostgreSQL 15+ and Redis.
 
-+ Python 3.12
-+ PostgreSQL 16
-+ [Redis Stack](https://redis.io/docs/latest/operate/oss_and_stack/install/archive/install-stack/)
-
-```
+```bash
 git clone https://github.com/estvita/separator
 cd separator
+python3 -m venv .venv && source .venv/bin/activate
+pip install --no-deps -r requirements/lock.txt
 
+python scripts/generate_keys.py   # .env from docs/example/env.example with new keys: only on a NEW install
+nano .env                         # DATABASE_URL, REDIS_URL, DJANGO_ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements/production.txt
-
-cp docs/example/env.example .env
-nano .env 
-
-# Set SALT_KEY for encryption
-# replace DJANGO_ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS with your values 
-# Replace the value of DATABASE_URL with your own (the psql database must be created beforehand)
-
-python manage.py migrate 
-python manage.py collectstatic 
-python manage.py createsuperuser
-
-python manage.py runserver 0.0.0.0:8000 (for testing and debugging)
-
-
-sudo cp docs/example/celery_worker.service /etc/systemd/system/celery_worker.service
-sudo cp docs/example/celery_beat.service /etc/systemd/system/celery_beat.service
-
-sudo systemctl daemon-reload
-sudo systemctl enable celery_worker.service
-sudo systemctl enable celery_beat.service
-sudo systemctl start celery_worker.service
-sudo systemctl start celery_beat.service
-
-```
-
-The default path to access the admin panel is /admin. To set your own path, change the DJANGO_ADMIN_URL variable in the .env file.
-
-## Database
-The [DJ-Database-URL](https://github.com/jazzband/dj-database-url?tab=readme-ov-file#url-schema) module allows connecting various databases. See the documentation via the link.
-
-## Update
-
-```
-cd separator
-git pull
-source .venv/bin/activate
 python manage.py migrate
-deactivate
-sudo systemctl restart separator
+python manage.py collectstatic --noinput
+python manage.py compilemessages
+python manage.py createsuperuser
+python manage.py runserver 0.0.0.0:8000
 ```
 
+`SALT_KEY` encrypts tokens and secrets in the database: keep it safe and never regenerate it on a running installation (`generate_keys.py` rewrites it). Upgrading an installation without encryption: [docs/encryption_migration.md](docs/encryption_migration.md).
 
-## Proxy Server
-+ You can view the process of setting up Nginx and Gunicorn [here](https://www.digitalocean.com/community/tutorials/how-to-set-up-django-with-postgres-nginx-and-gunicorn-on-ubuntu)
-+ Example configuration files are available in the [documentation](/docs/example)
+The admin is at `/admin/` unless `DJANGO_ADMIN_URL` says otherwise.
 
+## Run in production
 
+- the web app with gunicorn (WSGI) and daphne (ASGI, for the WebSocket of the softphone and the PBX);
+- a Celery worker for the queues and Celery beat for the periodic tasks;
+- nginx in front; optionally [webhook-buffer](docs/webhook_buffer.md), which keeps incoming webhooks while the app is down.
 
-## Integrations
+Example systemd units and an nginx config: [docs/example](docs/example). Updating: `git pull`, `pip install --no-deps -r requirements/lock.txt`, `python manage.py migrate`, `collectstatic`, `compilemessages`, then restart the services.
 
-+ [Bitrix24 CRM](/docs/bitrix.md)
-+ [PBX based on Asterisk](/docs/asterx.md)
-+ [WhatsApp - WABA](/docs/waba.md)
-+ [WhatsApp - WEB](/docs/waweb.md)
-+ [OLX](/docs/olx.md)
-+ [BitBot](/docs/bitbot.md) - Dify, Typebot, Langflow
+## Contributing
 
+1. Fork, branch from `main`, open a pull request to `main`.
+2. Before pushing:
 
-## User Service Pages
-+ /portals/ - Bitrix24
-+ /asterx/ - IP PBX Asterisk
-+ /olx/accounts/ - OLX
-+ /waba/ - waba
-+ /waweb/ - whatsapp web
-+ /bitbot/ - chat-bot connector
+   ```bash
+   pip install -r requirements/dev.txt
+   DJANGO_SETTINGS_MODULE=config.settings.production python manage.py makemigrations --check --dry-run
+   DJANGO_SETTINGS_MODULE=config.settings.production python manage.py test
+   ```
+
+3. CI (`.github/workflows/ci.yml`) runs the same on every pull request, plus the compatibility guards, the webhook-buffer tests and `pip-audit`.
+
+Rules worth knowing before a change:
+
+- Production updates node by node, so the old and the new release run side by side on one database and one set of queues. Migrations, Celery task names, URLs and `.env` must stay compatible with the previous release: [docs/compatibility.md](docs/compatibility.md).
+- Channels and CRMs talk only through `separator/knot`: [separator/knot/AGENTS.md](separator/knot/AGENTS.md).
+- UI strings are English `msgid`s; add the Russian translation to `locale/ru_RU/LC_MESSAGES/django.po`.
+- Note user-visible changes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md).
+- Project rules for people and AI agents: [docs/development.md](docs/development.md).
+
+`separator/home` is the private module of the hosted service (its site and billing). It is not part of this repository and not needed: the code works without it, and `config.settings.vendor` is the only setting that requires it.
+
+## License
+
+[MIT](LICENSE)
