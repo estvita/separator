@@ -15,11 +15,11 @@
   {% endif %}
 
   <table class="table table-bordered">
-    <thead><tr><th>{% trans "Channel" %}</th><th>CRM</th><th>{% trans "Subscription until" %}</th><th></th></tr></thead>
+    <thead><tr><th>{% trans "Channel" %}</th><th>CRM</th><th>{% trans "Subscription until" %}</th><th></th><th>{% trans "Connection" %}</th></tr></thead>
     <tbody>
       {% for knot in knots %}
         <tr>
-          <td>{{ knot.label }} ({{ knot.service }})</td>
+          <td>{% if knot.waba_phone_id and knot.waba_phone.phone_id %}<a href="{% url 'phone-details' knot.waba_phone.phone_id %}">{{ knot.label }}</a>{% else %}{{ knot.label }}{% endif %} ({% if knot.waba_phone_id %}{{ knot.waba_phone.type }}{% else %}{{ knot.service }}{% endif %})</td>
           <td>
             {% if knot.twenty_account_id %}Twenty — {{ knot.twenty_account }}
             {% elif knot.line_id %}Bitrix24
@@ -30,25 +30,29 @@
             {% if knot.date_end %}{{ knot.date_end|date:"Y-m-d H:i" }}{% else %}{% trans "Not Set" %}{% endif %}
           </td>
           <td>
-            {% if knot.twenty_account_id %}
-              <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="account_id" value="{{ knot.twenty_account_id }}">
-                <input type="hidden" name="knot_id" value="{{ knot.pk }}">
-                <button class="btn btn-outline-secondary btn-sm" name="action" value="unlink">{% trans "Disconnect" %}</button>
-              </form>
-            {% elif not knot.crm_connected and active_accounts %}
-              <form method="post" class="d-flex gap-2">
-                {% csrf_token %}
-                <input type="hidden" name="knot_id" value="{{ knot.pk }}">
-                <select class="form-select form-select-sm" name="account_id" aria-label="Twenty">
-                  {% for account in active_accounts %}
-                    <option value="{{ account.pk }}">{{ account }}</option>
-                  {% endfor %}
-                </select>
-                <button class="btn btn-outline-primary btn-sm" name="action" value="link">{% trans "Connect" %}</button>
-              </form>
+            {% if active_accounts and not knot.crm_connected or active_accounts and knot.waba_phone.type == "cloud" %}
+              <select class="form-select form-select-sm" name="account_id" form="twenty-{{ knot.pk }}" aria-label="Twenty">
+                {% for account in active_accounts %}
+                  <option value="{{ account.pk }}"{% if account.pk == knot.twenty_account_id or not knot.twenty_account_id and account.pk == knot.twenty_calls_account_id %} selected{% endif %}>{{ account }}</option>
+                {% endfor %}
+              </select>
             {% endif %}
+          </td>
+          <td>
+            <form method="post" id="twenty-{{ knot.pk }}">
+              {% csrf_token %}
+              <input type="hidden" name="knot_id" value="{{ knot.pk }}">
+            </form>
+            <div class="d-flex gap-2">
+              {% if knot.twenty_account_id %}
+                <button class="btn btn-outline-secondary btn-sm text-nowrap" form="twenty-{{ knot.pk }}" name="action" value="unlink">{% trans "Disconnect messages" %}</button>
+              {% elif not knot.crm_connected and active_accounts %}
+                <button class="btn btn-outline-primary btn-sm" form="twenty-{{ knot.pk }}" name="action" value="link">{% trans "Messages" %}</button>
+              {% endif %}
+              {% if knot.waba_phone.type == "cloud" and active_accounts %}
+                <button class="btn btn-sm {% if knot.twenty_calls_account_id %}btn-primary{% else %}btn-outline-primary{% endif %}" form="twenty-{{ knot.pk }}" name="action" value="calls">{% trans "Calls" %}</button>
+              {% endif %}
+            </div>
           </td>
         </tr>
       {% endfor %}

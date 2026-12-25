@@ -8,7 +8,6 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Count, Q, F
-from django.utils import timezone
 from django.conf import settings
 from django.utils.translation import gettext as _
 from separator.knot import lines as knot_lines
@@ -256,11 +255,11 @@ def share_qr(request, public_id):
 def send_message_view(request, session_id):
     session = get_object_or_404(Session, session=session_id, owner=request.user)
 
-    if session.knot.date_end and timezone.now() > session.knot.date_end:
-        messages.error(request, _('Your tariff expired on %(date)s') % {'date': session.knot.date_end})
-        return redirect('waweb')
-
     if request.method == "POST":
+        # The page opens with an expired subscription; only sending is refused.
+        if session.knot.is_expired():
+            messages.error(request, _('Your tariff expired on %(date)s') % {'date': session.knot.date_end})
+            return redirect('send_message', session_id=session.session)
         if session.status == 'close':
             messages.error(request, _("Phone not connected. Reconnection required."))
             return redirect('waweb')

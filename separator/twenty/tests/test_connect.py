@@ -207,8 +207,10 @@ class ConnectionFlowTests(TestCase):
         self.assertContains(response, '<table class="table table-bordered">', count=1)
         self.assertContains(response, f'name="knot_id" value="{linked.pk}"', count=1)
         self.assertContains(response, f'name="knot_id" value="{free.pk}"', count=1)
+        # The linked channel preselects its workspace; both rows offer both workspaces for calls.
+        self.assertContains(response, f'<option value="{first.pk}" selected>', count=1)
         self.assertContains(response, f'<option value="{first.pk}">', count=1)
-        self.assertContains(response, f'<option value="{second.pk}">', count=1)
+        self.assertContains(response, f'<option value="{second.pk}">', count=2)
         self.assertContains(response, WORKSPACE_NAME)
         self.assertNotContains(response, WORKSPACE)
 

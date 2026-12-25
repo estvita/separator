@@ -216,15 +216,22 @@ class TwentySendView(APIView):
 def accounts_page(request):
     if request.method == "POST":
         action = request.POST.get("action")
-        if action in {"link", "unlink"}:
+        if action in {"link", "unlink", "calls"}:
             try:
-                account_id = int(request.POST.get("account_id"))
                 knot_id = int(request.POST.get("knot_id"))
+                # Disconnecting messages concerns the channel's own connection, not the one chosen in the list.
+                account_id = None if action == "unlink" else int(request.POST.get("account_id"))
             except (TypeError, ValueError):
                 messages.error(request, "Invalid account or channel")
                 return redirect("twenty-accounts")
-            account = get_object_or_404(TwentyAccount, pk=account_id, owner=request.user)
             knot = get_object_or_404(Knot.objects.owned(owner=request.user), pk=knot_id)
+            if action == "unlink":
+                if knot.twenty_account_id and knot.twenty_account.owner_id == request.user.pk:
+                    knot.twenty_account = None
+                    knot.save(update_fields=["twenty_account"])
+                    messages.success(request, "Channel disconnected from Twenty")
+                return redirect("twenty-accounts")
+            account = get_object_or_404(TwentyAccount, pk=account_id, owner=request.user)
             if action == "link":
                 if not account.active:
                     messages.error(request, _("Twenty connection is inactive"))
@@ -235,15 +242,34 @@ def accounts_page(request):
                     knot.full_clean()
                     knot.save(update_fields=["twenty_account"])
                     messages.success(request, "Channel connected to Twenty")
-            elif knot.twenty_account_id == account.pk:
-                knot.twenty_account = None
-                knot.save(update_fields=["twenty_account"])
-                messages.success(request, "Channel disconnected from Twenty")
+            elif action == "calls":
+                if not account.active:
+                    messages.error(request, _("Twenty connection is inactive"))
+                elif not knot.waba_phone_id or knot.waba_phone.type != "cloud":
+                    messages.error(request, "Invalid account or channel")
+                else:
+                    from .phone import connect_phone
+
+                    try:
+                        connect_phone(knot.waba_phone, account)
+                    except Exception as error:
+                        messages.error(request, str(error))
+                    else:
+                        messages.success(request, _("Calls connected to Twenty"))
         return redirect("twenty-accounts")
 
     accounts = list(TwentyAccount.objects.filter(owner=request.user).order_by("pk"))
     active_accounts = [account for account in accounts if account.active]
-    knots = list(Knot.objects.owned(owner=request.user).select_related("twenty_account").order_by("pk"))
+    knots = list(
+        Knot.objects.owned(owner=request.user)
+        .select_related("twenty_account", "waba_phone__twenty_call_route")
+        .order_by("pk")
+    )
+    for knot in knots:
+        route = getattr(knot.waba_phone, "twenty_call_route", None) if knot.waba_phone_id else None
+        knot.twenty_calls_account_id = (
+            route.account_id if route and knot.waba_phone.call_dest == "twenty" else None
+        )
     return render(request, "twenty/accounts.html", {
         "accounts": accounts,
         "active_accounts": active_accounts,

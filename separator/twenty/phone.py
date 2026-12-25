@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from separator.waba import calling, softphone
-from separator.waba.models import WebCall
+from separator.waba.models import Phone, WebCall
 
 from .models import TwentyAccount, TwentyCallRoute
 from .tasks import push_messages
@@ -230,3 +230,48 @@ class TwentyCrmRoute(softphone.CrmRoute):
 
 
 softphone.register_crm_route(TwentyCrmRoute())
+
+
+PHONE_FIELDS = ("call_dest", "calling", "sip_status", "srtp_key_exchange_protocol")
+
+
+def connect_phone(phone, account):
+    """Send the number's calls to the softphone of the account's Twenty workspace (call_dest twenty); routes of other
+    CRMs are removed.
+
+    A number not yet on the browser softphone is switched to it (Graph API calling with DTLS): Meta settings are
+    applied synchronously; on failure the number and its route are restored and the error raised.
+    """
+    from separator.waba import tasks as waba_tasks
+
+    old_route = TwentyCallRoute.objects.filter(phone=phone).first()
+    old_account_id = old_route.account_id if old_route else None
+    route, _created = TwentyCallRoute.objects.update_or_create(phone=phone, defaults={"account": account})
+    if phone.call_dest in Phone.SOFTPHONE_DESTS:
+        # Meta already sends the calls to the softphone: only the CRM changes.
+        if phone.call_dest != "twenty":
+            phone.call_dest = "twenty"
+            phone.save(update_fields=["call_dest"])
+        softphone.disconnect_other_crms(phone, "twenty")
+        return route
+
+    previous = {field: getattr(phone, field) for field in PHONE_FIELDS}
+    phone.call_dest = "twenty"
+    phone.calling = "enabled"
+    phone.sip_status = "disabled"
+    # Browser WebRTC accepts only DTLS-SRTP; SDES offers are rejected.
+    phone.srtp_key_exchange_protocol = "DTLS"
+    phone.save(update_fields=list(PHONE_FIELDS))
+    try:
+        waba_tasks.call_management(phone.id)
+    except Exception:
+        for field, value in previous.items():
+            setattr(phone, field, value)
+        phone.save(update_fields=list(PHONE_FIELDS))
+        if old_route:
+            TwentyCallRoute.objects.filter(pk=route.pk).update(account_id=old_account_id)
+        else:
+            route.delete()
+        raise
+    softphone.disconnect_other_crms(phone, "twenty")
+    return route

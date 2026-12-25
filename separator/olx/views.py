@@ -116,10 +116,6 @@ def _get_allowed_olx_user(request, account_id):
     )
 
 
-def _has_active_subscription(olx_user):
-    return not olx_user.knot.date_end or olx_user.knot.date_end > timezone.now()
-
-
 @login_message_required(code="olx")
 def olx_accounts(request):
     connector_service = "olx"
@@ -180,10 +176,6 @@ def olx_account_detail(request, account_id):
 @login_message_required(code="olx")
 def olx_account_adverts(request, account_id):
     olx_user = _get_allowed_olx_user(request, account_id)
-    if not _has_active_subscription(olx_user):
-        messages.error(request, "OLX subscription has expired.")
-        return redirect("olx-accounts")
-
     client_domain = olx_user.olxapp.client_domain
     edit_advert = None
     copy_advert = None

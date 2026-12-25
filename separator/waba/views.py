@@ -771,10 +771,7 @@ def phone_details(request, phone_id):
                 except Exception as e:
                     messages.error(request, format_meta_user_error(e))
             return redirect_to_phone_tab("status")
-    
-    if not request.user.is_superuser and phone.knot.date_end and timezone.now() > phone.knot.date_end:
-        messages.error(request, _('The tariff has expired ') + str(phone.knot.date_end))
-        return redirect("waba")
+
     return render(request, 'waba/phone.html', {
         'crm_routes': _crm_routes(request.user, phone),
         'phone': phone,

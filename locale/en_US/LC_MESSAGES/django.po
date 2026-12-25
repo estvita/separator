@@ -4014,10 +4014,6 @@ msgstr ""
 msgid "Official Business Account application has been submitted."
 msgstr ""
 
-#: separator/waba/views.py:776
-msgid "The tariff has expired "
-msgstr ""
-
 #: separator/waba/views.py:822
 #, python-format
 msgid ""
@@ -4168,4 +4164,16 @@ msgstr ""
 
 #: separator/waweb/views.py:294
 msgid "Message sending task created."
+msgstr ""
+
+#: separator/twenty
+msgid "Connection"
+msgstr ""
+
+#: separator/twenty
+msgid "Disconnect messages"
+msgstr ""
+
+#: separator/twenty
+msgid "Calls connected to Twenty"
 msgstr ""

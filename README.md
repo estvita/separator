@@ -78,4 +78,6 @@ Rules worth knowing before a change:
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2024–2026 estvita.
+
+[GNU AGPLv3](LICENSE) for releases after 2.7.0; 2.7.0 and earlier stay under MIT. Running a modified Separator as a network service obliges you to offer its source to the service's users (AGPLv3, section 13).

@@ -12,6 +12,20 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.1 — 2026-12-25
+
+### Changes
+
+- License: GNU AGPLv3 instead of MIT, starting with this release; 2.7.0 and earlier stay under MIT. The footer badge links to the new license.
+- Twenty page: a "Connection" column with "Messages" and "Calls" buttons; "Calls" routes the calls of a WhatsApp Cloud number to the chosen Twenty workspace (browser softphone). A WABA channel name links to its number page and shows the number type (app or cloud).
+- An expired subscription no longer closes channel pages: the WABA number page and the OLX adverts open; the WhatsApp Web broadcast page opens and refuses only sending. Message exchange through an expired channel stays blocked.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.0 — 2026-12-24
 
 ### Changes
