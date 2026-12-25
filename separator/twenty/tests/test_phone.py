@@ -46,6 +46,11 @@ class TwentyPhoneTests(TestCase):
         self.assertEqual(operator.name, "Bob")
         self.assertEqual(operator.frame_origins, ["https://crm.example.com", "https://*.crm.example.com"])
 
+    def test_cloud_workspaces_may_frame_the_softphone(self):
+        TwentyAccount.objects.filter(pk=self.colleague.pk).update(instance_url="https://api.twenty.com")
+        operator = softphone.resolve(f"twenty:{self.colleague.pk}")
+        self.assertIn("https://*.twenty.com", operator.frame_origins)
+
     def test_inactive_connection_or_other_workspace_serves_nothing(self):
         TwentyAccount.objects.filter(pk=self.colleague.pk).update(active=False)
         self.assertIsNone(softphone.resolve(f"twenty:{self.colleague.pk}"))

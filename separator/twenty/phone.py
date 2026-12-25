@@ -43,12 +43,20 @@ def workspace_accounts(account):
 
 
 def frame_origins(account):
-    """The Twenty server and its workspace subdomains (a multi-workspace server opens <workspace>.<host>)."""
+    """The Twenty server and its workspace subdomains (a multi-workspace server opens <workspace>.<host>).
+
+    A server on api.<domain> opens its workspaces on <workspace>.<domain> (Twenty Cloud: api.twenty.com and
+    <workspace>.twenty.com), so <domain> subdomains are allowed too."""
     parsed = urlsplit(account.instance_url or account.ingest_url)
     if not parsed.hostname:
         return []
     origin = f"{parsed.scheme}://{parsed.netloc}"
-    return [origin] if parsed.scheme != "https" else [origin, f"https://*.{parsed.netloc}"]
+    if parsed.scheme != "https":
+        return [origin]
+    origins = [origin, f"https://*.{parsed.netloc}"]
+    if parsed.netloc.startswith("api.") and parsed.netloc.count(".") >= 2:
+        origins.append(f"https://*.{parsed.netloc.removeprefix('api.')}")
+    return origins
 
 
 def workspace_phone_ids(account):

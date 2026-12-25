@@ -12,6 +12,18 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.3 — 2026-12-25
+
+### Changes
+
+- Twenty Cloud: the softphone opens in the separator.biz page of a workspace (`<workspace>.twenty.com`): a Twenty server on `api.<domain>` lets `<domain>` subdomains frame it.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.2 — 2026-12-25
 
 ### Changes
