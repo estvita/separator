@@ -12,6 +12,18 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.2 — 2026-12-25
+
+### Changes
+
+- Dependencies: pypdf 7.0.0 → 7.4.2 (CVE-2026-150312), ujson 5.13.0 → 6.1.0 (CVE-2026-145573). pillow 13.0.0 stays: CVE-2026-137940 has no fixed version yet.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.1 — 2026-12-25
 
 ### Changes
