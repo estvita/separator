@@ -1,6 +1,6 @@
 # Version compatibility
 
-Rules for the agent that writes code. The deploy agent takes its work list from the "Deploy" section of `CHANGELOG.md`.
+Rules for the agent that writes code. The deploy agent takes its work list from the "Deploy" sections of `CHANGELOG.md` and `separator/home/CHANGELOG.md`.
 
 ## Why
 
@@ -144,7 +144,7 @@ URLs called from outside are listed in `separator/tests/compat/external_urls.txt
 
 ## MCP server
 
-`/mcp/` (`separator/home/mcp.py`, `separator/home/mcp_data.py`) serves read-only tools to staff AI agents. Agents keep `tools/list` for `TOOLS_TTL_MS` (an hour), and during a deploy srv4 and srv5 run different releases, so an agent may read the list from one release and call the other.
+`/mcp/` (`separator/home/mcp.py`, `separator/home/mcp_data.py`, `separator/home/mcp_billing.py`) serves tools to staff AI agents: they read client data, and the billing tools also change it. Agents keep `tools/list` for `TOOLS_TTL_MS` (an hour), and during a deploy srv4 and srv5 run different releases, so an agent may read the list from one release and call the other.
 
 The released contract is in `separator/tests/compat/mcp.json`: protocol version, error codes, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission. The guard fails when:
 
@@ -152,13 +152,15 @@ The released contract is in `separator/tests/compat/mcp.json`: protocol version,
 - an argument changed type;
 - an existing tool got a new required argument;
 - the protocol version changed or an error code is gone;
-- a tool is not marked `readOnlyHint: true`.
+- a tool does not declare `readOnlyHint`, or a released read-only tool is no longer marked `readOnlyHint: true`.
 
 Rules:
 
 - Tools, arguments, section names and allowed values are only added. New arguments of existing tools are optional and keep the old behavior when omitted.
 - Result fields are only added; a field never changes meaning or type. A format change needs a new field or a new tool.
-- The server stays read-only.
+- A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/home/test_mcp_security.py` lists them.
+- A tool that changes data works only for the client it is called for, goes through the services of the client's own page, needs the Django add/change/delete permission of the model and leaves an entry in the admin history (`LogEntry`).
+- Repeating a call after a lost answer must do no harm: the tool sets a state instead of switching it, or finds what the first call did. Where that is impossible, the description says to call it once.
 - Rename or removal:
   1. Release N: the new name next to the old one, which keeps working, marked `# compat: <id>`, plus an item `kind = "mcp"`.
   2. A later release: the item becomes `removing` with `tool = "name"` (or `"name.argument"`), and the old one goes.
@@ -213,7 +215,7 @@ Every piece of code kept for the old release carries the marker `# compat: <id>`
 
 Item lifecycle:
 
-1. **Added**: `status = "waiting"`, `since = "unreleased"`, a line in the CHANGELOG "Compatibility" section.
+1. **Added**: `status = "waiting"`, `since = "unreleased"`, a line in the "Compatibility" section of the CHANGELOG of the same repository.
 2. **Release shipped**: release preparation replaces `since` with the version.
 3. **Removal**: in any later release, once release `since` runs on all nodes and the item's own conditions hold (tasks: no references in queues or `PeriodicTask`; URLs: external systems re-registered). The item becomes `removing` with its target field, the marked code goes, fields and tables get a drop migration.
 4. **Item deleted**: during preparation of the release that ships the removal.
@@ -226,6 +228,8 @@ The guard checks:
 - that every `removing` item is actually done and no markers remain.
 
 ## CHANGELOG.md
+
+Each repository has its own file with the same format and versions: `CHANGELOG.md` for the public code, `separator/home/CHANGELOG.md` for the private `separator/home` (the site, billing, the staff MCP server, the deploy tools). A task writes to the file of the repository it changes; a task that changes both writes to both, and the public entry holds no details of the private module.
 
 Every task updates the `## Unreleased` section:
 
@@ -266,7 +270,7 @@ The guards need no database. Never silence a red guard by editing the snapshots 
 
 Only on the owner's command. `/release [version]` (`separator/home/.claude/skills/release/SKILL.md`) is that command for every step below; after step 7 it deploys the tag by `separator/home/docs/deploy.md`. `separator/home/deploy/release.py` implements the steps in both repositories (`prepare <version>`: 1–6, `publish <version> <subject>`: 7): change both together.
 
-1. In `CHANGELOG.md` rename `## Unreleased` to `## <version> — <date>` and add a new empty `## Unreleased` with the three subsections above it.
+1. In `CHANGELOG.md` and `separator/home/CHANGELOG.md` rename `## Unreleased` to `## <version> — <date>` and add a new empty `## Unreleased` with the four subsections above it. Both files get the version, also the one without entries; a release needs entries in at least one.
 2. In `docs/compat-pending.toml`:
    - delete the `removing` items shipped in this release;
    - set `since` of the `since = "unreleased"` items to the release version.

@@ -12,6 +12,19 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.4 — 2026-12-26
+
+### Changes
+
+- Compatibility guard of the MCP contract: a released read-only tool stays read-only; new tools may change data.
+- The private `separator/home` keeps its own `CHANGELOG.md`; this one describes the public code. A release closes `Unreleased` in both.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.3 — 2026-12-25
 
 ### Changes

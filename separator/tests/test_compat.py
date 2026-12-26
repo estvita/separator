@@ -458,7 +458,7 @@ def mcp_contract():
     for name, tool in mcp.TOOLS.items():
         schema = tool["schema"](user)
         tools[name] = {
-            "read_only": tool["annotations"].get("readOnlyHint") is True,
+            "read_only": tool["annotations"].get("readOnlyHint"),
             "required": sorted(schema.get("required", [])),
             "arguments": {arg: _mcp_argument(spec) for arg, spec in sorted(schema.get("properties", {}).items())},
         }
@@ -483,8 +483,10 @@ def mcp_problems(released, current, gone=frozenset()):
     codes = set(current["error_codes"].values())
     problems += [f"error code {name} = {code} is gone" for name, code in released["error_codes"].items() if code not in codes]
     for name, tool in current["tools"].items():
-        if not tool["read_only"]:
-            problems.append(f"{name}: tools stay read-only (readOnlyHint: true)")
+        if not isinstance(tool["read_only"], bool):
+            problems.append(f"{name}: declare readOnlyHint, true or false")
+        elif not tool["read_only"] and released["tools"].get(name, {}).get("read_only"):
+            problems.append(f"{name}: a released read-only tool stays read-only; add a new tool for the change")
     for name, old in released["tools"].items():
         if name in gone:
             continue
@@ -728,6 +730,19 @@ class McpCompatTests(SimpleTestCase):
             "Staff agents keep the released MCP tool list for an hour and talk to both releases during a deploy. "
             f'Tools, arguments and values are only added, new arguments are optional ({DOC}, "MCP server")',
         )
+
+
+    def test_a_read_only_tool_never_starts_to_write(self):
+        def contract(**read_only):
+            return {"protocol": "1", "error_codes": {}, "tools": {
+                name: {"read_only": value, "required": [], "arguments": {}} for name, value in read_only.items()
+            }}
+
+        released = contract(read=True, write=False)
+        self.assertEqual(mcp_problems(released, contract(read=True, write=False, new_write=False)), [])
+        self.assertEqual(mcp_problems(released, contract(read=True, write=True)), [])
+        self.assertEqual(len(mcp_problems(released, contract(read=False, write=False))), 1)
+        self.assertEqual(len(mcp_problems(released, contract(read=True, write=False, undeclared=None))), 1)
 
 
 class EnvCompatTests(SimpleTestCase):
