@@ -12,6 +12,18 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.6 — 2026-12-26
+
+### Changes
+
+- A release is tagged only after CI of both repositories is green for its commits; the tag is not tested again.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.5 — 2026-12-26
 
 ### Changes

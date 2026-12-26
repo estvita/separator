@@ -284,7 +284,7 @@ Only on the owner's command. `/release [version]` (`separator/home/.claude/skill
 
    The command rewrites `migrations.sha256`, `celery_tasks.txt`, `required_env.txt` and, with `DJANGO_SETTINGS_MODULE=config.settings.vendor`, `mcp.json`. The lines of `separator/home` and `mcp.json` go to `separator/home/compat/`, the rest to `separator/tests/compat/`. `mcp.json` comes from the imported code, so run the command in a checkout of the release commit.
 6. Guards and the full test suite are green locally.
-7. On the owner's command, in this repository and then in `separator/home`:
-   1. commit and `git push origin main`;
-   2. CI for the commit is green (`gh run list --commit <sha>`); the findings of its `audit` job (`pip-audit`) are shown to the owner;
-   3. an annotated tag `<version>` (SemVer, no `v`) on that commit and `git push origin <version>`; the same tag in both repositories, and CI of `separator/home` green for its tag.
+7. On the owner's command:
+   1. commit and `git push origin main` in this repository, then in `separator/home`: its CI tests its commit with the public `main`;
+   2. CI for the commit is green in both (`gh run list --commit <sha>`), that of `separator/home` in a run started after the public push; the findings of its `audit` job (`pip-audit`) are shown to the owner;
+   3. an annotated tag `<version>` (SemVer, no `v`) on that commit and `git push origin <version>`; the same tag in both repositories, only after CI of both is green.
