@@ -12,6 +12,18 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.5 — 2026-12-26
+
+### Changes
+
+- CI compiles the translations before the full test suite, as the build on the nodes does.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.4 — 2026-12-26
 
 ### Changes

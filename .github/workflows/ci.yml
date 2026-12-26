@@ -88,6 +88,8 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: Compatibility guards and knot boundaries
         run: python manage.py test separator.tests separator.knot.tests.test_boundaries
+      - name: Translations compile (*.mo are not in git; node.sh build compiles them too)
+        run: python manage.py compilemessages -v 0
       - name: Full test suite
         run: python manage.py test
 
