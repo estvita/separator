@@ -28,13 +28,15 @@ Channel and CRM integrations go only through `separator/knot` (the channel ↔ C
 - Before changing or adding a Bitrix24 placement (a page inside Bitrix24: CRM card or chat widget, connector settings, deal billing tab), read [placements.md](placements.md).
 - An expired subscription is not a programming error. It must not trigger retry or raise in Celery: only notify the client in the CRM (`crm.send_error()`) and finish processing normally.
 
-## Webhook tests
+## Tests
+
+The tests of a module are in its `tests/` folder, one `test_<topic>.py` per topic; nothing of the tests lies next to the code.
 
 Check tests of webhook handling against the documentation of the service that sends the webhooks, not against the existing code.
 
 ## MCP server for AI agents
 
-`/mcp` serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/home/mcp_data.py`, channels and templates in `separator/home/mcp_channels.py`, broadcasts in `separator/home/mcp_broadcasts.py`, billing in `separator/home/mcp_billing.py`, what a tool is made of in `separator/home/mcp_tools.py` (the private `separator/home`; skip this section without it).
+`/mcp` serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/home/mcp/data.py`, channels and templates in `separator/home/mcp/channels.py`, broadcasts in `separator/home/mcp/broadcasts.py`, billing in `separator/home/mcp/billing.py`, what a tool is made of in `separator/home/mcp/tools.py` (the private `separator/home`; skip this section without it).
 
 - Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `get_client` section.
 - If it is not, propose MCP changes in the same reply as the main plan, without waiting to be asked:

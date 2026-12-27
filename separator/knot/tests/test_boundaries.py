@@ -36,7 +36,7 @@ def _excused(path):
 def _sources(app):
     for path in sorted((ROOT / app).rglob("*.py")):
         rel = path.relative_to(ROOT)
-        if "tests" in rel.parts or "migrations" in rel.parts or rel.name in ("tests.py", "conftest.py"):
+        if "tests" in rel.parts or "migrations" in rel.parts or rel.name == "conftest.py":
             continue
         yield rel, path
 

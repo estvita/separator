@@ -144,7 +144,7 @@ URLs called from outside are listed in `separator/tests/compat/external_urls.txt
 
 ## MCP server
 
-`/mcp` serves tools to AI agents of clients and staff: `separator/home/mcp.py` (server), `mcp_auth.py` (login), `mcp_tools.py` (what a tool is made of), `mcp_data.py`, `mcp_channels.py`, `mcp_broadcasts.py`, `mcp_billing.py` (tools). The official `mcp` library speaks the protocol. Agents keep `tools/list` for `TTL_MS` (an hour), and during a deploy the nodes run different releases, so an agent may read the list from one release and call the other.
+`/mcp` serves tools to AI agents of clients and staff. The code is in `separator/home/mcp/`: `server.py` (server), `auth.py` (login), `tools.py` (what a tool is made of), `data.py`, `channels.py`, `broadcasts.py`, `billing.py` (tools). The official `mcp` library speaks the protocol. Agents keep `tools/list` for `TTL_MS` (an hour), and during a deploy the nodes run different releases, so an agent may read the list from one release and call the other.
 
 The released contract is in `separator/home/compat/mcp.json`: protocol version, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission; a client's agent gets the same tools without the arguments that name the client. The guard fails when:
 
@@ -158,8 +158,8 @@ Rules:
 
 - Tools, arguments, section names and allowed values are only added. New arguments of existing tools are optional and keep the old behavior when omitted.
 - Result fields are only added; a field never changes meaning or type. A format change needs a new field or a new tool.
-- A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/home/test_mcp_security.py` lists them.
-- A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. `McpClientModeTests` in `separator/home/test_mcp_security.py` calls every tool with another client's ids.
+- A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/home/tests/test_mcp_security.py` lists them.
+- A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. With the tool's Django permission a staff user's agent works with any client and every call names the client (`Tool.client_key`, `telegram_id`); without it the tool has no such arguments and works with the user's own account (`any_client()`). Our bots fill the client in by code and hide a tool without these arguments. `McpClientModeTests` in `separator/home/tests/test_mcp_security.py` calls every tool with another client's ids.
 - A tool that changes data goes through the services of the client's own page, needs the Django add/change/delete permission of the model from a staff user and leaves an entry in the admin history (`audit()`).
 - Repeating a call after a lost answer must do no harm: the tool sets a state instead of switching it, or finds what the first call did. Where that is impossible, the description says to call it once.
 - Rename or removal:

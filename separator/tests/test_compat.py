@@ -92,7 +92,7 @@ def _sources(root, suffixes):
             for filename in sorted(filenames):
                 if not filename.endswith(suffixes) or filename.endswith(".min.js"):
                     continue
-                if filename in ("tests.py", "conftest.py"):
+                if filename == "conftest.py":
                     continue
                 path = Path(dirpath) / filename
                 yield path.relative_to(root), path
@@ -451,19 +451,19 @@ def _mcp_argument(schema):
 
 def mcp_contract():
     """Protocol version and tool input schemas the MCP server offers to agents of staff."""
-    from separator.home import mcp
+    from separator.home.mcp import server
 
     user = _AllPermissions()
     tools = {}
-    for name, tool in mcp.TOOLS.items():
-        declared = mcp.declaration(name, tool, user)
+    for name, tool in server.TOOLS.items():
+        declared = server.declaration(name, tool, user)
         schema = declared.input_schema
         tools[name] = {
             "read_only": declared.annotations.read_only_hint,
             "required": sorted(schema["required"]),
             "arguments": {arg: _mcp_argument(spec) for arg, spec in sorted(schema["properties"].items())},
         }
-    return {"protocol": mcp.PROTOCOL_VERSIONS[0], "tools": tools}
+    return {"protocol": server.PROTOCOL_VERSIONS[0], "tools": tools}
 
 
 def released_mcp():

@@ -12,6 +12,19 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.8 — 2026-12-27
+
+### Changes
+
+- The tests of every module are in its `tests/` folder.
+- `docs/compatibility.md`: which tools of the MCP server name the client, and which work with the own account.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.7 — 2026-12-27
 
 ### Changes

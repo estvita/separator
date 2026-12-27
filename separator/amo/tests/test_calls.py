@@ -1,5 +1,5 @@
 """WhatsApp calls in amoCRM: the widget is a softphone of separator.waba.softphone (engine tests:
-separator/waba/test_softphone.py). Webhook payloads follow the Meta Calling API docs (Call Connect / Call Terminate
+separator/waba/tests/test_softphone.py). Webhook payloads follow the Meta Calling API docs (Call Connect / Call Terminate
 webhooks); amoCRM requests follow POST /api/v2/events (phone_call), POST /api/v4/calls and
 POST /api/v4/leads/unsorted/sip."""
 
