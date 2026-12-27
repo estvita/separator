@@ -32,15 +32,15 @@ Channel and CRM integrations go only through `separator/knot` (the channel ↔ C
 
 Check tests of webhook handling against the documentation of the service that sends the webhooks, not against the existing code.
 
-## MCP server for staff agents
+## MCP server for AI agents
 
-`/mcp/`: tools in `TOOLS` of `separator/home/mcp.py`, client sections in `separator/home/mcp_data.py`, billing tools (the only ones that change data) in `separator/home/mcp_billing.py` (the private `separator/home`; skip this section without it).
+`/mcp` serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/home/mcp_data.py`, channels and templates in `separator/home/mcp_channels.py`, broadcasts in `separator/home/mcp_broadcasts.py`, billing in `separator/home/mcp_billing.py`, what a tool is made of in `separator/home/mcp_tools.py` (the private `separator/home`; skip this section without it).
 
 - Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `get_client` section.
 - If it is not, propose MCP changes in the same reply as the main plan, without waiting to be asked:
   - a new field in an existing section or tool result;
   - a new section;
-  - or a new tool: name, arguments, result fields, the Django permission that gates it.
+  - or a new tool: name, arguments, result fields, the one Django permission a staff user needs. Clients get every tool for their own data, so say what it shows or changes for them.
 - If nothing is worth exposing, say so in one line with the reason.
 - MCP edits follow the same approval rule as other code and the "MCP server" rules of [compatibility.md](compatibility.md). A tool that changes data needs the owner's approval of that tool.
 

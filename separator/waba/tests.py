@@ -819,6 +819,14 @@ class BroadcastDoubleSubmitTests(TestCase):
         self.post(["77010000002"])
         self.assertEqual(TemplateBroadcast.objects.count(), 2)
 
+    def test_cancelled_on_its_page(self):
+        self.post(["77010000001"])
+        broadcast = TemplateBroadcast.objects.get()
+        self.client.post(reverse("broadcast-details", args=[broadcast.id]), {"action": "cancel_broadcast"})
+        broadcast.refresh_from_db()
+        self.assertEqual((broadcast.status, broadcast.recipients.get().status), ("cancelled", "cancelled"))
+        self.assertFalse(PeriodicTask.objects.get(name__startswith="waba-broadcast-").enabled)
+
 
 class ScheduledBroadcastBeatTests(TestCase):
     """beat (django_celery_beat DatabaseScheduler) fires a scheduled broadcast once, also when the schedule reloads."""

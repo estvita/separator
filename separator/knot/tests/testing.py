@@ -153,7 +153,7 @@ class RoutingTestCase(TestCase):
         self.http = FakeHttp()
         patches = [
             mock.patch("requests.sessions.Session.request", lambda s, *a, **k: self.http.request(s, *a, **k)),
-            mock.patch("separator.waba.utils.validate_media_url", lambda url: None),
+            mock.patch("separator.waba.utils.validate_media_url", lambda url, public_only=False: None),
         ]
         for patch in patches:
             patch.start()

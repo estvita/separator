@@ -65,10 +65,14 @@ def read_limited_media(chunks):
     return bytes(content)
 
 
-def validate_media_url(url):
+def validate_media_url(url, public_only=False):
+    """public_only: https and public addresses only. The certificate then also stops a name that changes its address
+    after this check: an internal service has none for it."""
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("Media URL must be http/https")
+    if public_only and parsed.scheme != "https":
+        raise ValueError("Media URL must be https")
 
     hostname = parsed.hostname.rstrip(".").lower()
     if hostname == "localhost" or hostname.endswith(".localhost"):
@@ -81,11 +85,13 @@ def validate_media_url(url):
             ip = ip.ipv4_mapped
         if ip.is_loopback or ip.is_unspecified:
             raise ValueError("Localhost media URLs are not allowed")
+        if public_only and (not ip.is_global or ip.is_multicast):
+            raise ValueError("Media URL must have a public address")
 
 
-def request_media_url(url, *, method="GET", timeout=20):
+def request_media_url(url, *, method="GET", timeout=20, public_only=False):
     for _attempt in range(6):
-        validate_media_url(url)
+        validate_media_url(url, public_only)
         response = requests.request(
             method, url, timeout=timeout, stream=True, allow_redirects=False,
         )
@@ -1016,9 +1022,9 @@ def _required_value(post_data, key):
     return value
 
 
-def upload_header_media(template, post_data, files_data, phone, check_tariff=True):
+def upload_header_media(template, post_data, files_data, phone, check_tariff=True, public_only=False):
     """Uploads the media of the template's media header from the send form to Meta: its header component, or None
-    when the template has no media header or the form gives no media."""
+    when the template has no media header or the form gives no media. public_only: see validate_media_url()."""
     part = next((part for part in template.parts if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS), None)
     if not part:
         return None
@@ -1034,9 +1040,9 @@ def upload_header_media(template, post_data, files_data, phone, check_tariff=Tru
         media_type = file_obj.content_type or "application/octet-stream"
         media_name = file_obj.name
     elif file_url:
-        validate_media_url(file_url)
+        validate_media_url(file_url, public_only)
         try:
-            with request_media_url(file_url, timeout=20) as resp:
+            with request_media_url(file_url, timeout=20, public_only=public_only) as resp:
                 resp.raise_for_status()
                 media_content = read_limited_media(resp.iter_content(chunk_size=256 * 1024))
                 media_type = resp.headers.get("Content-Type") or "application/octet-stream"

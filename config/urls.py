@@ -4,7 +4,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include
 from django.urls import path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 from django.views import defaults as default_views
 from drf_spectacular.views import SpectacularAPIView
 from drf_spectacular.views import SpectacularSwaggerView
@@ -13,6 +13,7 @@ from rest_framework.authtoken.views import obtain_auth_token
 from separator.knot import media as knot_media
 from separator.bitrix.api.views import SmsViewSet, BizprocViewSet
 from separator.olx.api.views import OlxAuthorizationAPIView
+from separator.security_txt import security_txt
 from separator.waba.api.views import partner_graph_proxy
 from separator.amo.views import hook as amo_hook
 from separator.twenty.views import TwentyReadView, TwentySendView, TwentyStatusView, TwentyTemplatesView
@@ -20,11 +21,14 @@ from separator.twenty.phone import TwentyPhoneDialView, TwentyPhoneTicketView
 from separator.twenty.connect import activate_connection, disconnect_connection, redeem_connection, start_connection
 from django.conf.urls.i18n import i18n_patterns
 
-# Service: admin, language switch, media
+# Service: admin, language switch, well-known addresses, media
 urlpatterns = [
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
+    path(".well-known/security.txt", security_txt),
+    # Password managers open the password form by this address
+    path(".well-known/change-password", RedirectView.as_view(pattern_name="account_change_password")),
     # Files passed to CRMs by link: local temp files and channel files fetched on request
     path("media/temp/", knot_media.serve),
     # Media files

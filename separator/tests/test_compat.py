@@ -450,24 +450,20 @@ def _mcp_argument(schema):
 
 
 def mcp_contract():
-    """Protocol version, error codes and tool input schemas the MCP server offers to agents."""
+    """Protocol version and tool input schemas the MCP server offers to agents of staff."""
     from separator.home import mcp
 
     user = _AllPermissions()
     tools = {}
     for name, tool in mcp.TOOLS.items():
-        schema = tool["schema"](user)
+        declared = mcp.declaration(name, tool, user)
+        schema = declared.input_schema
         tools[name] = {
-            "read_only": tool["annotations"].get("readOnlyHint"),
-            "required": sorted(schema.get("required", [])),
-            "arguments": {arg: _mcp_argument(spec) for arg, spec in sorted(schema.get("properties", {}).items())},
+            "read_only": declared.annotations.read_only_hint,
+            "required": sorted(schema["required"]),
+            "arguments": {arg: _mcp_argument(spec) for arg, spec in sorted(schema["properties"].items())},
         }
-    codes = {
-        name: value
-        for name, value in vars(mcp).items()
-        if name.isupper() and isinstance(value, int) and not isinstance(value, bool) and -32768 <= value <= -31000
-    }
-    return {"protocol": mcp.PROTOCOL_VERSION, "error_codes": dict(sorted(codes.items())), "tools": tools}
+    return {"protocol": mcp.PROTOCOL_VERSIONS[0], "tools": tools}
 
 
 def released_mcp():
@@ -475,13 +471,11 @@ def released_mcp():
 
 
 def mcp_problems(released, current, gone=frozenset()):
-    """Changes that break agents holding the released tool list (cached for TOOLS_TTL_MS, or served by the
+    """Changes that break agents holding the released tool list (cached for TTL_MS, or served by the
     other release during a deploy). `gone` holds "tool" and "tool.argument" removals of this release."""
     problems = []
     if current["protocol"] != released["protocol"]:
         problems.append(f"protocol version {released['protocol']} is no longer the served one")
-    codes = set(current["error_codes"].values())
-    problems += [f"error code {name} = {code} is gone" for name, code in released["error_codes"].items() if code not in codes]
     for name, tool in current["tools"].items():
         if not isinstance(tool["read_only"], bool):
             problems.append(f"{name}: declare readOnlyHint, true or false")
@@ -734,7 +728,7 @@ class McpCompatTests(SimpleTestCase):
 
     def test_a_read_only_tool_never_starts_to_write(self):
         def contract(**read_only):
-            return {"protocol": "1", "error_codes": {}, "tools": {
+            return {"protocol": "1", "tools": {
                 name: {"read_only": value, "required": [], "arguments": {}} for name, value in read_only.items()
             }}
 

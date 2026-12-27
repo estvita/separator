@@ -12,6 +12,27 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.7 — 2026-12-27
+
+### Changes
+
+- `SECURITY.md` and `/.well-known/security.txt` (RFC 9116) send vulnerability reports to the GitHub issues of the repository.
+- `/.well-known/change-password` leads password managers to the password form.
+- django-allauth 65.23.3. It asks to confirm the account before pages such as MFA and answers 403 to a client who has nothing to confirm with (messenger login, no password); such a client gets the page as before (`AccountAdapter.is_reauthentication_required`).
+- `separator/waba/broadcasts.py` holds the limit, the start and the cancellation of template broadcasts, for their page and for the private module; the page works as before. A repeated form is now recognized by the values of the recipients too.
+- `waba.utils.request_media_url()` and `upload_header_media()` take `public_only`: only `https` links to public addresses.
+- The profile has the button "AI agents" when `separator.home` is installed.
+- Compatibility guard of the MCP contract: JSON-RPC error codes are no longer compared, they belong to the `mcp` library.
+- The Celery worker takes every queue in the service example (`docs/example/celery_worker.service`: `bitrix_sms`, `telegram`, `default` were missing) and in VS Code (`.vscode/launch.json`: `waba_bulk`, `amo`). The nodes of production are not affected.
+
+### Deploy
+
+- Packages of `lock.txt`: `django-allauth` upgraded; `mcp`, `jsonschema` and the `idp-oidc` extra of allauth are new.
+
+### Owner
+
+### Compatibility
+
 ## 2.7.6 — 2026-12-26
 
 ### Changes

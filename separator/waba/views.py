@@ -3,7 +3,7 @@ import redis
 import logging
 import ast
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime
 from django.shortcuts import render, redirect, get_object_or_404
 
 from django.contrib import messages
@@ -20,7 +20,6 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.db.models.functions import Cast
-from django_celery_beat.models import ClockedSchedule, PeriodicTask
 from rest_framework.authtoken.models import Token
 
 from urllib.parse import urlencode, urlparse, urlunparse, parse_qsl
@@ -29,17 +28,15 @@ from separator.decorators import login_message_required, user_message
 
 from .forms import InteractiveForm, PartnerAppForm
 from .models import (
-    MEDIA_FORMATS, App, Interactive, PartnerApp, Waba, Phone, Template, TemplateBroadcast, TemplateBroadcastRecipient,
-    CtwaEvents,
+    MEDIA_FORMATS, App, Interactive, PartnerApp, Waba, Phone, Template, TemplateBroadcast, CtwaEvents,
 )
 from separator.users.models import SiteProfile
 from separator.users.tasks import assign_site
 from separator.knot import crm as knot_crm
 from separator.knot import lines as knot_lines
 from separator.knot import search as knot_search
-from separator.knot.models import Knot
 import separator.waba.utils as waba_utils
-from separator.waba import broadcast_csv, softphone
+from separator.waba import broadcast_csv, broadcasts, softphone
 import separator.waba.tasks as waba_tasks
 
 from separator.voip.tasks import create_extension_task
@@ -796,30 +793,6 @@ def phone_details(request, phone_id):
     })
 
 
-# A double click sends the broadcast form twice within this many seconds.
-DOUBLE_SUBMIT_SECONDS = 10
-
-
-def _same_broadcast_just_created(owner, phone, template, text, scheduled_at, recipients):
-    """The user created a broadcast with the same template, text, time and recipients seconds ago."""
-    candidates = TemplateBroadcast.objects.filter(
-        owner=owner, phone=phone, template=template, text=text, scheduled_at=scheduled_at,
-        recipients_count=len(recipients),
-        created_at__gte=timezone.now() - timedelta(seconds=DOUBLE_SUBMIT_SECONDS),
-    ).exclude(status="cancelled")
-    wanted = set(recipients)
-    return any(set(item.recipients.values_list("recipient_phone", flat=True)) == wanted for item in candidates)
-
-
-def _broadcast_limit_error(limit, used, count):
-    """Error text when a free broadcast of count messages does not fit into the limit, else None."""
-    if not limit or used + count <= limit:
-        return None
-    return _(
-        "Free broadcast limit for this month: %(left)s of %(limit)s messages left. Renew the CRM tariff to send more."
-    ) % {"left": max(limit - used, 0), "limit": limit}
-
-
 def _broadcast_note(phone, quota):
     if not phone.knot.is_expired():
         if phone.knot.date_end:
@@ -883,13 +856,8 @@ def broadcast_page(request):
                         messages.error(request, _("Please provide at least one recipient phone number."))
                         return redirect('broadcast-page')
 
-                # Paid knot: no limit. Unpaid knot: free within the limit; checked before media goes to Meta.
-                if phone.knot.is_expired():
-                    limit, used = waba_utils.broadcast_quota([phone], request.user.site_id)[phone.id]
-                    error = _broadcast_limit_error(limit, used, len(recipients))
-                    if error:
-                        messages.error(request, error)
-                        return redirect('broadcast-page')
+                # Before the media goes to Meta; start() checks it again.
+                broadcasts.check_limit(phone, request.user.site_id, len(recipients))
 
                 for part in template_obj.parts:
                     if part["type"] == "HEADER" and part["format"] in MEDIA_FORMATS:
@@ -940,73 +908,20 @@ def broadcast_page(request):
                         messages.error(request, _("Invalid schedule time"))
                         return redirect('broadcast-page')
 
-                broadcast_name = timezone.now().strftime("%Y-%m-%d %H:%M:%S")
-                broadcast_text = waba_utils.build_broadcast_text(template_obj, request.POST)
-                with transaction.atomic():
-                    # The knot row lock serializes broadcasts of one number: together they cannot exceed the limit.
-                    knot = Knot.objects.select_for_update().get(pk=phone.knot.pk)
-                    free = knot.is_expired()
-                    if free:
-                        phone.knot = knot
-                        limit, used = waba_utils.broadcast_quota([phone], request.user.site_id)[phone.id]
-                        error = _broadcast_limit_error(limit, used, len(recipients))
-                        if error:
-                            messages.error(request, error)
-                            return redirect('broadcast-page')
-                    # The knot lock also makes a repeated submit wait for the first one and then see it.
-                    if _same_broadcast_just_created(request.user, phone, template_obj, broadcast_text,
-                                                    scheduled_at, recipients):
-                        messages.warning(request, _(
-                            "The same broadcast was created a few seconds ago; the repeated form was ignored."
-                        ))
-                        return redirect('broadcast-page')
-                    broadcast = TemplateBroadcast.objects.create(
-                        template=template_obj,
-                        phone=phone,
-                        owner=request.user,
-                        name=broadcast_name,
-                        text=broadcast_text,
-                        recipients_count=len(recipients),
-                        status="pending",
-                        scheduled_at=scheduled_at,
-                        free=free,
-                    )
-                    TemplateBroadcastRecipient.objects.bulk_create([
-                        TemplateBroadcastRecipient(
-                            broadcast=broadcast,
-                            recipient_phone=recipient,
-                            status="pending",
-                            components=recipient_components.get(recipient),
-                        )
-                        for recipient in recipients
-                    ])
-                    if scheduled_at and scheduled_at > timezone.now():
-                        clocked_schedule = ClockedSchedule.objects.create(
-                            clocked_time=scheduled_at,
-                        )
-                        periodic_task = PeriodicTask.objects.create(
-                            name=f"waba-broadcast-{broadcast.id}",
-                            task=waba_tasks.send_message.name,
-                            clocked=clocked_schedule,
-                            one_off=True,
-                            args=json.dumps([template_obj.id, recipients, phone.id]),
-                            kwargs=json.dumps({
-                                "components": components_payload,
-                                "broadcast_id": broadcast.id,
-                            }),
-                        )
-                        broadcast.scheduled_task_id = str(periodic_task.id)
-                        broadcast.save(update_fields=["scheduled_task_id"])
-                        messages.success(request, _('The mailing has been scheduled.'))
-                    else:
-                        transaction.on_commit(lambda: waba_tasks.send_message.delay(
-                            template_obj.id,
-                            recipients,
-                            phone.id,
-                            components=components_payload,
-                            broadcast_id=broadcast.id,
-                        ))
-                        messages.success(request, _('The mailing has been added to the queue.'))
+                broadcast, created = broadcasts.start(
+                    request.user, phone, template_obj, broadcasts.recipient_rows(recipients, recipient_components),
+                    text=waba_utils.build_broadcast_text(template_obj, request.POST),
+                    components=components_payload, scheduled_at=scheduled_at,
+                )
+                if not created:
+                    messages.warning(request, _(
+                        "The same broadcast was created a few seconds ago; the repeated form was ignored."
+                    ))
+                    return redirect('broadcast-page')
+                if broadcast.scheduled_task_id:
+                    messages.success(request, _('The mailing has been scheduled.'))
+                else:
+                    messages.success(request, _('The mailing has been added to the queue.'))
                 if skipped:
                     messages.warning(request, broadcast_csv.skipped_report(skipped))
                 return redirect('broadcast-page')
@@ -1050,17 +965,7 @@ def broadcast_details(request, broadcast_id):
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "cancel_broadcast":
-            if broadcast.status == "pending":
-                if broadcast.scheduled_task_id:
-                    PeriodicTask.objects.filter(
-                        id=broadcast.scheduled_task_id,
-                    ).update(enabled=False)
-                broadcast.status = "cancelled"
-                broadcast.save(update_fields=["status"])
-                TemplateBroadcastRecipient.objects.filter(
-                    broadcast=broadcast,
-                    status="pending",
-                ).update(status="cancelled")
+            if broadcasts.cancel(broadcast):
                 messages.success(request, _('Broadcast has been cancelled.'))
             return redirect("broadcast-details", broadcast_id=broadcast.id)
 

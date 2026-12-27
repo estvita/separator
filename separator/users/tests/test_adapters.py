@@ -24,3 +24,21 @@ class AccountEmailTests(TestCase):
         delay.assert_called_once_with(
             "account/email/email_confirmation_signup", user.email, {"key": "k", "user_id": user.pk}
         )
+
+
+class ReauthenticationTests(TestCase):
+    """A page that confirms the account first opens to a client who has nothing to confirm it with."""
+
+    def test_only_a_client_without_a_password_skips_the_confirmation(self):
+        user = User.objects.create(email=None, phone_number="+77011234567", phone_verified=True)
+        user.set_unusable_password()
+        user.save()
+        self.client.force_login(user)
+        page = "/accounts/2fa/totp/activate/"
+        self.assertEqual(self.client.get(page).status_code, 200)
+
+        user.set_password("pw-123456!")
+        user.save()
+        self.client.force_login(user)
+        response = self.client.get(page)
+        self.assertEqual((response.status_code, response.url.split("?")[0]), (302, "/accounts/reauthenticate/"))

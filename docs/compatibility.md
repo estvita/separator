@@ -26,7 +26,7 @@ The rules below apply only here:
 | Sessions | stored in the database as JSON |
 | Channel layer, WebSocket | messages between nodes with a `type` field; open connections of the amo widget and the PBX |
 | Inbound HTTP and WebSocket | Bitrix24, Meta, amoCRM, Telegram, OLX, the waweb gateway, the PBX, the amo widget, browsers with an open page and old JS |
-| MCP server | tool lists cached by staff agents for an hour; agents calling both releases during a deploy |
+| MCP server | tool lists cached by agents for an hour; agents calling both releases during a deploy; logins of agents (tokens and clients of `allauth.idp.oidc`) |
 | webhook-buffer | webhooks accepted during an outage and delivered later, possibly to another release |
 | `.env` on the nodes | variables added on the servers by hand |
 | Dependencies | packages installed on a node when a release is built |
@@ -144,14 +144,14 @@ URLs called from outside are listed in `separator/tests/compat/external_urls.txt
 
 ## MCP server
 
-`/mcp/` (`separator/home/mcp.py`, `separator/home/mcp_data.py`, `separator/home/mcp_billing.py`) serves tools to staff AI agents: they read client data, and the billing tools also change it. Agents keep `tools/list` for `TOOLS_TTL_MS` (an hour), and during a deploy srv4 and srv5 run different releases, so an agent may read the list from one release and call the other.
+`/mcp` serves tools to AI agents of clients and staff: `separator/home/mcp.py` (server), `mcp_auth.py` (login), `mcp_tools.py` (what a tool is made of), `mcp_data.py`, `mcp_channels.py`, `mcp_broadcasts.py`, `mcp_billing.py` (tools). The official `mcp` library speaks the protocol. Agents keep `tools/list` for `TTL_MS` (an hour), and during a deploy the nodes run different releases, so an agent may read the list from one release and call the other.
 
-The released contract is in `separator/tests/compat/mcp.json`: protocol version, error codes, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission. The guard fails when:
+The released contract is in `separator/home/compat/mcp.json`: protocol version, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission; a client's agent gets the same tools without the arguments that name the client. The guard fails when:
 
 - a tool, an argument or an allowed value (for example a `get_client` section) is gone;
 - an argument changed type;
 - an existing tool got a new required argument;
-- the protocol version changed or an error code is gone;
+- the protocol version changed;
 - a tool does not declare `readOnlyHint`, or a released read-only tool is no longer marked `readOnlyHint: true`.
 
 Rules:
@@ -159,12 +159,14 @@ Rules:
 - Tools, arguments, section names and allowed values are only added. New arguments of existing tools are optional and keep the old behavior when omitted.
 - Result fields are only added; a field never changes meaning or type. A format change needs a new field or a new tool.
 - A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/home/test_mcp_security.py` lists them.
-- A tool that changes data works only for the client it is called for, goes through the services of the client's own page, needs the Django add/change/delete permission of the model and leaves an entry in the admin history (`LogEntry`).
+- A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. `McpClientModeTests` in `separator/home/test_mcp_security.py` calls every tool with another client's ids.
+- A tool that changes data goes through the services of the client's own page, needs the Django add/change/delete permission of the model from a staff user and leaves an entry in the admin history (`audit()`).
 - Repeating a call after a lost answer must do no harm: the tool sets a state instead of switching it, or finds what the first call did. Where that is impossible, the description says to call it once.
 - Rename or removal:
   1. Release N: the new name next to the old one, which keeps working, marked `# compat: <id>`, plus an item `kind = "mcp"`.
   2. A later release: the item becomes `removing` with `tool = "name"` (or `"name.argument"`), and the old one goes.
-- A new protocol version is served next to the old one (`supportedVersions`); the old one goes the same way, as a deferred removal.
+- Protocol versions come with the `mcp` library; `PROTOCOL_VERSIONS` names those of the server card. An upgrade that drops one is a deferred removal.
+- Agents stay logged in across releases: `resource_url()`, the scope `mcp`, the addresses under `/identity/o/` and `/.well-known/` do not change.
 - Permissions: a tool or section that becomes visible to more staff users is a "Deploy" entry for the owner.
 
 ## .env

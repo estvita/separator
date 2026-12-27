@@ -26,7 +26,9 @@ INSTALLED_APPS = [
     "hijack.contrib.admin",
     "health_check",
     "separator.home",
-] + INSTALLED_APPS
+] + INSTALLED_APPS + [
+    "allauth.idp.oidc",
+]
 
 MIDDLEWARE = MIDDLEWARE + [
     "separator.home.middleware.FlexibleRedirectMiddleware",
@@ -42,6 +44,20 @@ ACCOUNT_FORMS = {
 RECAPTCHA_PUBLIC_KEY = env("RECAPTCHA_PUBLIC_KEY", default="")
 RECAPTCHA_PRIVATE_KEY = env("RECAPTCHA_PRIVATE_KEY", default="")
 HEALTH_CHECK_TOKEN = env("HEALTH_CHECK_TOKEN", default="health_check")
+
+# Login of AI agents to the MCP server (separator/home/mcp_auth.py). Any agent registers itself and gets a token
+# after its user presses "Allow". The only scope is not "openid": no ID tokens, so no signing key is needed.
+IDP_OIDC_ADAPTER = "separator.home.mcp_auth.Adapter"
+IDP_OIDC_SCOPE_CHOICES = ["mcp"]
+IDP_OIDC_DEFAULT_SCOPES = ["mcp"]
+IDP_OIDC_CIMD_ENABLED = True
+IDP_OIDC_DCR_ENABLED = True
+IDP_OIDC_DCR_REQUIRES_INITIAL_ACCESS_TOKEN = False
+# An agent that was not used for this long has to be allowed again.
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 90 * 24 * 3600
+
+# The mcp library writes several INFO lines per request; mcp.py logs every call itself.
+LOGGING["loggers"] = {**LOGGING.get("loggers", {}), "mcp": {"level": "WARNING"}}
 
 TEMPLATES[0]["OPTIONS"]["context_processors"] += [
     "wagtail.contrib.settings.context_processors.settings",

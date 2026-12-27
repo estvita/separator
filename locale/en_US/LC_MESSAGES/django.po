@@ -4177,3 +4177,7 @@ msgstr ""
 #: separator/twenty
 msgid "Calls connected to Twenty"
 msgstr ""
+
+#: separator/templates/users/_actions.html
+msgid "AI agents"
+msgstr ""

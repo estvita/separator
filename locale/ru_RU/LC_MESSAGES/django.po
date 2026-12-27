@@ -4297,3 +4297,7 @@ msgstr "Отключить сообщения"
 #: separator/twenty
 msgid "Calls connected to Twenty"
 msgstr "Звонки подключены к Twenty"
+
+#: separator/templates/users/_actions.html
+msgid "AI agents"
+msgstr "ИИ-агенты"

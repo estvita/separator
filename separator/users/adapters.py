@@ -3,6 +3,7 @@ from __future__ import annotations
 import typing
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.core import context
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 
@@ -31,6 +32,12 @@ class AccountAdapter(DefaultAccountAdapter):
         # After the commit: requests run in a transaction (ATOMIC_REQUESTS), and on signup the worker would look
         # for a user that is not committed yet and skip the confirmation email.
         send_allauth_email_task.delay_on_commit(template_prefix, email, ctx)
+
+    def is_reauthentication_required(self, *, app, **kwargs):
+        """A client of the messenger login has neither a password nor a verified email to confirm the account with:
+        allauth would answer 403 instead of the page (e.g. of turning on MFA)."""
+        required = super().is_reauthentication_required(app=app, **kwargs)
+        return required and bool(self.get_reauthentication_methods(context.request.user))
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):

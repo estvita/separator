@@ -51,6 +51,8 @@ http /api/ext/check_status/  # PBX: number status
 ws /ws/asterx/  # PBX
 
 # Service
+http /.well-known/security.txt  # security researchers and scanners (RFC 9116)
+http /.well-known/change-password  # password managers (W3C "A Well-Known URL for Changing Passwords")
 http /api/auth-token/  # DRF token for external clients
 http-vendor /health/{HEALTH_CHECK_TOKEN}/  # origin health check by the Cloudflare load balancer
 http-vendor /api/v3/  # Wagtail API: content editing through MCP
