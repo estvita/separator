@@ -12,6 +12,16 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.9 — 2026-12-29
+
+### Changes
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.8 — 2026-12-27
 
 ### Changes
