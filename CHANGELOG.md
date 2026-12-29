@@ -12,6 +12,32 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.10 — 2026-12-29
+
+### Changes
+
+- A release gives its version only to the repository it changed: the other one gets no section here, no commit and no tag, so versions here may skip numbers.
+- The MCP server for AI agents is part of the public code (`separator/mcp`, docs/mcp.md): an agent of a user signs in with OAuth at `/mcp` and works with the user's channels, templates, broadcasts and calls; the page "AI agents" of the profile shows and disconnects agents. Another app can add its own tools and `get_client` sections. Own installations: the usual update (README.md) installs its packages and creates the tables of `allauth.idp.oidc`; after it `/mcp`, `/identity/o/` and `/.well-known/` answer without any setting.
+- MCP `get_client`: the CRM of every channel (`crm` in `waba_phones`, `waweb_sessions`, `olx_accounts`, `telegram_bots`), the outcome of the latest request to a Bitrix24 portal (`status` in `bitrix_apps`), the automatic push-ups of OLX adverts, the connection of an AsterX PBX, and the new section `twenty_accounts`.
+- MCP: the new read-only tool `get_bitrix_status` asks a Bitrix24 portal whether our apps have access to it, which open lines it has and whether the connectors of the client's channels work on them.
+- MCP `get_client`: the new section `ai_agents` lists the AI agents connected to the account, as the page "AI agents" of the profile does.
+- MCP: an agent connects and sees the list of tools without a login; the first call of a tool asks the person to sign in. The tools and the refusal carry the marks ChatGPT needs to ask for it.
+- MCP: another app can add public tools, which work without a login.
+- Admin → MCP → MCP settings: the owner turns any MCP tool off or leaves it only to staff, on each site separately and without a deploy.
+- The documentation in `docs/` builds as a Read the Docs site (`.readthedocs.yaml`, `docs/conf.py`, menu in `docs/index.md`); the headings, links and lists of the pages are fixed for it, and CI builds the site.
+
+### Deploy
+
+- After all nodes switch, the owner gives the staff users and bots that need the new `get_client` section `twenty_accounts` the permission `twenty.view_twentyaccount` (production: the group `mcp`).
+- The new MCP tool `get_bitrix_status` works with any client for staff users with the permission `bitrix.view_appinstance`; the owner checks that the group `mcp` has it.
+- After all nodes switch, the owner gives the staff users and bots that need the new `get_client` section `ai_agents` the permission `allauth_idp_oidc.view_token` (production: the group `mcp`). It also opens the list of logins in the admin, without the tokens themselves.
+
+### Owner
+
+- Import `estvita/separator` on readthedocs.org (sign in with GitHub). If the project gets another address than `separator.readthedocs.io`, correct the link in README.md.
+
+### Compatibility
+
 ## 2.7.9 — 2026-12-29
 
 ### Changes

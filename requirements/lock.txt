@@ -687,9 +687,7 @@ django==6.0.11 \
 django-allauth==65.23.3 \
     --hash=sha256:02245147372d94304f7767ecd518df32ecc42241707cd6f2c9d4a8cf1412222b \
     --hash=sha256:f95ba11076a8e45589fee1732e881b27563453b19d1fd58814506f3fb4b76487
-    # via
-    #   -r production.txt
-    #   -r vendor.txt
+    # via -r production.txt
 django-anymail==15.2 \
     --hash=sha256:65b26b1c99e6a09051b71b012ac4dfdd75a33aeb057315944dd9fb872cae57cf \
     --hash=sha256:866ed547e9d3110210e6fad343a2311eead55dbd4d544195fb628d06ae25d737
@@ -945,7 +943,7 @@ jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
     # via
-    #   -r vendor.txt
+    #   -r production.txt
     #   drf-spectacular
     #   mcp
 jsonschema-specifications==2025.9.1 \
@@ -963,7 +961,7 @@ laces==0.1.2 \
 mcp==2.4.1 \
     --hash=sha256:172d0b4eca9ec477363d66482792d4f94fffed40d63983403bf4ed9d179f0681 \
     --hash=sha256:9617ceb4193b1f6600c38749a71a5ec707fbc1201f8ae5bff2d951252eb5030d
-    # via -r vendor.txt
+    # via -r production.txt
 mcp-types==2.4.1 \
     --hash=sha256:330e190ecf6bf41386cf101fd275545f68479887c2c44d622658d749b367295a \
     --hash=sha256:7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a

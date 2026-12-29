@@ -9,8 +9,6 @@
     <a class="btn btn-primary" href="{% url 'account_set_password' %}" role="button">{% trans "Password" %}</a>
   {% endif %}
   <a class="btn btn-primary" href="{% url 'mfa_index' %}" role="button">MFA</a>
-  {% if 'separator.home' in INSTALLED_APPS %}
-    <a class="btn btn-primary" href="{% url 'agents' %}" role="button">{% trans "AI agents" %}</a>
-  {% endif %}
+  <a class="btn btn-primary" href="{% url 'agents' %}" role="button">{% trans "AI agents" %}</a>
 </div>
 

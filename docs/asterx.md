@@ -35,22 +35,26 @@ Main features:
 
 On Bitrix and separator side:
 + In .env separator set ASTERX_SERVER=True
-+ Install additional packages from ![asterx.txt](/requirements/asterx.txt)
++ Install additional packages from [asterx.txt](https://github.com/estvita/separator/blob/main/requirements/asterx.txt)
 + Create a local Bitrix24 application, specify addresses: https://example.com/app-install/ and https://example.com/app-settings/, set permissions crm, user, disk, telephony, im. Click "Save" and save client_id, client_secret
-![asterx_b24](/docs/img/asterx_b24.png)
+
+  ![asterx_b24](img/asterx_b24.png)
 + Create an application in the separator interface with ONAPPUNINSTALL, ONEXTERNALCALLSTART, ONEXTERNALCALLBACKSTART events. Check the "AsterX" box. Page url: /asterx/. Fill in client_id, client_secret with values from the previous step.
 + Click "Go to application" in Bitrix24
 + In the opened interface, click "Add PBX"
-![add_pbx](/docs/img/add_pbx.png)
+
+  ![add_pbx](img/add_pbx.png)
 + Copy the received PBX-ID: XXXXXX
 + Click on the PBX name and go to settings, from the dropdown select the AsterX application on ... your Bitrix portal, Save
 
 On PBX side:
+
 For software PBXs, it’s recommended to install the connector on the server itself; for hardware solutions, use an external server.
 
 + Create an AMI user
 
 AsterX setup:
+
 ```
 git clone https://github.com/estvita/asterx.git
 cd asterx
@@ -83,7 +87,7 @@ In turn, the connector will send the server a list of contexts, from which you n
 
 Important: both incoming and outgoing calls involve two contexts; thus, there must be at least one external and one internal line set in the settings.
 
-![asterx_settings](/docs/img/asterx_settings.png)
+![asterx_settings](img/asterx_settings.png)
 
 To exclude calls from statistics, select "Exclude"
 

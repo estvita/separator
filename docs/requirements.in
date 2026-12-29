@@ -1,0 +1,6 @@
+# Packages of the documentation site; the application does not use them.
+# docs/requirements.txt is generated from this file:
+# cd docs && pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --output-file=requirements.txt requirements.in
+furo
+myst-parser[linkify]
+sphinx

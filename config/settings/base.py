@@ -109,6 +109,7 @@ THIRD_PARTY_APPS = [
     "allauth",
     "allauth.account",
     "allauth.mfa",
+    "allauth.idp.oidc",
     # "allauth.socialaccount",
     "django_celery_beat",
     "rest_framework",
@@ -132,6 +133,7 @@ LOCAL_APPS = [
     "separator.telegram",
     "separator.amo",
     "separator.twenty",
+    "separator.mcp",
 ]
 
 # Asterisk Connector AsterX
@@ -369,6 +371,8 @@ LOGGING = {
         },
     },
     "root": {"level": "INFO", "handlers": ["console"]},
+    # The mcp library writes several INFO lines per request; separator/mcp/server.py logs every call itself.
+    "loggers": {"mcp": {"level": "WARNING"}},
 }
 
 # Celery
@@ -482,6 +486,19 @@ ACCOUNT_FORMS = {"signup": "separator.users.forms.UserSignupForm"}
 # SOCIALACCOUNT_ADAPTER = "separator.users.adapters.SocialAccountAdapter"
 # https://docs.allauth.org/en/latest/socialaccount/configuration.html
 # SOCIALACCOUNT_FORMS = {"signup": "separator.users.forms.UserSocialSignupForm"}
+
+# MCP server
+# ------------------------------------------------------------------------------
+# Login of AI agents to the MCP server (separator/mcp/auth.py). Any agent registers itself and gets a token
+# after its user presses "Allow". The only scope is not "openid": no ID tokens, so no signing key is needed.
+IDP_OIDC_ADAPTER = "separator.mcp.auth.Adapter"
+IDP_OIDC_SCOPE_CHOICES = ["mcp"]
+IDP_OIDC_DEFAULT_SCOPES = ["mcp"]
+IDP_OIDC_CIMD_ENABLED = True
+IDP_OIDC_DCR_ENABLED = True
+IDP_OIDC_DCR_REQUIRES_INITIAL_ACCESS_TOKEN = False
+# An agent that was not used for this long has to be allowed again.
+IDP_OIDC_REFRESH_TOKEN_EXPIRES_IN = 90 * 24 * 3600
 
 # django-rest-framework
 # -------------------------------------------------------------------------------

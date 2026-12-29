@@ -144,9 +144,9 @@ URLs called from outside are listed in `separator/tests/compat/external_urls.txt
 
 ## MCP server
 
-`/mcp` serves tools to AI agents of clients and staff. The code is in `separator/home/mcp/`: `server.py` (server), `auth.py` (login), `tools.py` (what a tool is made of), `data.py`, `channels.py`, `broadcasts.py`, `billing.py` (tools). The official `mcp` library speaks the protocol. Agents keep `tools/list` for `TTL_MS` (an hour), and during a deploy the nodes run different releases, so an agent may read the list from one release and call the other.
+`/mcp` serves tools to AI agents of clients and staff. The code is in `separator/mcp/`: `server.py` (server), `auth.py` (login), `tools.py` (what a tool is made of), `data.py`, `channels.py`, `broadcasts.py` (tools); `separator/home/mcp/` adds the billing tools and sections. The official `mcp` library speaks the protocol. Agents keep `tools/list` for `TTL_MS` (an hour), and during a deploy the nodes run different releases, so an agent may read the list from one release and call the other.
 
-The released contract is in `separator/home/compat/mcp.json`: protocol version, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission; a client's agent gets the same tools without the arguments that name the client. The guard fails when:
+The released contract is in `separator/tests/compat/mcp.json`, with the billing part of `separator/home` in `separator/home/compat/mcp.json`: protocol version, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission; a client's agent gets the same tools without the arguments that name the client. The guard fails when:
 
 - a tool, an argument or an allowed value (for example a `get_client` section) is gone;
 - an argument changed type;
@@ -158,8 +158,10 @@ Rules:
 
 - Tools, arguments, section names and allowed values are only added. New arguments of existing tools are optional and keep the old behavior when omitted.
 - Result fields are only added; a field never changes meaning or type. A format change needs a new field or a new tool.
-- A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/home/tests/test_mcp_security.py` lists them.
-- A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. With the tool's Django permission a staff user's agent works with any client and every call names the client (`Tool.client_key`, `telegram_id`); without it the tool has no such arguments and works with the user's own account (`any_client()`). Our bots fill the client in by code and hide a tool without these arguments. `McpClientModeTests` in `separator/home/tests/test_mcp_security.py` calls every tool with another client's ids.
+- A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/mcp/tests/test_security.py` lists them (those of billing: `separator/home/tests/mcp_world.py`).
+- A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. With the tool's Django permission a staff user's agent works with any client and every call names the client (`Tool.client_key`, `telegram_id`); without it the tool has no such arguments and works with the user's own account (`any_client()`). Our bots fill the client in by code and hide a tool without these arguments. `McpClientModeTests` in `separator/mcp/tests/test_security.py` calls every tool with another client's ids.
+- A public tool (`permission=None`) works without a login: it only reads, takes nothing that names a client and shows only what every visitor of the site sees. Each one needs the owner's approval; `PUBLIC_TOOLS` in the same tests lists them. A tool that needs a login never becomes public, a public one may get more optional arguments.
+- `Settings.data` (`separator/mcp/models.py`) is JSON that both releases read during a deploy: keys are only added, and a missing key means the old behavior.
 - A tool that changes data goes through the services of the client's own page, needs the Django add/change/delete permission of the model from a staff user and leaves an entry in the admin history (`audit()`).
 - Repeating a call after a lost answer must do no harm: the tool sets a state instead of switching it, or finds what the first call did. Where that is impossible, the description says to call it once.
 - Rename or removal:
@@ -231,7 +233,7 @@ The guard checks:
 
 ## CHANGELOG.md
 
-Each repository has its own file with the same format and versions: `CHANGELOG.md` for the public code, `separator/home/CHANGELOG.md` for the private `separator/home` (the site, billing, the staff MCP server, the deploy tools). A task writes to the file of the repository it changes; a task that changes both writes to both, and the public entry holds no details of the private module.
+Each repository has its own file with the same format and one line of versions; a file holds only the versions that changed its repository: `CHANGELOG.md` for the public code, `separator/home/CHANGELOG.md` for the private `separator/home` (the site, billing with its MCP tools, the deploy tools). A task writes to the file of the repository it changes; a task that changes both writes to both, and the public entry holds no details of the private module.
 
 Every task updates the `## Unreleased` section:
 
@@ -270,23 +272,25 @@ The guards need no database. Never silence a red guard by editing the snapshots 
 
 ## Release preparation
 
-Only on the owner's command. `/release [version]` (`separator/home/.claude/skills/release/SKILL.md`) is that command for every step below; after step 7 it deploys the tag by `separator/home/docs/deploy.md`. `separator/home/deploy/release.py` implements the steps in both repositories (`prepare <version>`: 1–6, `publish <version> <subject>`: 7): change both together.
+Only on the owner's command. `/release [version]` (`separator/home/.claude/skills/release/SKILL.md`) is that command for every step below; after step 7 it deploys the tag by `separator/home/docs/deploy.md`. `separator/home/deploy/release.py` implements the steps (`prepare <version>`: 1–6, `publish <version> <subject>`: 7): change both together.
 
-1. In `CHANGELOG.md` and `separator/home/CHANGELOG.md` rename `## Unreleased` to `## <version> — <date>` and add a new empty `## Unreleased` with the four subsections above it. Both files get the version, also the one without entries; a release needs entries in at least one.
-2. In `docs/compat-pending.toml`:
+Only a repository changed since its own last release tag (later commits or uncommitted paths) gets the version: the section in `CHANGELOG.md`, the commit and the tag. The other one gets nothing and takes part in the release with its last release.
+
+1. In `docs/compat-pending.toml` and `separator/home/compat-pending.toml`:
    - delete the `removing` items shipped in this release;
    - set `since` of the `since = "unreleased"` items to the release version.
-3. Remove released migrations from `REVIEWED_MIGRATIONS` in `separator/tests/test_compat.py`.
-4. In `separator/tests/compat/external_urls.txt` delete the URLs removed in the release and add new ones.
-5. Rewrite the snapshots from the clean tree of the release commit:
+2. Remove released migrations from `REVIEWED_MIGRATIONS` in `separator/tests/test_compat.py`.
+3. In `separator/tests/compat/external_urls.txt` delete the URLs removed in the release and add new ones.
+4. Rewrite the snapshots from the clean tree of the release commit:
 
    ```bash
    python -m separator.tests.test_compat
    ```
 
-   The command rewrites `migrations.sha256`, `celery_tasks.txt`, `required_env.txt` and, with `DJANGO_SETTINGS_MODULE=config.settings.vendor`, `mcp.json`. The lines of `separator/home` and `mcp.json` go to `separator/home/compat/`, the rest to `separator/tests/compat/`. `mcp.json` comes from the imported code, so run the command in a checkout of the release commit.
+   The command rewrites `migrations.sha256`, `celery_tasks.txt`, `required_env.txt` and `mcp.json`. The lines of `separator/home` go to `separator/home/compat/`, the rest to `separator/tests/compat/`; the whole `mcp.json` goes to `separator/home/compat/` with `DJANGO_SETTINGS_MODULE=config.settings.vendor`, the public one never holds the billing part. `mcp.json` comes from the imported code, so run the command in a checkout of the release commit.
+5. In `CHANGELOG.md` of each changed repository rename `## Unreleased` to `## <version> — <date>` and add a new empty `## Unreleased` with the four subsections above it. A release needs entries in at least one of the two files.
 6. Guards and the full test suite are green locally.
 7. On the owner's command:
-   1. commit and `git push origin main` in this repository, then in `separator/home`: its CI tests its commit with the public `main`;
-   2. CI for the commit is green in both (`gh run list --commit <sha>`), that of `separator/home` in a run started after the public push; the findings of its `audit` job (`pip-audit`) are shown to the owner;
-   3. an annotated tag `<version>` (SemVer, no `v`) on that commit and `git push origin <version>`; the same tag in both repositories, only after CI of both is green.
+   1. commit and `git push origin main` in the changed repositories, this one first, then `separator/home`: its CI tests its commit with the public `main`;
+   2. CI for the commit is green in both (`gh run list --commit <sha>`), that of `separator/home` in a run started after the public push, also when only the public code changed (`gh workflow run ci.yml --ref main` starts it without a push); the findings of its `audit` job (`pip-audit`) are shown to the owner;
+   3. an annotated tag `<version>` (SemVer, no `v`) on that commit and `git push origin <version>`, in the changed repositories, only after CI of both is green.

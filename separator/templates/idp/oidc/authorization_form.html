@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Access for an AI agent" %}{% endblock title %}
+{% block content %}
+<div class="container">
+  <h3>{% blocktranslate with agent=client.name|default:client.id %}Allow {{ agent }} to work with your account?{% endblocktranslate %}</h3>
+  {% if 'separator.home' in INSTALLED_APPS %}
+    <p>{% translate "The agent will see your channels, message templates, broadcasts, calls and invoices, and will change invoices and broadcasts at your request." %}</p>
+  {% else %}
+    <p>{% translate "The agent will see your channels, message templates, broadcasts and calls, and will change templates and broadcasts at your request." %}</p>
+  {% endif %}
+  {% if request.user.is_staff %}
+    <p><strong>{% translate "You are a staff member: the agent will get the data of all clients within your permissions." %}</strong></p>
+  {% endif %}
+  <ul>
+    <li>{% translate "Account:" %} <strong>{{ request.user }}</strong>, {{ request.get_host }}</li>
+    <li>
+      {% translate "Access goes to:" %}
+      <strong>{% if redirect_host %}{{ redirect_host }}{% else %}{% translate "a program on your device" %}{% endif %}</strong>
+    </li>
+    {% if client.data.cimd %}<li>{% translate "Agent address:" %} {{ client.id }}</li>{% endif %}
+  </ul>
+  <p>{% translate "Allow it only if you started connecting this agent yourself just now." %}</p>
+  <form method="post" action="{% url 'idp:oidc:authorization' %}">
+    {% csrf_token %}
+    {{ form.request }}
+    {{ form.scopes.as_hidden }}
+    <button class="btn btn-primary" type="submit" name="action" value="grant">{% translate "Allow" %}</button>
+    <button class="btn btn-outline-secondary" type="submit" name="action" value="cancel">{% translate "Cancel" %}</button>
+  </form>
+</div>
+{% endblock content %}

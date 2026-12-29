@@ -2,7 +2,7 @@ argon2-cffi
 celery
 crispy-bootstrap5
 Django
-django-allauth
+django-allauth[idp-oidc]
 django-anymail
 django-celery-beat
 django-cors-headers
@@ -15,6 +15,8 @@ djangorestframework
 drf-spectacular
 fido2
 gunicorn
+jsonschema
+mcp
 phonenumberslite
 python-magic
 qrcode

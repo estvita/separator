@@ -1,8 +1,5 @@
 -r production.txt
 
-django-allauth[idp-oidc]
-mcp
-jsonschema
 wagtail
 wagtailcodeblock
 django-hijack

@@ -4301,3 +4301,104 @@ msgstr "Звонки подключены к Twenty"
 #: separator/templates/users/_actions.html
 msgid "AI agents"
 msgstr "ИИ-агенты"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Access for an AI agent"
+msgstr "Доступ для ИИ-агента"
+
+#: separator/templates/idp/oidc/authorization_form.html
+#, python-format
+msgid "Allow %(agent)s to work with your account?"
+msgstr "Разрешить %(agent)s работать с вашим аккаунтом?"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "The agent will see your channels, message templates, broadcasts, calls and invoices, and will change invoices and broadcasts at your request."
+msgstr "Агент увидит ваши каналы, шаблоны сообщений, рассылки, звонки и счета, а по вашей просьбе будет менять счета и рассылки."
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "The agent will see your channels, message templates, broadcasts and calls, and will change templates and broadcasts at your request."
+msgstr "Агент увидит ваши каналы, шаблоны сообщений, рассылки и звонки, а по вашей просьбе будет менять шаблоны и рассылки."
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "You are a staff member: the agent will get the data of all clients within your permissions."
+msgstr "Вы сотрудник: агент получит данные всех клиентов в пределах ваших прав."
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Account:"
+msgstr "Аккаунт:"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Access goes to:"
+msgstr "Доступ получит:"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "a program on your device"
+msgstr "программа на вашем устройстве"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Agent address:"
+msgstr "Адрес агента:"
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Allow it only if you started connecting this agent yourself just now."
+msgstr "Разрешайте, только если вы сами сейчас подключаете этого агента."
+
+#: separator/templates/mcp/agents.html
+msgid "Any AI agent with MCP support can work with your account. Give it this address, open the link it shows, sign in and press “Allow”:"
+msgstr "С вашим аккаунтом может работать любой ИИ-агент с поддержкой MCP. Укажите ему этот адрес, откройте ссылку, которую он покажет, войдите и нажмите «Разрешить»:"
+
+#: separator/templates/mcp/agents.html
+msgid "Connected agent"
+msgstr "Подключённый агент"
+
+#: separator/templates/mcp/agents.html
+msgid "Last login"
+msgstr "Последний вход"
+
+#: separator/templates/mcp/agents.html
+msgid "No agents are connected yet."
+msgstr "Подключённых агентов пока нет."
+
+#: separator/templates/idp/oidc/authorization_form.html
+msgid "Cancel"
+msgstr "Отмена"
+
+#: separator/mcp/models.py
+msgid "On"
+msgstr "Включён"
+
+#: separator/mcp/models.py
+msgid "Staff only"
+msgstr "Только сотрудники"
+
+#: separator/mcp/models.py
+msgid "Off"
+msgstr "Выключен"
+
+#: separator/mcp/models.py
+msgid "Site"
+msgstr "Сайт"
+
+#: separator/mcp/models.py
+msgid "MCP settings"
+msgstr "Настройки MCP"
+
+#: separator/mcp/admin.py
+msgid "At the end of each line is the permission with which a staff user's agent works with any client. Without it the tool works only with the user's own account."
+msgstr "В конце каждой строки указано право, с которым агент сотрудника работает с любым клиентом. Без него инструмент работает только с собственным аккаунтом пользователя."
+
+#: separator/mcp/admin.py
+msgid "Tools without a login"
+msgstr "Инструменты без входа"
+
+#: separator/mcp/admin.py
+msgid "Everybody can use them. A tool that needs a login cannot be opened to everybody here."
+msgstr "Доступны всем. Открыть здесь для всех инструмент, которому нужен вход, нельзя."
+
+#: separator/mcp/admin.py
+msgid "Tools that change data"
+msgstr "Инструменты, которые меняют данные"
+
+#: separator/mcp/admin.py
+msgid "Tools that only read"
+msgstr "Инструменты, которые только читают"

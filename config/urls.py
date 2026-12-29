@@ -11,6 +11,7 @@ from drf_spectacular.views import SpectacularSwaggerView
 from rest_framework.authtoken.views import obtain_auth_token
 
 from separator.knot import media as knot_media
+from separator.mcp import auth as mcp_auth
 from separator.bitrix.api.views import SmsViewSet, BizprocViewSet
 from separator.olx.api.views import OlxAuthorizationAPIView
 from separator.security_txt import security_txt
@@ -39,6 +40,7 @@ urlpatterns = [
 # so the external ones among them keep working as listed in separator/tests/compat/external_urls.txt.
 i18n_app_patterns = [
     path("users/", include("separator.users.urls", namespace="users")),
+    path("users/agents/", mcp_auth.agents, name="agents"),
     path("accounts/messenger/", include("separator.users.messenger_urls")),
     path("accounts/telegram/", include("separator.telegram.login_urls")),
     path("accounts/", include("allauth.urls")),
@@ -113,6 +115,8 @@ urlpatterns += [
     ),
     # Webhooks of channels and Bitrix24 events: api/bitrix/, api/waba/, api/waweb/, api/telegram/, api/asterx/, api/ext/
     path("api/", include("config.api_router")),
+    # MCP server for AI agents and their login: mcp, identity/o/, .well-known/
+    path("", include("separator.mcp.urls")),
 ]
 
 if "separator.home" in settings.INSTALLED_APPS:

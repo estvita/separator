@@ -2,6 +2,8 @@
 
 Self-hosted hub that connects messaging channels to CRMs. One installation serves any number of users and their accounts: every channel (a WhatsApp number, a Telegram bot, an OLX account…) is linked to at most one CRM, and messages, files and calls flow both ways.
 
+Documentation: [separator.readthedocs.io](https://separator.readthedocs.io/).
+
 **Channels**
 
 - WhatsApp Cloud API (WABA): messages, templates, broadcasts, calls with a browser softphone — [docs](docs/waba.md)
@@ -16,6 +18,10 @@ Self-hosted hub that connects messaging channels to CRMs. One installation serve
 - Bitrix24: open lines, telephony, local and marketplace apps with OAuth 2.0 — [docs](docs/bitrix.md)
 - amoCRM / Kommo
 - Twenty
+
+**AI agents**
+
+- MCP server at `/mcp`: any agent with MCP support works with its user's channels, templates, broadcasts and calls — [docs](docs/mcp.md)
 
 Channels and CRMs never call each other directly: they meet in `separator/knot` (the channel ↔ CRM link and the paid period), so a new channel works with every CRM and the other way round.
 

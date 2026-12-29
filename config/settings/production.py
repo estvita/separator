@@ -169,6 +169,7 @@ LOGGING = {
     },
     "root": {"level": "INFO", "handlers": ["console"]},
     "loggers": {
+        **LOGGING["loggers"],
         "django.request": {
             "handlers": ["mail_admins"],
             "level": "ERROR",

@@ -1,5 +1,5 @@
 """Template broadcasts: the monthly limit, the start and the cancellation, the same for the broadcast page of the site
-and for AI agents (separator.home)."""
+and for AI agents (separator.mcp)."""
 
 import json
 from datetime import timedelta

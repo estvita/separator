@@ -1,4 +1,4 @@
-## Connecting WhatsApp (WABA)
+# Connecting WhatsApp (WABA)
 
 Works with Login Flow Logic https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
 
@@ -26,7 +26,8 @@ Works with Login Flow Logic https://developers.facebook.com/docs/facebook-login/
     + Security is ensured via `X-Hub-Signature-256` using your App Secret.
   + **Verify token** – the verify token from the previous step and click "Verify and save" button
   + **Webhook fields** – check "message_template_components_update", "message_template_status_update", "messages", "account_update"
-![alt text](img/verify.png)
+
+  ![alt text](img/verify.png)
 
 + In the separator admin panel → **waba → waba**, add waba object:
   + **App** - select App
@@ -40,8 +41,7 @@ Works with Login Flow Logic https://developers.facebook.com/docs/facebook-login/
 + Select the **App instance** (Bitrix portal) to which the WABA number will be linked  
 + Check the **Sms service** checkbox if you want to register this number as an [SMS provider](messageservice.md)  
 + **File proxy** – if enabled, inbound media files are proxied to Bitrix by URL instead of being saved as temporary files in Separator. If disabled, Separator downloads media and stores a temporary file.
-+ If everything is set up correctly, the connector in the Contact Center will turn green, and the line `separator_your_number` will be attached.  
-![ok](img/waba_ok.png)
++ If everything is set up correctly, the connector in the Contact Center will turn green, and the line `separator_your_number` will be attached.
 
 ## Partner applications
 
@@ -62,9 +62,11 @@ Partner onboarding always uses the manual redirect flow, regardless of the App *
   You can also send the first daily template message via [SMS](messageservice.md).
 
 ### Templates with variable
+
 Now support only number variable type
 
-if you added a template with variables
+if you added a template with variables:
+
 ```
 Hi {{1}},
 
@@ -72,26 +74,33 @@ Your new account has been created successfully.
 
 Please verify {{2}} to complete your profile.
 ```
+
 To send this template from SMS or Open Lines to Bitrkis24, you can use the following structure:
 
+```
 template-hello_world+en_US+value1|value2
+```
 
 where "value1" and "value2" are the text of your variables.
 
 That is, to transfer the first variable, add + to the code and the text of the first variable. Separate the value of each subsequent variable with a pipe |.
 
 ### Templates with media
+
 Now support document, image and video
 
+```
 template-hello_world+file_link:https://file_link.url
-
 template-hello_world+en_US+file_link:https://file_link.url|value1|value2
+```
 
 ### Templates with dynamic URL in button
 
 https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/components#properties-4
 
+```
 template-hello_world+button_param:test-value
+```
 
 ### Interactive messages
 
@@ -119,7 +128,7 @@ interactive+INTERACTIVE_ID+name:value|name2:value2
 
 Use this shortcode from Bitrix Open Lines or SMS-like message input to send the configured interactive payload.
 
-# WhatsApp Cloud API SIP Trunk Activation (receiving calls on a telephony server, e.g. Asterisk)
+## WhatsApp Cloud API SIP Trunk Activation (receiving calls on a telephony server, e.g. Asterisk)
 
 https://developers.facebook.com/docs/whatsapp/cloud-api/calling  
 

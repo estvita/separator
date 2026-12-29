@@ -35,23 +35,26 @@
 
 На стороне Битрикс и separator:
 + в .env separator ASTERX_SERVER=True
-+ Установить дополнительные пакеты из ![asterx.txt](/requirements/asterx.txt)
++ Установить дополнительные пакеты из [asterx.txt](https://github.com/estvita/separator/blob/main/requirements/asterx.txt)
 + Создать локальное приложение Битрикс24, указать адреса https://example.com/app-install/ и https://example.com/app-settings/, задать права crm, user, disk. telephony, im. Нажать "Сохранить", сохранить client_id, client_secret
 
-![asterx_b24](/docs/img/asterx_b24.png)
+  ![asterx_b24](img/asterx_b24.png)
 + Создать приложение в интерфейсе separator с событиями ONAPPUNINSTALL, ONEXTERNALCALLSTART, ONEXTERNALCALLBACKSTART. Отместить чекбокс "AsterX", Page url: /asterx/. Заполнить поля client_id, client_secret значениями из предыдущего пункта.
 + Нажать "Перейти к приложению" в Битрикс24
 + В открывшемся интерфейсе нажать кнопку "Добавить АТС"
-![add_pbx](/docs/img/add_pbx.png)
+
+  ![add_pbx](img/add_pbx.png)
 + Скопировать полученый PBX-ID: XXXXXX
 + Кликнуть по названию АТС и перейти в настройки, из выпадающего списка выбрать приложение AsterX на ... ваш портал битрикс, Сохранить
 
-На стороне АТС 
+На стороне АТС:
 
 Для программных АТС установку коннектора рекомендуется производить на самом сервере, для аппаратных платформ нужно использовать внешний сервер.
+
 + Создать AMI пользователя
 
-Установка AsterX
+Установка AsterX:
+
 ```
 git clone https://github.com/estvita/asterx.git
 cd asterx
@@ -76,7 +79,8 @@ username = AMI-username
 secret = AMI-secret
 ```
 
-Запустить в тестовом режиме 
+Запустить в тестовом режиме:
+
 ```
 python main.py
 ```
@@ -88,7 +92,7 @@ python main.py
 
 Важно помнить, что во входящем или исходящем звонке участвует два контекста, соотвественно, в настройках должно быть как минимум по одному для внешней и внутренней линии. 
 
-![asterx_settings](/docs/img/asterx_settings.png)
+![asterx_settings](img/asterx_settings.png)
 
 Для исключения звонков из статистики нужно выбрать "Исключить" 
 
@@ -96,7 +100,7 @@ python main.py
 
 После любых ихменений с настройками пользователей в списке АТС в иитерфейсе приложения необходмио нажать "Обновить" -  будет пересоздана локльаная база пользователей в коннекторе 
 
-Для запуска в проде использовать [daphne](/docs/example/separator_asgi.service)
+Для запуска в проде использовать [daphne](https://github.com/estvita/separator/blob/main/docs/example/separator_asgi.service)
 
 ## Nginx
 

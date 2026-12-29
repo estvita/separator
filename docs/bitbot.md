@@ -1,3 +1,5 @@
+# BitBot
+
 [русский](bitbot.ru.md)
 
 **BitBot is a connector between Bitrix24 and popular chatbot platforms (Dify and Typebot).**
@@ -6,10 +8,10 @@ BitBot allows you to use bots built in Dify (Chatflow / Workflow) and Typebot in
 
 ---
 
-#### 1. Bitrix24 and Separator app setup
+## 1. Bitrix24 and Separator app setup
 
 1. Create a new application in Bitrix24 and register it in Separator.  
-   See `/docs/bitrix.md` for details.
+   See [Connecting the Bitrix24 Portal](bitrix.md) for details.
 
 2. Set at least the following scope:  
    `imbot`  
@@ -28,7 +30,7 @@ BitBot allows you to use bots built in Dify (Chatflow / Workflow) and Typebot in
 
 ---
 
-#### 2. Providers (Dify / Typebot)
+## 2. Providers (Dify / Typebot)
 
 In the Separator admin panel, create a Provider.
 
@@ -51,7 +53,7 @@ For each provider specify:
 
 ---
 
-#### 3. Input variables passed to the bot
+## 3. Input variables passed to the bot
 
 The following variables from Bitrix24 events are passed to Dify / Typebot.  
 Create corresponding input variables in your bot with the **same names**:
@@ -113,7 +115,7 @@ Notes:
 
 ---
 
-#### 4. Dify integration
+## 4. Dify integration
 
 1. In the admin panel create a provider of type `dify_chatflow` or `dify_workflow`.  
    Set the base URL of your Dify instance, for example:  
@@ -143,7 +145,7 @@ Behaviour:
 
 ---
 
-#### 5. Typebot integration
+## 5. Typebot integration
 
 1. In the admin panel create a `typebot` provider and set the base URL:  
    `https://typebot.io`  
@@ -168,7 +170,7 @@ Behaviour:
 
 ---
 
-#### 6. Connecting the bot to a Bitrix24 Open Channel
+## 6. Connecting the bot to a Bitrix24 Open Channel
 
 1. Open the Open Channel settings in Bitrix24.
 2. Attach your BitBot‑based chatbot to the desired Open Channel.  

@@ -1,19 +1,21 @@
-## Подключение портала Битрикс24
+# Подключение портала Битрикс24
 
 Видеоинструкция (сделана по предыдущей версии) - https://youtu.be/ti99AeGAr4k
 
-#### Подготовка приложения на сервере separator
+## Подготовка приложения на сервере separator
 
 + В разделе Sites переименуйте example.com в домен по которому будет доступен separator
 + В разделе Bitrix > Connectors добавьте коннектор с SVG иконкой
 + Bitrix > Apps - добавить приложение. Заполнить имя (waba, waweb, olx) и выбрать домен, выберите необходимые коннекторы
 + Для приложений с коннекторами добавить в поле events события по одному в строку
-```
- ONAPPUNINSTALL
- ONIMCONNECTORMESSAGEADD
- ONIMCONNECTORLINEDELETE
- ONIMCONNECTORSTATUSDELETE
- ```
+
+  ```
+  ONAPPUNINSTALL
+  ONIMCONNECTORMESSAGEADD
+  ONIMCONNECTORLINEDELETE
+  ONIMCONNECTORSTATUSDELETE
+  ```
+
 + Заполните поле "Page url" ссылкой на страницу с настройками приложения. Например (/waweb/, /waba/, /olx/accounts/), эта страница будет открываться в Битрикс24 при использовании установки с вебинтерфейсом.
 
 Так как приложение с вебинтерфейсом в Битрикс24 работает через Iframe, то для корректной работы в .env нужно добавить параметры (если без вебинтрефейса, то не нужно)
@@ -27,13 +29,15 @@ SESSION_COOKIE_NAME=__Secure-sessionid
 CSRF_COOKIE_NAME=__Secure-csrftoken
 ```
 
-#### Подготовка приложения в Битрикс24
+## Подготовка приложения в Битрикс24
+
 + В Битрикс24 создайте локальное приложение (Приложения – Разработчикам – Другое – Локальное приложение) в Битрикс24 и заполните соответствующие поля (Путь вашего обработчика и Путь для первоначальной установки) 
 + Необходимые права (Настройка прав): crm, imopenlines, contact_center, user, messageservice, im, imconnector, disk
 
 ![b24 local app](img/b24_local_app.png)
 
-### Устновка приложения с веб-интерфейсом 
+## Устновка приложения с веб-интерфейсом
+
 После устаноки этого типа в меню слева отобразатся ваше приложение, а по клику будет открываться страница, заданная в "Page url"
 
 Если в настройках приложения на сервере separator установить чекбокс "autologin", а локальному приложению в Битрикс24 будет выдано право user, то при открытии приложения на сервере separator будет автоматически создаваться и/или авторизовываться пользователь
@@ -46,8 +50,7 @@ CSRF_COOKIE_NAME=__Secure-csrftoken
 + Нажмите "Установить", после чего полученные client_id и client_secret вставить в соответствующие поля приложения на сервере separator
 + После в локлаьном приложении в Битрикс24 нажмите кнопку "Перейти к приложению", если всё пройдет нормально, то вы увидете страницу, заданную в поле "Page url"
 
-### Устновка приложения без веб-интерфейса
-
+## Устновка приложения без веб-интерфейса
 
 В настройках локального приложения в Битрикс24 дополнительно к правам:
 
@@ -60,31 +63,36 @@ CSRF_COOKIE_NAME=__Secure-csrftoken
 
 ![alt text](img/olx-connector.png)
 
-### Плейсменты
+## Плейсменты
+
 https://apidocs.bitrix24.com/api-reference/widgets/index.html
 
 Требуемый Scope: placement
 
 Интеграция для отправки шаблонных сообщений в WhatsApp Cloud уже реализована.
 
-#### Настройка обработчика виджета
+### Настройка обработчика виджета
+
 + Перейдите в /bitrix/plasement/ в админ-панели Separator
 + Добавьте новый плейсмент:
-	+ App: выберите приложение Bitrix24 для WhatsApp Cloud
-	+ Name: WABA Template Sender
-	+ Placement:
-		```
-		CRM_LEAD_DETAIL_ACTIVITY
-		CRM_CONTACT_DETAIL_ACTIVITY
-		CRM_COMPANY_DETAIL_ACTIVITY
-		```
-		При необходимости добавьте и другие коды плейсментов.
-	+ Handler URL: /placement/?service=waba&type=send_template
-	+ UseBuiltInInterface: true
+  + App: выберите приложение Bitrix24 для WhatsApp Cloud
+  + Name: WABA Template Sender
+  + Placement:
+
+    ```
+    CRM_LEAD_DETAIL_ACTIVITY
+    CRM_CONTACT_DETAIL_ACTIVITY
+    CRM_COMPANY_DETAIL_ACTIVITY
+    ```
+
+    При необходимости добавьте и другие коды плейсментов.
+  + Handler URL: /placement/?service=waba&type=send_template
+  + UseBuiltInInterface: true
 
 После установки приложения Bitrix24 на портале откройте, например, таймлайн лида и выберите в меню "WABA Template Sender".
 
-#### Добавление нового виджета в код (кратко)
+### Добавление нового виджета в код (кратко)
+
 + Добавьте обработчик в separator/bitrix/placements.py (новый метод или новая ветка `type` в `handle()`).
 + Убедитесь, что separator/bitrix/views.py маршрутизирует запрос в `process_placement`.
 + Добавьте плейсмент в админке (`/bitrix/plasement/`), чтобы `register_placements()` выполнил привязку при установке/переустановке.

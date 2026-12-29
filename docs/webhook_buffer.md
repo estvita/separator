@@ -43,7 +43,7 @@ buffered.
 
 All variables have defaults and can be overridden through environment variables.
 
-```env
+```ini
 WEBHOOK_BUFFER_REDIS_URL=redis://127.0.0.1:6381/0
 WEBHOOK_BUFFER_REDIS_CONNECT_TIMEOUT=5
 WEBHOOK_BUFFER_REDIS_SOCKET_TIMEOUT=10
@@ -156,7 +156,7 @@ server {
 
 Use a local Redis instance with persistence enabled. Recommended minimum:
 
-```conf
+```text
 appendonly yes
 appendfsync everysec
 ```
@@ -167,7 +167,7 @@ Without Redis persistence, queued webhooks can be lost during a server restart.
 
 Example `/etc/redis/buffer.conf`:
 
-```conf
+```text
 port 6381
 bind 127.0.0.1
 protected-mode yes
@@ -225,7 +225,7 @@ redis-cli -p 6381 ping
 
 Use this Redis instance for the buffer:
 
-```env
+```ini
 WEBHOOK_BUFFER_REDIS_URL=redis://127.0.0.1:6381/0
 ```
 

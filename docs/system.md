@@ -1,6 +1,6 @@
-Коды для сообщений в вебинтерфейсе
+# Коды для сообщений в вебинтерфейсе
 
-/admin/users/message/
+`/admin/users/message/`
 
 ```
 asterx_info

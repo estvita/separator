@@ -125,6 +125,21 @@ jobs:
       - name: webhook-buffer tests
         run: '"$RUNNER_TEMP/buffer/bin/python" -m unittest discover -s separator/webhook_buffer/tests -t . -v'
 
+  docs:
+    # The documentation site as Read the Docs builds it (.readthedocs.yaml): any warning fails the build.
+    if: ${{ !inputs.home }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13.7"
+      - run: python -m pip install --disable-pip-version-check -r docs/requirements.txt
+      - run: python -m sphinx -W --keep-going -b html docs "$RUNNER_TEMP/docs"
+
   audit:
     # Visible but not blocking: the owner decides on findings (docs/compatibility.md, "Dependencies").
     if: ${{ !inputs.home }}

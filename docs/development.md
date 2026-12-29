@@ -36,7 +36,7 @@ Check tests of webhook handling against the documentation of the service that se
 
 ## MCP server for AI agents
 
-`/mcp` serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/home/mcp/data.py`, channels and templates in `separator/home/mcp/channels.py`, broadcasts in `separator/home/mcp/broadcasts.py`, billing in `separator/home/mcp/billing.py`, what a tool is made of in `separator/home/mcp/tools.py` (the private `separator/home`; skip this section without it).
+`/mcp` ([mcp.md](mcp.md)) serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/mcp/data.py`, channels and templates in `separator/mcp/channels.py`, broadcasts in `separator/mcp/broadcasts.py`, what a tool is made of in `separator/mcp/tools.py`. The private `separator/home/mcp/` adds billing (tools in `billing.py`, sections in `sections.py`) and the public tools of the site: prices, search, pages (`site.py`). `separator/mcp` never imports `separator.home`: another app adds its tools and sections in `AppConfig.ready()`.
 
 - Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `get_client` section.
 - If it is not, propose MCP changes in the same reply as the main plan, without waiting to be asked:
@@ -57,13 +57,21 @@ Check tests of webhook handling against the documentation of the service that se
 - Capacity, load measurements and load tests, scaling of gunicorn or Celery: `separator/home/docs/capacity.md`.
 - Public files (everything outside `separator/home`) hold no server addresses, server users or paths on the servers; those go to `separator/home/docs/`.
 
+## Documentation site
+
+Read the Docs builds `docs/*.md` with Sphinx and MyST (`.readthedocs.yaml`, `docs/conf.py`); a warning fails the build.
+
+- A new page goes into the menu in `docs/index.md`; a page that is not for the site goes into `exclude_patterns` of `docs/conf.py`.
+- A page has one `#` heading and skips no heading level. Links to pages and images are relative (`img/x.png`); links to files outside the site are full GitHub URLs.
+- After changing a page: `pip install -r docs/requirements.txt` in a separate venv, then `python -m sphinx -W --keep-going -b html docs <a folder outside the repository>`.
+
 ## Before finishing a task
 
 Run the checks in [compatibility.md](compatibility.md), "Before finishing a task". After the owner orders a push, the work is done when CI (`.github/workflows/ci.yml`) is green for its commit: `gh run list --commit <sha>`.
 
 ## Repository
 
-- `origin` is the public `estvita/separator`. `separator/home` is a clone of the private `estvita/separator-private`, ignored here: the gulin.kz site, billing and the staff MCP server, plus the deploy tools (`deploy/`), the production runbook (`docs/`) and the `/deploy` and `/release` skills. The code here works without it: every use of `separator.home` sits under `"separator.home" in settings.INSTALLED_APPS`.
+- `origin` is the public `estvita/separator`. `separator/home` is a clone of the private `estvita/separator-private`, ignored here: the gulin.kz site and billing with its MCP tools, plus the deploy tools (`deploy/`), the production runbook (`docs/`) and the `/deploy` and `/release` skills. The code here works without it: every use of `separator.home` sits under `"separator.home" in settings.INSTALLED_APPS`.
 - Never copy files of `separator/home` into this repository. Commit them with `git -C separator/home`; a task that touches both is a commit in each, on one command of the owner.
-- A release is one version tag in both repositories; `/release` commits, pushes and tags both.
-- CI runs on every push to `main` (a release tag is a commit on `main`, so it is not checked again): migrations check, guards, the full test suite on the production lock without `separator/home`, webhook-buffer built from its own lock and tested there, and `pip-audit` (not blocking). It has no secrets and never deploys. `separator/home` calls the same workflow with `home: true` on its pushes to `main`: the suite then runs with `config.settings.vendor` on the public `main`. A release is tagged only after CI of both is green.
+- Both repositories share one line of versions. `/release` commits, pushes and tags only a repository changed since its own last release; the other one takes part in the release with its last tag.
+- CI runs on every push to `main` (a release tag is a commit on `main`, so it is not checked again): migrations check, guards, the full test suite on the production lock without `separator/home`, webhook-buffer built from its own lock and tested there, the documentation site, and `pip-audit` (not blocking). It has no secrets and never deploys. `separator/home` calls the same workflow with `home: true` on its pushes to `main`: the suite then runs with `config.settings.vendor` on the public `main`. A release is tagged only after CI of both is green.

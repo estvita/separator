@@ -437,7 +437,7 @@ class _AllPermissions:
         return True
 
 
-def mcp_enabled():
+def home_enabled():
     return "separator.home" in settings.INSTALLED_APPS
 
 
@@ -449,13 +449,20 @@ def _mcp_argument(schema):
     return argument
 
 
-def mcp_contract():
-    """Protocol version and tool input schemas the MCP server offers to agents of staff."""
-    from separator.home.mcp import server
+def _home_permission(permission):
+    return permission.startswith("home.")
+
+
+def mcp_contract(home=True):
+    """Protocol version and tool input schemas the MCP server offers to agents of staff; home=False: without the tools
+    and get_client sections of separator.home."""
+    from separator.mcp import data, server
 
     user = _AllPermissions()
     tools = {}
     for name, tool in server.TOOLS.items():
+        if not home and tool.run.__module__.startswith("separator.home."):
+            continue
         declared = server.declaration(name, tool, user)
         schema = declared.input_schema
         tools[name] = {
@@ -463,11 +470,17 @@ def mcp_contract():
             "required": sorted(schema["required"]),
             "arguments": {arg: _mcp_argument(spec) for arg, spec in sorted(schema["properties"].items())},
         }
+    if not home:
+        permissions = {section.name: section.permission for section in data.SECTIONS}
+        permissions |= {name: permission for name, (permission, _) in data.BUILT_SECTIONS.items()}
+        sections = tools["get_client"]["arguments"]["sections"]
+        sections["enum"] = [name for name in sections["enum"] if not _home_permission(permissions[name])]
     return {"protocol": server.PROTOCOL_VERSIONS[0], "tools": tools}
 
 
-def released_mcp():
-    return json.loads((HOME_DATA / "mcp.json").read_text(encoding="utf-8"))
+def released_mcp(home):
+    """The whole contract is in separator/home, the public file holds it without the private part."""
+    return json.loads(((HOME_DATA if home else DATA) / "mcp.json").read_text(encoding="utf-8"))
 
 
 def mcp_problems(released, current, gone=frozenset()):
@@ -571,8 +584,9 @@ def write_snapshots(root=REPO):
     _write_snapshot("migrations.sha256", [f"{_sha256(path)}  {rel}\n" for rel, path in migration_files(root)])
     _write_snapshot("celery_tasks.txt", [f"{name}\n" for name in sorted(celery_task_names(root))], header)
     _write_snapshot("required_env.txt", [f"{key}\n" for key in sorted(required_env(root))], header)
-    if mcp_enabled():
-        # Imported code, not `root`: run the command in a checkout of the release commit.
+    # Imported code, not `root`: run the command in a checkout of the release commit.
+    (DATA / "mcp.json").write_text(json.dumps(mcp_contract(home=False), indent=2) + "\n", encoding="utf-8")
+    if home_enabled():
         (HOME_DATA / "mcp.json").write_text(json.dumps(mcp_contract(), indent=2) + "\n", encoding="utf-8")
 
 
@@ -716,15 +730,14 @@ class ExternalUrlCompatTests(SimpleTestCase):
 
 class McpCompatTests(SimpleTestCase):
     def test_released_mcp_contract_still_works(self):
-        if not mcp_enabled():
-            self.skipTest("separator.home is not installed")
-        self.assertEqual(
-            mcp_problems(released_mcp(), mcp_contract(), removing("tool")),
-            [],
-            "Staff agents keep the released MCP tool list for an hour and talk to both releases during a deploy. "
-            f'Tools, arguments and values are only added, new arguments are optional ({DOC}, "MCP server")',
-        )
-
+        for home in (False, True) if home_enabled() else (False,):
+            with self.subTest(home=home):
+                self.assertEqual(
+                    mcp_problems(released_mcp(home), mcp_contract(home), removing("tool")),
+                    [],
+                    "Agents keep the released MCP tool list for an hour and talk to both releases during a deploy. "
+                    f'Tools, arguments and values are only added, new arguments are optional ({DOC}, "MCP server")',
+                )
 
     def test_a_read_only_tool_never_starts_to_write(self):
         def contract(**read_only):
@@ -808,7 +821,7 @@ class PendingRemovalsTests(SimpleTestCase):
             if task and task in celery_task_names():
                 not_done.append(f"{name}: task {task} is still declared")
             tool = item.get("tool")
-            if tool and mcp_enabled():
+            if tool:
                 tool_name, _, arg = tool.partition(".")
                 offered = mcp_contract()["tools"]
                 if tool_name in offered and (not arg or arg in offered[tool_name]["arguments"]):

@@ -1,0 +1,34 @@
+{% extends "account/base_manage.html" %}
+{% load i18n %}
+{% block title %}{% translate "AI agents" %}{% endblock title %}
+{% block main %}
+  {% include "users/_actions.html" %}
+  <div class="card">
+    <div class="card-body">
+      <h1 class="h3">{% translate "AI agents" %}</h1>
+      <p>{% translate "Any AI agent with MCP support can work with your account. Give it this address, open the link it shows, sign in and press “Allow”:" %}</p>
+      <p><input class="form-control" type="text" value="{{ mcp_url }}" aria-label="MCP" readonly></p>
+      {% if agents %}
+        <table class="table">
+          <thead><tr><th>{% translate "Connected agent" %}</th><th>{% translate "Last login" %}</th><th></th></tr></thead>
+          <tbody>
+            {% for agent in agents %}
+              <tr>
+                <td>{{ agent.client.name|default:agent.client.id }}</td>
+                <td>{{ agent.last_active|date:"Y-m-d H:i" }}</td>
+                <td class="text-end">
+                  <form method="post">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-danger btn-sm" type="submit" name="client_id" value="{{ agent.client.id }}">{% translate "Disconnect" %}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="mb-0">{% translate "No agents are connected yet." %}</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock main %}
