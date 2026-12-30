@@ -12,6 +12,26 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.12 — 2026-12-30
+
+### Changes
+
+- WhatsApp templates are created and edited on the site: "Add New" on the page of a number and of broadcasts opens a form with a header (its sample file is uploaded to Meta), body, footer, buttons, a separate form of a confirmation code and a preview of the message. The list of templates shows their status, broadcasts offer only approved ones, "Delete" removes only the chosen language. New MCP tools `create_template`, `edit_template`, `delete_template`; `list_templates` gains `template_id` and `meta_components`.
+
+- Move the public MCP site tools and their tests into this repository.
+
+- `config/asgi.py` lets `separator.home` answer its own ASGI addresses; `a2a-sdk` joins `requirements/vendor.txt`. Nothing changes without `separator.home`.
+
+### Deploy
+
+- New package in the lock: `a2a-sdk` with its dependencies.
+
+- After all nodes switch, the owner decides who works with templates of any client through an agent: `create_template` needs `waba.add_template`, `delete_template` needs `waba.delete_template`; `edit_template` opens at once to staff users with `waba.change_template` (production: the group `mcp`). Without the permission the tools work only with the own account.
+
+### Owner
+
+### Compatibility
+
 ## 2.7.11 — 2026-12-30
 
 ### Changes

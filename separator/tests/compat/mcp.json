@@ -52,6 +52,90 @@
         }
       }
     },
+    "create_template": {
+      "read_only": false,
+      "required": [
+        "category",
+        "components",
+        "language",
+        "name",
+        "waba_id"
+      ],
+      "arguments": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "AUTHENTICATION",
+            "MARKETING",
+            "UTILITY"
+          ]
+        },
+        "client_phone": {
+          "type": "string"
+        },
+        "components": {
+          "type": "array"
+        },
+        "language": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": "string"
+        }
+      }
+    },
+    "edit_template": {
+      "read_only": false,
+      "required": [
+        "components",
+        "template_id"
+      ],
+      "arguments": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "AUTHENTICATION",
+            "MARKETING",
+            "UTILITY"
+          ]
+        },
+        "client_phone": {
+          "type": "string"
+        },
+        "components": {
+          "type": "array"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "template_id": {
+          "type": "string"
+        }
+      }
+    },
+    "delete_template": {
+      "read_only": false,
+      "required": [
+        "template_id"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "template_id": {
+          "type": "string"
+        }
+      }
+    },
     "get_phone_status": {
       "read_only": true,
       "required": [
@@ -336,6 +420,33 @@
           "type": "string"
         },
         "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "get_prices": {
+      "read_only": true,
+      "required": [],
+      "arguments": {}
+    },
+    "search": {
+      "read_only": true,
+      "required": [
+        "query"
+      ],
+      "arguments": {
+        "query": {
+          "type": "string"
+        }
+      }
+    },
+    "fetch": {
+      "read_only": true,
+      "required": [
+        "id"
+      ],
+      "arguments": {
+        "id": {
           "type": "string"
         }
       }

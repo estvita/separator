@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseBadRequest
 from django.utils import timezone
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.db.models.functions import Cast
@@ -36,7 +37,7 @@ from separator.knot import crm as knot_crm
 from separator.knot import lines as knot_lines
 from separator.knot import search as knot_search
 import separator.waba.utils as waba_utils
-from separator.waba import broadcast_csv, broadcasts, softphone
+from separator.waba import broadcast_csv, broadcasts, softphone, template_management
 import separator.waba.tasks as waba_tasks
 
 from separator.voip.tasks import create_extension_task
@@ -336,6 +337,7 @@ def phone_details(request, phone_id):
     templates_qs = Template.objects.filter(waba=phone.waba)
     templates = list(templates_qs)
     for template in templates:
+        template.can_edit = template.status in template_management.EDITABLE_STATUSES
         template.bitrix_code = waba_utils.build_bitrix_template_code(template)
 
 
@@ -772,6 +774,9 @@ def phone_details(request, phone_id):
     return render(request, 'waba/phone.html', {
         'crm_routes': _crm_routes(request.user, phone),
         'phone': phone,
+        'manage_templates': phone.waba_id and (request.user.is_superuser or (
+            phone.waba.owner_id == request.user.id and phone.owner_id == request.user.id
+        )),
         'templates': templates,
         'phone_status_data': phone_status_data,
         'phone_status_rows': phone_status_rows,
@@ -793,6 +798,33 @@ def phone_details(request, phone_id):
     })
 
 
+@login_required
+def template_editor(request, phone_id, template_id=None):
+    phones = Phone.objects.select_related("waba__app").filter(waba__isnull=False)
+    if not request.user.is_superuser:
+        phones = phones.filter(waba__owner=request.user, owner=request.user)
+    phone = get_object_or_404(phones, phone_id=phone_id)
+    template = get_object_or_404(phone.waba.templates, pk=template_id) if template_id else None
+    back = f"{reverse('phone-details', args=[phone_id])}?tab=templates"
+    if template and request.method == "GET":
+        try:
+            template = template_management.refresh_template(template)
+        except template_management.MetaTemplateError as exc:
+            messages.warning(request, _("Meta did not give the current version of the template: %(error)s") % {
+                "error": escape(exc)})
+    posted = (request.POST, request.FILES) if request.method == "POST" else ()
+    form = template_management.TemplateForm(*posted, template=template)
+    if request.method == "POST" and form.is_valid():
+        try:
+            saved = template_management.submit_template(phone.waba, form)
+        except template_management.MetaTemplateError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, _("Template submitted to Meta. Status: %(status)s") % {"status": saved.status})
+            return redirect(back)
+    return render(request, "waba/template_editor.html", {"form": form, "phone": phone, "back": back})
+
+
 def _broadcast_note(phone, quota):
     if not phone.knot.is_expired():
         if phone.knot.date_end:
@@ -810,7 +842,8 @@ def _broadcast_note(phone, quota):
 def broadcast_page(request):
     phones = list(Phone.objects.filter(owner=request.user).select_related("waba", "knot").order_by("phone", "id"))
     templates_by_waba = {}
-    for template in Template.objects.filter(waba_id__in={phone.waba_id for phone in phones if phone.waba_id}):
+    waba_ids = {phone.waba_id for phone in phones if phone.waba_id}
+    for template in Template.objects.filter(waba_id__in=waba_ids, status="APPROVED"):
         templates_by_waba.setdefault(template.waba_id, []).append(template)
     templates_by_phone = {phone.id: templates_by_waba.get(phone.waba_id, []) for phone in phones}
     templates_data_by_phone = {}

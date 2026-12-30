@@ -1,6 +1,7 @@
 """Channel tools of the MCP server: live state of numbers, accounts and calls, message templates."""
 
 import requests
+from django.contrib.admin.models import ADDITION, CHANGE
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
@@ -14,7 +15,7 @@ from separator.bitrix.models import CallRoute as BitrixCallRoute
 from separator.bitrix.utils import get_line_app_instance
 from separator.knot.models import Knot
 from separator.twenty.models import TwentyCallRoute
-from separator.waba import broadcast_csv, softphone
+from separator.waba import broadcast_csv, softphone, template_management
 from separator.waba.models import Phone, Template, Waba, WebCall, WebCallRecording
 
 from .data import digits, portal_url
@@ -424,8 +425,19 @@ def _get_bitrix_status(call, arguments):
 # Message templates --------------------------------------------------------------------------------
 
 
+def _editable_components(value):
+    # Meta gives temporary signed links to the samples. An edit without a sample keeps the current one.
+    if isinstance(value, list):
+        return [_editable_components(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _editable_components(item) for key, item in value.items() if key != "header_handle"}
+    return value
+
+
 def _template(template):
     return {
+        "template_id": template.pk,
+        "meta_components": _editable_components(template.components),
         "waba_id": template.waba.waba_id,
         "name": template.name,
         "lang": template.lang,
@@ -459,6 +471,57 @@ def _list_templates(call, arguments):
         "templates": [_template(template) for template in rows[:TEMPLATES_LIMIT]],
         "truncated": len(rows) > TEMPLATES_LIMIT,
     }
+
+
+def _owned_template(call, arguments):
+    template = call.owned(Template.objects.select_related("waba__app"), owner="waba__owner").filter(
+        pk=arguments["template_id"]
+    ).first()
+    if not template:
+        raise Refused("template_not_found", "The client has no template with this id.")
+    return template
+
+
+def _change_template(waba, change, *args):
+    if not waba.app_id:
+        raise Refused("app_not_connected", "App is not connected to this WABA account.")
+    try:
+        return change(*args)
+    except template_management.SampleError as exc:
+        raise Refused("media_error", str(exc)) from exc
+    except template_management.MetaTemplateError as exc:
+        raise Refused("meta_api_error", str(exc), details=exc.details) from exc
+
+
+def _submit_template(call, arguments, waba, template=None):
+    fields = {key: arguments[key] for key in ("name", "language", "category", "components") if key in arguments}
+    if template and "category" in fields and template.status == "APPROVED" and fields["category"] != template.category:
+        raise Refused("invalid_arguments", "The category of an approved template cannot change.")
+    if template:
+        fields.setdefault("category", template.category)
+    form = template_management.TemplateForm(fields, template=template)
+    if not form.is_valid():
+        raise Refused("invalid_arguments", "Invalid template.", fields=form.errors.get_json_data())
+    saved = _change_template(waba, template_management.submit_template, waba, form)
+    audit(call, "edit_template" if template else "create_template", saved, arguments, CHANGE if template else ADDITION)
+    return _template(saved)
+
+
+def _create_template(call, arguments):
+    return _submit_template(call, arguments, _waba(call, arguments, "app"))
+
+
+def _edit_template(call, arguments):
+    template = _owned_template(call, arguments)
+    return _submit_template(call, arguments, template.waba, template)
+
+
+def _delete_template(call, arguments):
+    template = _owned_template(call, arguments)
+    waba = template.waba
+    _change_template(waba, template_management.delete_template, template)
+    audit(call, "delete_template", waba, arguments)
+    return {"deleted": True, "waba_id": waba.waba_id, "template_id": arguments["template_id"]}
 
 
 def _sync_templates(call, arguments):
@@ -637,14 +700,15 @@ BITRIX_STATUS_DESCRIPTION = (
     "connector); open_lines: no_app; connector: no_connector, no_app, app_unavailable (see app_info of its app)."
 )
 TEMPLATES_DESCRIPTION = (
-    "WhatsApp message templates saved in our database (the approved ones, and those whose status changed later): "
-    f"waba_id, name, lang, category, status and components with their text; at most {TEMPLATES_LIMIT}, by name "
-    "(truncated=true: narrow with name or waba_id).\n"
+    "WhatsApp message templates saved in our database (the approved ones, those created with create_template or on the "
+    "site, and those whose status changed later): template_id, waba_id, name, lang, category, status and components with "
+    f"their text; at most {TEMPLATES_LIMIT}, by name (truncated=true: narrow with name or waba_id).\n"
     "- components: type HEADER, BODY, FOOTER, BUTTONS, CAROUSEL...; format of a header (TEXT, IMAGE, VIDEO, DOCUMENT, "
     "LOCATION); text with {{parameters}}; params: name (the number of a positional parameter) and example; buttons: "
     "type, text, url, dynamic (the url takes a parameter).\n"
     "- variables: the names preview_broadcast and launch_broadcast take the values of the parameters by: header_ and "
     "button_ stand before those of the header and of a button (its number from 1).\n"
+    "- meta_components: the same in the format of Meta, for edit_template; without the sample files of media headers.\n"
     "A template missing here, or with an old text: sync_templates.\n"
     "Errors: invalid_arguments, waba_not_found."
 )
@@ -654,6 +718,35 @@ SYNC_TEMPLATES_DESCRIPTION = (
     "Nothing changes in Meta. Returns templates_in_meta (all statuses) and templates_saved.\n"
     "Errors: invalid_arguments, waba_not_found, app_not_connected, meta_api_error (details = Meta error)."
 )
+_TEMPLATE_ERRORS = (
+    "media_error (the sample file of a media header), app_not_connected, meta_api_error (message; details = Meta error)"
+)
+CREATE_TEMPLATE_DESCRIPTION = (
+    "Create a WhatsApp message template in one language and send it to Meta for review. Before calling, show the user the "
+    "name, language, category and the whole text with buttons, and get an explicit yes. Call it once: Meta refuses a second "
+    "template with the same name and language.\n"
+    "Returns the template as list_templates does. status PENDING: in review, usually minutes, up to 24 hours; list_templates "
+    "shows the new status. Only an APPROVED template can be sent.\n"
+    f"Errors: invalid_arguments (fields), waba_not_found, {_TEMPLATE_ERRORS}."
+)
+EDIT_TEMPLATE_DESCRIPTION = (
+    "Change a WhatsApp message template in Meta and send it for review again. Only an APPROVED, REJECTED or PAUSED one; an "
+    "approved one at most once a day and 10 times in 30 days. The name and language never change, the category only while the "
+    "template is not approved.\n"
+    "components replace all the old ones: take meta_components from list_templates, change what is needed and pass the whole "
+    "list; what is left out is deleted. A media header without a sample keeps the current one. Before calling, show the user "
+    "the new text and get an explicit yes. Returns the template as list_templates does.\n"
+    f"Errors: invalid_arguments (fields), template_not_found, {_TEMPLATE_ERRORS}."
+)
+DELETE_TEMPLATE_DESCRIPTION = (
+    "Delete a WhatsApp message template in Meta and in our database, only in the language of this template_id. It cannot be "
+    "restored, and after an approved template its name cannot be used again for 30 days. Before calling, name the template "
+    "and its language to the user and get an explicit yes.\n"
+    "Errors: invalid_arguments, template_not_found (also: already deleted), app_not_connected, meta_api_error (message; "
+    "details = Meta error)."
+)
+
+
 def _number(description):
     """A phone number: whatever its format, it holds digits."""
     return string(description, max_length=40, pattern="[0-9]")
@@ -662,7 +755,45 @@ def _number(description):
 PHONE = {"phone": _number("Client's WhatsApp Cloud API number in international format")}
 WABA_ID = {"waba_id": string("WhatsApp Business account id")}
 
+TEMPLATE_ID = {"template_id": string("template_id from list_templates", max_length=255)}
+TEMPLATE_CONTENT = {
+    "category": {"type": "string", "enum": [key for key, _label in template_management.CATEGORIES]},
+    "components": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["type"],
+                   "properties": {"type": {"type": "string"}}},
+                   "description": (
+                       "All components in the format of Meta's Message Templates API: HEADER (text up to 60 characters, one "
+                       "variable, no emoji or formatting), BODY (required, up to 1024, not starting or ending with a "
+                       "variable, for N variables at least 2N+1 other words), FOOTER (up to 60, no variables or emoji), "
+                       "BUTTONS (up to 10, of them 2 URL and 1 PHONE_NUMBER or VOICE_CALL, quick replies side by side, "
+                       "different texts up to 40). Variables are of one type in a template, {{1}} or {{first_name}}, and an edit keeps "
+                       "the type; they need examples: example.body_text [[...]] or "
+                       "example.body_text_named_params [{param_name, example}], for a header header_text or "
+                       "header_text_named_params. A header of the format IMAGE (JPEG, PNG), VIDEO (MP4) or DOCUMENT (PDF) "
+                       "needs a sample file: example.header_handle [a public https link to the file], up to 5, 16 and 25 MB."
+                   )},
+}
+
 CHANNEL_TOOLS = {
+    "create_template": Tool(
+        run=_create_template, permission="waba.add_template",
+        description=CREATE_TEMPLATE_DESCRIPTION,
+        properties={**WABA_ID, **TEMPLATE_CONTENT, "name": string("Lowercase Latin letters, digits and underscores", max_length=255),
+                    "language": string("WhatsApp language code, e.g. ru or en_US", max_length=10)},
+        required=("waba_id", "name", "language", "category", "components"),
+        annotations=writes(destructive=False, idempotent=False, outside=True),
+    ),
+    "edit_template": Tool(
+        run=_edit_template, permission="waba.change_template",
+        description=EDIT_TEMPLATE_DESCRIPTION,
+        properties={**TEMPLATE_ID, **TEMPLATE_CONTENT}, required=("template_id", "components"),
+        annotations=writes(destructive=True, idempotent=False, outside=True),
+    ),
+    "delete_template": Tool(
+        run=_delete_template, permission="waba.delete_template",
+        description=DELETE_TEMPLATE_DESCRIPTION,
+        properties=TEMPLATE_ID, required=("template_id",),
+        annotations=writes(destructive=True, idempotent=True, outside=True),
+    ),
     "get_phone_status": Tool(
         run=_get_phone_status, permission="waba.view_phone", description=PHONE_STATUS_DESCRIPTION,
         properties=PHONE, required=("phone",), annotations=READS_OUTSIDE,

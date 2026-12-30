@@ -134,7 +134,7 @@ The page of a number (`/waba/` → the number) has the tabs:
 
 + **Messages** – the CRM of the number: a Bitrix24 line, [amoCRM](amo.md) or [Twenty](twenty.md), and the settings below
 + **Calls** – [WhatsApp calls](waba_calls.md)
-+ **Templates** – "Refresh templates" loads the approved templates from Meta. `python manage.py sync_waba_templates` does it for all accounts.
++ **Templates** – "Refresh templates" loads the approved templates from Meta. `python manage.py sync_waba_templates` does it for all accounts. "Add New" and the name of a template open its [form](#creating-and-editing-templates).
 + **CTWA list** – clicks on Click to WhatsApp ads and the conversions sent for them ([Bitrix24 robot](bitrix.md#features))
 + **Status** – the state of the number in Meta
 
@@ -146,6 +146,27 @@ Settings for Bitrix24:
 + **Show this number in the Bitrix widget**, **Allow Bitrix portal admins to access this number**
 
 To send one template to many clients, use [broadcasts](waba_broadcasts.md).
+
+### Creating and editing templates
+
+The owner of the WABA account creates and edits templates on the site, without WhatsApp Manager:
+
+1. The page of the number → **Templates** → "Add New", or the same link on the [broadcast](waba_broadcasts.md) page.
+2. Fill in the name, language and category, then the header, body, footer and up to 10 buttons. Variables are of one type in the whole template: numbers (`{{1}}`) or names (`{{first_name}}`); the type of a created template cannot be changed. "Add variable" puts one into the text; every variable needs a sample value.
+3. A header with an image, video or document needs a sample file of its type: an image is JPEG or PNG up to 5 MB, a video MP4 up to 16 MB, a document PDF up to 25 MB. Separator uploads it to Meta.
+4. The preview next to the form shows the message as the client sees it: the chosen file, the sample values in place of the variables, the formatting of WhatsApp (`*bold*`, `_italic_`, `~strikethrough~`), the buttons.
+5. The category "Authentication" has its own fields: WhatsApp writes the text of a message with a code itself.
+6. "Submit to Meta" sends the template for review. The list shows its status; only an approved template can be sent.
+
+Rules of Meta:
+
++ The body cannot start or end with a variable; a period, `!` or `?` after it is not a text. N variables need at least 2N+1 other words: 3 words for one variable, 5 for two.
++ The header has no emoji or formatting, the footer no emoji, the buttons neither, and their texts differ.
++ Only an approved, rejected or paused template can be edited; an approved one once a day and 10 times in 30 days.
++ The name and language never change, the category only while the template is not approved.
++ "Delete" removes the template in one language. The name of a deleted approved template cannot be used for 30 days.
+
+AI agents do the same through the [MCP server](mcp.md).
 
 ### Voice transcription
 

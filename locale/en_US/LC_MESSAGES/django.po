@@ -4282,3 +4282,276 @@ msgstr ""
 #: separator/mcp/admin.py
 msgid "Tools that only read"
 msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Utility"
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Marketing"
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Authentication"
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Meta did not confirm the request. Check the template in WhatsApp Manager before sending it again."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Sample file"
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Provide a list of template components with a type for each component."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Only approved, rejected or paused templates can be edited."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "No Meta app is connected to this account."
+msgstr ""
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file cannot be loaded: %(error)s"
+msgstr ""
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file does not match the header type: %(types)s is needed."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Add a sample file for the media header."
+msgstr ""
+
+#: separator/waba/views.py
+#, python-format
+msgid "Template submitted to Meta. Status: %(status)s"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Message template"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Edit template"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Create template"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Location"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Header text"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Without a new file the current sample stays."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "A variable is replaced with its value when the message is sent, for example a name or an order number."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "These parts of the template stay as they are:"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Carousel"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Limited-time offer"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "A message with a confirmation code. WhatsApp writes its text itself, in the language of the template, and adds a button that copies the code."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Add the warning not to share the code with anybody"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The code is valid for, minutes"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave empty not to show it."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave empty for the standard text."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "This template fills the code into an app by itself. Change it in WhatsApp Manager."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Sample value"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Quick reply"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Link"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Link address"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Submit to Meta"
+msgstr ""
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file is larger than %(size)s MB."
+msgstr ""
+
+#: separator/waba/views.py
+#, python-format
+msgid "Meta did not give the current version of the template: %(error)s"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The text cannot start or end with a variable. A period, ! or ? after it is not a text."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The header can have only one variable."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The footer cannot have variables or emoji."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Enter a full address with https://. One variable {{1}} is allowed, only at the end."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Enter the number with the country code, digits only."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The file is too large."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "JPEG or PNG up to 5 MB."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "MP4 up to 16 MB."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "PDF up to 25 MB."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Meta reviews the template with this file; another one can be sent later."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Up to 10 buttons, among them up to 2 links and 1 call: a phone number or a call on WhatsApp. Quick replies stand side by side. A message with 4 or more buttons, or with quick replies next to other buttons, opens only on a phone."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "Only lowercase Latin letters, digits and underscores."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Write a variable as {{1}} or {{first_name}}: in double curly braces a number, or lowercase Latin letters, digits and underscores, a letter first."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The type of the variables is a number, and the text has names. Change the type or the text."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The type of the variables is a name, and the text has numbers. Change the type or the text."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Number the variables without gaps: {{1}}, {{2}}, {{3}}."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Type of variables"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The file does not match the header type."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Preview"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "See all options"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Copy code"
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "*123456* is your verification code."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "For your security, do not share this code."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "This code expires in {minutes} minutes."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "All variables of a template must be of one type: numbers like {{1}} or names like {{first_name}}."
+msgstr ""
+
+#: separator/waba/template_management.py
+msgid "The type of variables of an existing template cannot be changed."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "All variables of a template are of one type: a change of the type changes them in the texts."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Too many variables for such a short text. Words to add: {words}."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave no more than one empty line in a row."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The header cannot have emoji, asterisks or other formatting."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "The text of a button cannot have variables, emoji or formatting."
+msgstr ""
+
+#: separator/templates/waba/template_editor.html
+msgid "Every button needs its own text."
+msgstr ""

@@ -193,7 +193,8 @@ def _example_values(example, keys):
 
 
 class Template(models.Model):
-    """An approved message template of a WABA; id is Meta's template id, components are stored as Meta returns them."""
+    """A message template of a WABA, only an APPROVED one can be sent; id is Meta's template id, components are stored
+    as Meta returns them."""
     id = models.CharField(primary_key=True, max_length=255)
     waba = models.ForeignKey(Waba, on_delete=models.CASCADE, related_name="templates")
     category = models.CharField(max_length=64, default="MARKETING")

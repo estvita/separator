@@ -14,7 +14,7 @@
     <div class="row g-4">
       <div class="col-12 col-lg-6 order-lg-2">
         <div class="form-group">
-          <label for="template">{% trans "Template" %} (<a target="_blank" href="https://business.facebook.com/latest/whatsapp_manager/message_templates">{% trans "Add New" %}</a>)</label>
+          <label for="template">{% trans "Template" %} <a id="create-template" target="_blank" hidden>{% trans "Add New" %}</a></label>
           <select class="form-control" id="template" name="template" required></select>
         </div>
         <div id="template-params"></div>
@@ -31,7 +31,7 @@
           <label for="phone_id">{% trans "Sender number" %}</label>
           <select class="form-control" id="phone_id" name="phone_id" required>
             {% for phone in phones %}
-              <option value="{{ phone.id }}">{{ phone.phone }} — {{ phone.broadcast_note }}</option>
+              <option value="{{ phone.id }}"{% if phone.waba and phone.waba.owner_id == request.user.id %} data-create-url="{% url 'waba-template-create' phone.phone_id %}"{% endif %}>{{ phone.phone }} — {{ phone.broadcast_note }}</option>
             {% endfor %}
           </select>
         </div>
@@ -292,6 +292,10 @@
     }
 
     function fillTemplates() {
+      const link = document.getElementById("create-template");
+      const url = phoneSelect.selectedOptions[0]?.dataset.createUrl;
+      link.hidden = !url;
+      if (url) link.href = url;
       const phoneId = phoneSelect.value;
       const list = templatesForPhone(phoneId);
       templateSelect.innerHTML = "";

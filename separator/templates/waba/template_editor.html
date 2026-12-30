@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% trans "Message template" %}{% endblock %}
+{% block css %}
+{{ block.super }}
+<style>
+  .wa-preview { position: sticky; top: 1rem; }
+  .wa-chat { max-height: calc(100vh - 5rem); overflow-y: auto; padding: 1rem; border-radius: .5rem; background: #efeae2; color: #111b21; font-size: .9rem; }
+  .wa-message { max-width: 330px; padding: .3rem; border-radius: .5rem; background: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, .15); overflow-wrap: anywhere; }
+  .wa-message > :not(.wa-media, .wa-button, details) { padding: 0 .35rem; }
+  .wa-text { white-space: pre-wrap; }
+  .wa-header { font-weight: 600; }
+  .wa-footer, .wa-time { color: #667781; font-size: .8rem; }
+  .wa-time { text-align: right; }
+  .wa-link, .wa-button { color: #027eb5; }
+  .wa-button { padding: .45rem; border-top: 1px solid #e9edef; text-align: center; }
+  .wa-offer { margin: .3rem 0; border-radius: .35rem; background: #f0f2f5; }
+  .wa-chat .wa-media { display: block; width: 100%; max-width: 100%; max-height: 320px; margin-bottom: .3rem; border-radius: .35rem; object-fit: cover; }
+  .wa-chat div.wa-media { padding: 1.5rem .5rem; background: #dfe5e7; color: #667781; font-size: 2.2rem; line-height: 1.2; text-align: center; }
+  .wa-media small { display: block; font-size: .8rem; }
+  .wa-cards { display: flex; gap: .5rem; margin-top: .5rem; overflow-x: auto; }
+  .wa-cards .wa-message { flex: 0 0 220px; }
+</style>
+{% endblock css %}
+{% block content %}
+<div class="container">
+  <div class="row g-4">
+  <div class="col-lg-8">
+  <h3>{% if form.template %}{% trans "Edit template" %}{% else %}{% trans "Create template" %}{% endif %}</h3>
+  <p>{{ phone.phone }} · WABA {{ phone.waba.waba_id }}{% if form.template %} · {{ form.template.status }}{% endif %}</p>
+  <form id="template-editor" method="post" enctype="multipart/form-data"
+    data-braces="{% trans "Write a variable as {{1}} or {{first_name}}: in double curly braces a number, or lowercase Latin letters, digits and underscores, a letter first." %}"
+    data-numbers="{% trans "The type of the variables is a number, and the text has names. Change the type or the text." %}"
+    data-names="{% trans "The type of the variables is a name, and the text has numbers. Change the type or the text." %}"
+    data-order="{% trans "Number the variables without gaps: {{1}}, {{2}}, {{3}}." %}"
+    data-edges="{% trans "The text cannot start or end with a variable. A period, ! or ? after it is not a text." %}"
+    data-one="{% trans "The header can have only one variable." %}"
+    data-none="{% trans "The footer cannot have variables or emoji." %}"
+    data-words="{% trans "Too many variables for such a short text. Words to add: {words}." %}"
+    data-lines="{% trans "Leave no more than one empty line in a row." %}"
+    data-plain="{% trans "The header cannot have emoji, asterisks or other formatting." %}"
+    data-button="{% trans "The text of a button cannot have variables, emoji or formatting." %}"
+    data-repeated="{% trans "Every button needs its own text." %}"
+    data-link="{% trans "Enter a full address with https://. One variable {{1}} is allowed, only at the end." %}"
+    data-phone="{% trans "Enter the number with the country code, digits only." %}"
+    data-type="{% trans "The file does not match the header type." %}"
+    data-size="{% trans "The file is too large." %}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.components }}
+    {{ form.components.errors }}
+    <div class="row g-3">
+      {% for field in form.visible_fields %}
+        {% if field.name != "header_file" %}
+          <div class="col-md-4 form-group">
+            {{ field.label_tag }} {{ field }} {{ field.errors }}
+            {% if field.help_text %}<small class="form-text">{{ field.help_text }}</small>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <fieldset class="mt-3" id="message-fields">
+      <div class="row g-3 mb-3">
+        <div class="col-md-4 form-group">
+          <label for="variable-type">{% trans "Type of variables" %}</label>
+          <select class="form-control" id="variable-type"{% if form.template %} disabled{% endif %}>
+            <option value="numbers">{% trans "Number" %}: {% templatetag openvariable %}1{% templatetag closevariable %}</option>
+            <option value="names">{% trans "Name" %}: {% templatetag openvariable %}first_name{% templatetag closevariable %}</option>
+          </select>
+        </div>
+        <div class="col-md-8 form-group align-self-end">
+          <small class="form-text">{% trans "A variable is replaced with its value when the message is sent, for example a name or an order number." %}
+            {% if form.template %}{% trans "The type of variables of an existing template cannot be changed." %}{% else %}{% trans "All variables of a template are of one type: a change of the type changes them in the texts." %}{% endif %}</small>
+        </div>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-4 form-group">
+          <label for="header-format">{% trans "Header" %}</label>
+          <select class="form-control" id="header-format">
+            <option value="">{% trans "No header" %}</option>
+            <option value="TEXT">{% trans "Text" %}</option>
+            <option value="IMAGE">{% trans "Image" %}</option>
+            <option value="VIDEO">{% trans "Video" %}</option>
+            <option value="DOCUMENT">{% trans "Document" %}</option>
+            <option value="LOCATION">{% trans "Location" %}</option>
+          </select>
+        </div>
+        <fieldset class="col-md-8 form-group" id="header-text-fields" hidden>
+          <label for="header-text">{% trans "Header text" %} <small class="text-muted" data-count="header-text"></small></label>
+          <input class="form-control" id="header-text" maxlength="60" required>
+          <div class="text-danger small" data-error="header-text"></div>
+          <button type="button" class="btn btn-secondary btn-sm mt-2" data-variable="header">{% trans "Add variable" %}</button>
+          <div class="row g-2" id="header-examples"></div>
+        </fieldset>
+        <fieldset class="col-md-8 form-group" id="header-file-fields" hidden>
+          {{ form.header_file.label_tag }} {{ form.header_file }} {{ form.header_file.errors }}
+          <div class="text-danger small" data-error="id_header_file"></div>
+          <small class="form-text">
+            <span data-format="IMAGE">{% trans "JPEG or PNG up to 5 MB." %}</span>
+            <span data-format="VIDEO GIF">{% trans "MP4 up to 16 MB." %}</span>
+            <span data-format="DOCUMENT">{% trans "PDF up to 25 MB." %}</span>
+            {% trans "Meta reviews the template with this file; another one can be sent later." %}
+            <span id="current-sample" hidden>{% trans "Without a new file the current sample stays." %}</span></small>
+        </fieldset>
+      </div>
+      <div class="form-group mb-3">
+        <label for="body-text">{% trans "Body" %} <small class="text-muted" data-count="body-text"></small></label>
+        <textarea class="form-control" id="body-text" rows="5" maxlength="1024" required></textarea>
+        <div class="text-danger small" data-error="body-text"></div>
+        <button type="button" class="btn btn-secondary btn-sm mt-2" data-variable="body">{% trans "Add variable" %}</button>
+        <div class="row g-2" id="body-examples"></div>
+      </div>
+      <div class="form-group mb-3">
+        <label for="footer-text">{% trans "Footer" %} <small class="text-muted" data-count="footer-text"></small></label>
+        <input class="form-control" id="footer-text" maxlength="60">
+        <div class="text-danger small" data-error="footer-text"></div>
+      </div>
+      <h5>{% trans "Buttons" %}</h5>
+      <p class="form-text">{% trans "Up to 10 buttons, among them up to 2 links and 1 call: a phone number or a call on WhatsApp. Quick replies stand side by side. A message with 4 or more buttons, or with quick replies next to other buttons, opens only on a phone." %}</p>
+      <div id="template-buttons"></div>
+      <button type="button" class="btn btn-secondary btn-sm" id="add-button">{% trans "Add button" %}</button>
+      <p class="mt-3" id="other-parts" hidden>{% trans "These parts of the template stay as they are:" %}
+        <span class="badge text-bg-secondary" data-type="CAROUSEL">{% trans "Carousel" %}</span>
+        <span class="badge text-bg-secondary" data-type="LIMITED_TIME_OFFER">{% trans "Limited-time offer" %}</span>
+        <span class="badge text-bg-secondary" data-type="CALL_PERMISSION_REQUEST">{% trans "Call permission request" %}</span>
+      </p>
+    </fieldset>
+
+    <fieldset class="mt-3" id="code-fields" hidden>
+      <p>{% trans "A message with a confirmation code. WhatsApp writes its text itself, in the language of the template, and adds a button that copies the code." %}</p>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="code-warning" checked>
+        <label class="form-check-label" for="code-warning">{% trans "Add the warning not to share the code with anybody" %}</label>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-4 form-group">
+          <label for="code-minutes">{% trans "The code is valid for, minutes" %}</label>
+          <input class="form-control" type="number" id="code-minutes" min="1" max="90">
+          <small class="form-text">{% trans "Leave empty not to show it." %}</small>
+        </div>
+        <div class="col-md-4 form-group">
+          <label for="code-button">{% trans "Button text" %}</label>
+          <input class="form-control" id="code-button" maxlength="40">
+          <small class="form-text">{% trans "Leave empty for the standard text." %}</small>
+        </div>
+      </div>
+      <div class="alert alert-warning" id="code-autofill" hidden>{% trans "This template fills the code into an app by itself. Change it in WhatsApp Manager." %}</div>
+    </fieldset>
+
+    <template id="example-field">
+      <div class="col-md-4"><label class="w-100"><span></span>
+        <input class="form-control" placeholder="{% trans "Sample value" %}" required></label></div>
+    </template>
+    <template id="button-row">
+      <div class="row g-2 align-items-end mb-2">
+        <label class="col-md-3">{% trans "Type" %}
+          <select class="form-control" data-field="type">
+            <option value="QUICK_REPLY">{% trans "Quick reply" %}</option>
+            <option value="URL">{% trans "Link" %}</option>
+            <option value="PHONE_NUMBER">{% trans "Phone number" %}</option>
+            <option value="VOICE_CALL">{% trans "Call on WhatsApp" %}</option>
+          </select>
+        </label>
+        <label class="col-md-3">{% trans "Button text" %}<input class="form-control" data-field="text" maxlength="40"></label>
+        <label class="col-md-4">{% trans "Link address" %}<input class="form-control" data-field="url" maxlength="2000" placeholder="https://"></label>
+        <label class="col-md-4">{% trans "Phone number" %}<input class="form-control" data-field="phone_number" type="tel" maxlength="20" placeholder="+77011234567"></label>
+        <label class="col-md-4">{% trans "TTL in minutes" %}<input class="form-control" data-field="ttl_minutes" type="number" min="1440" max="43200" placeholder="10080"></label>
+        <label class="col-md-4">{% trans "Sample value" %}<input class="form-control" data-field="example" maxlength="2000"></label>
+        <div class="col-auto"><button type="button" class="btn btn-outline-danger btn-sm">{% trans "Remove" %}</button></div>
+        <div class="col-12 text-danger small mt-0" data-error></div>
+      </div>
+    </template>
+
+    <div class="mt-3">
+      <button class="btn btn-primary" id="submit-template">{% trans "Submit to Meta" %}</button>
+      <a href="{{ back }}" class="btn btn-secondary">{% trans "Back" %}</a>
+    </div>
+  </form>
+  </div>
+  <aside class="col-lg-4">
+    <div class="wa-preview">
+      <h5>{% trans "Preview" %}</h5>
+      <div class="wa-chat" id="template-preview"
+        data-more="{% trans "See all options" %}"
+        data-copy="{% trans "Copy code" %}"
+        data-code="{% trans "*123456* is your verification code." %}"
+        data-warning="{% trans "For your security, do not share this code." %}"
+        data-expires="{% trans "This code expires in {minutes} minutes." %}"></div>
+    </div>
+  </aside>
+  </div>
+</div>
+<script nonce="{{ csp_nonce }}" src="{% static 'js/waba-template-editor.js' %}" defer></script>
+{% endblock %}

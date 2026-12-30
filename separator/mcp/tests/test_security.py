@@ -71,6 +71,11 @@ ARGUMENTS = {
     "get_bitrix_status": {"client_phone": CLIENT_PHONE, "portal": B24_DOMAIN},
     "list_templates": {"client_phone": CLIENT_PHONE},
     "sync_templates": {"client_phone": CLIENT_PHONE, "waba_id": WABA_ID},
+    "create_template": {"client_phone": CLIENT_PHONE, "waba_id": WABA_ID, "name": "greeting", "language": "en",
+                        "category": "UTILITY", "components": [{"type": "BODY", "text": "Hello"}]},
+    "edit_template": {"client_phone": CLIENT_PHONE, "template_id": "T1",
+                      "components": [{"type": "BODY", "text": "Updated"}]},
+    "delete_template": {"client_phone": CLIENT_PHONE, "template_id": "T2"},
     "get_broadcast": {"client_phone": CLIENT_PHONE, "broadcast_id": BROADCAST_ID},
     "cancel_broadcast": {"client_phone": CLIENT_PHONE, "broadcast_id": BROADCAST_ID},
     "preview_broadcast": {"client_phone": CLIENT_PHONE, "phone": WABA_NUMBER, "template": "sale", "lang": "ru",
@@ -81,10 +86,10 @@ ARGUMENTS = {
 GET_CLIENT = {"name": "get_client", "arguments": ARGUMENTS["get_client"]}
 # The only tools that change data. A new one needs the owner's approval (docs/compatibility.md, "MCP server").
 WRITE_TOOLS = {
-    "sync_templates", "launch_broadcast", "cancel_broadcast",
+    "sync_templates", "launch_broadcast", "cancel_broadcast", "create_template", "edit_template", "delete_template",
 }
 # The only tools that work without a login, with the arguments of a valid call. A new one needs the owner's approval too.
-PUBLIC_TOOLS = {}
+PUBLIC_TOOLS = {"get_prices": {}, "search": {"query": "WhatsApp"}, "fetch": {"id": "1"}} if home else {}
 OPTIONAL_ARGUMENTS = {
     "get_client": {"sections", "telegram_id"},
     "get_phone_status": {"telegram_id"},
@@ -97,6 +102,9 @@ OPTIONAL_ARGUMENTS = {
     "get_bitrix_status": {"telegram_id"},
     "list_templates": {"telegram_id", "waba_id", "name"},
     "sync_templates": {"telegram_id"},
+    "create_template": {"telegram_id"},
+    "edit_template": {"telegram_id", "category"},
+    "delete_template": {"telegram_id"},
     "get_broadcast": {"telegram_id"},
     "cancel_broadcast": {"telegram_id"},
     "preview_broadcast": {"telegram_id", "variables", "media_url", "location"},
@@ -219,7 +227,6 @@ WRITE_MODELS = {"waba.template", "waba.templatebroadcast"}
 if home:
     ARGUMENTS |= home.ARGUMENTS
     WRITE_TOOLS |= home.WRITE_TOOLS
-    PUBLIC_TOOLS |= home.PUBLIC_TOOLS
     OPTIONAL_ARGUMENTS |= home.OPTIONAL_ARGUMENTS
     SECRET_FIELDS |= home.SECRET_FIELDS
     NAMELESS_TOOLS |= home.NAMELESS_TOOLS
@@ -293,6 +300,25 @@ class McpSecurityCase(RoutingTestCase):
         Source.objects.create(installation=self.installation, external_id="ext-1", name="WA")
 
         template = Template.objects.create(id="T1", waba=self.waba, name="sale", lang="ru", status="APPROVED")
+        Template.objects.create(id="T2", waba=self.waba, name="sale", lang="en", status="APPROVED")
+        original_answer = self.http.answer
+
+        def template_answer(method, url, payload, params=None):
+            if url.endswith("/WABA1/message_templates"):
+                if method == "POST":
+                    return self.http.response(url, {"id": "T3", "status": "PENDING", "category": "UTILITY"})
+                if method == "DELETE":
+                    return self.http.response(url, {"success": True})
+                return self.http.response(url, {"data": [
+                    {"id": pk, "name": "sale", "status": "APPROVED", "language": lang, "category": "MARKETING"}
+                    for pk, lang in [("T1", "ru"), ("T2", "en")]]})
+            if url.endswith("/T1"):
+                if method == "POST":
+                    return self.http.response(url, {"success": True})
+                return self.http.response(url, {"id": "T1", "name": "sale", "status": "APPROVED", "language": "ru",
+                                               "components": ARGUMENTS["edit_template"]["components"]})
+            return original_answer(method, url, payload, params)
+        self.http.answer = template_answer
         broadcast = TemplateBroadcast.objects.create(pk=BROADCAST_ID, template=template, phone=self.phone, owner=self.user,
                                                      name="Sale", recipients_count=1)
         TemplateBroadcastRecipient.objects.create(broadcast=broadcast, recipient_phone=USER_PHONE)
@@ -855,7 +881,25 @@ class McpReadOnlyTests(McpSecurityCase):
             self.assertOwnAccountOnly(name, agent, tools)
 
     def test_external_requests_only_read(self):
-        self.call_every_tool()
+        template_writes = {
+            "create_template": ("POST", "WABA1/message_templates"),
+            "edit_template": ("POST", "T1"),
+            "delete_template": ("DELETE", "WABA1/message_templates"),
+        }
+        for name, arguments in ARGUMENTS.items():
+            if name in template_writes:
+                self.http.calls.clear()
+                with self.undone():
+                    data, error = self.call(name, **arguments)
+                self.assertFalse(error, data)
+                writes = [(c["method"], urlparse(c["url"]).hostname, urlparse(c["url"]).path.split("/", 2)[-1])
+                          for c in self.http.calls if c["method"] != "GET"]
+                method, path = template_writes[name]
+                self.assertEqual(writes, [(method, GRAPH_HOST, path)])
+        self.http.calls.clear()
+        for name, arguments in ARGUMENTS.items():
+            if name not in template_writes:
+                self.call(name, **arguments)
         for call in self.http.calls:
             url = urlparse(call["url"])
             if call["method"] == "GET":

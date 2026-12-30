@@ -2,7 +2,7 @@
 
 The page `/waba/broadcast/` sends an approved template to a list of recipients from one of the user's WABA numbers.
 
-1. Choose the sender number and the template. The templates of a number are updated with "Refresh templates" on its page.
+1. Choose the sender number and the template. The templates of a number are updated with "Refresh templates" on its page; "Add New" opens the form of a [new template](waba.md#creating-and-editing-templates).
 2. Fill in the template variables; a media header takes an uploaded file.
 3. Enter the recipients, one per line, or attach a CSV file.
 4. Optionally set the time to send.

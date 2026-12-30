@@ -1,5 +1,6 @@
 -r production.txt
 
+a2a-sdk[http-server]==1.4.1
 wagtail
 wagtailcodeblock
 django-hijack

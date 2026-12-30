@@ -4402,3 +4402,276 @@ msgstr "Инструменты, которые меняют данные"
 #: separator/mcp/admin.py
 msgid "Tools that only read"
 msgstr "Инструменты, которые только читают"
+
+#: separator/waba/template_management.py
+msgid "Utility"
+msgstr "Сервисный"
+
+#: separator/waba/template_management.py
+msgid "Marketing"
+msgstr "Маркетинг"
+
+#: separator/waba/template_management.py
+msgid "Authentication"
+msgstr "Код подтверждения"
+
+#: separator/waba/template_management.py
+msgid "Meta did not confirm the request. Check the template in WhatsApp Manager before sending it again."
+msgstr "Meta не подтвердила запрос. Прежде чем отправлять снова, проверьте шаблон в WhatsApp Manager."
+
+#: separator/waba/template_management.py
+msgid "Sample file"
+msgstr "Файл-образец"
+
+#: separator/waba/template_management.py
+msgid "Provide a list of template components with a type for each component."
+msgstr "Передайте список компонентов шаблона, у каждого должен быть тип."
+
+#: separator/waba/template_management.py
+msgid "Only approved, rejected or paused templates can be edited."
+msgstr "Изменить можно только одобренный, отклонённый или приостановленный шаблон."
+
+#: separator/waba/template_management.py
+msgid "No Meta app is connected to this account."
+msgstr "К этому аккаунту не подключено приложение Meta."
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file cannot be loaded: %(error)s"
+msgstr "Не удалось загрузить файл-образец: %(error)s"
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file does not match the header type: %(types)s is needed."
+msgstr "Файл-образец не подходит к типу заголовка: нужен %(types)s."
+
+#: separator/waba/template_management.py
+msgid "Add a sample file for the media header."
+msgstr "Добавьте файл-образец для заголовка."
+
+#: separator/waba/views.py
+#, python-format
+msgid "Template submitted to Meta. Status: %(status)s"
+msgstr "Шаблон отправлен в Meta. Статус: %(status)s"
+
+#: separator/templates/waba/template_editor.html
+msgid "Message template"
+msgstr "Шаблон сообщения"
+
+#: separator/templates/waba/template_editor.html
+msgid "Edit template"
+msgstr "Изменить шаблон"
+
+#: separator/templates/waba/template_editor.html
+msgid "Create template"
+msgstr "Создать шаблон"
+
+#: separator/templates/waba/template_editor.html
+msgid "Location"
+msgstr "Геопозиция"
+
+#: separator/templates/waba/template_editor.html
+msgid "Header text"
+msgstr "Текст заголовка"
+
+#: separator/templates/waba/template_editor.html
+msgid "Without a new file the current sample stays."
+msgstr "Если не выбрать новый файл, останется текущий образец."
+
+#: separator/templates/waba/template_editor.html
+msgid "A variable is replaced with its value when the message is sent, for example a name or an order number."
+msgstr "При отправке вместо переменной подставляется значение, например имя или номер заказа."
+
+#: separator/templates/waba/template_editor.html
+msgid "These parts of the template stay as they are:"
+msgstr "Эти части шаблона останутся без изменений:"
+
+#: separator/templates/waba/template_editor.html
+msgid "Carousel"
+msgstr "Карусель"
+
+#: separator/templates/waba/template_editor.html
+msgid "Limited-time offer"
+msgstr "Предложение с ограниченным сроком"
+
+#: separator/templates/waba/template_editor.html
+msgid "A message with a confirmation code. WhatsApp writes its text itself, in the language of the template, and adds a button that copies the code."
+msgstr "Сообщение с кодом подтверждения. Текст на языке шаблона WhatsApp пишет сам и добавляет кнопку, которая копирует код."
+
+#: separator/templates/waba/template_editor.html
+msgid "Add the warning not to share the code with anybody"
+msgstr "Добавить предупреждение никому не сообщать код"
+
+#: separator/templates/waba/template_editor.html
+msgid "The code is valid for, minutes"
+msgstr "Код действует, минут"
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave empty not to show it."
+msgstr "Оставьте пустым, чтобы не показывать."
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave empty for the standard text."
+msgstr "Оставьте пустым для стандартного текста."
+
+#: separator/templates/waba/template_editor.html
+msgid "This template fills the code into an app by itself. Change it in WhatsApp Manager."
+msgstr "Этот шаблон сам подставляет код в приложение. Измените его в WhatsApp Manager."
+
+#: separator/templates/waba/template_editor.html
+msgid "Sample value"
+msgstr "Пример значения"
+
+#: separator/templates/waba/template_editor.html
+msgid "Quick reply"
+msgstr "Быстрый ответ"
+
+#: separator/templates/waba/template_editor.html
+msgid "Link"
+msgstr "Ссылка"
+
+#: separator/templates/waba/template_editor.html
+msgid "Link address"
+msgstr "Адрес ссылки"
+
+#: separator/templates/waba/template_editor.html
+msgid "Submit to Meta"
+msgstr "Отправить в Meta"
+
+#: separator/waba/template_management.py
+#, python-format
+msgid "The sample file is larger than %(size)s MB."
+msgstr "Файл-образец больше %(size)s МБ."
+
+#: separator/waba/views.py
+#, python-format
+msgid "Meta did not give the current version of the template: %(error)s"
+msgstr "Meta не отдала текущую версию шаблона: %(error)s"
+
+#: separator/templates/waba/template_editor.html
+msgid "The text cannot start or end with a variable. A period, ! or ? after it is not a text."
+msgstr "Текст не может начинаться или заканчиваться переменной. Точка, «!» и «?» после неё не считаются текстом."
+
+#: separator/templates/waba/template_editor.html
+msgid "The header can have only one variable."
+msgstr "В заголовке может быть только одна переменная."
+
+#: separator/templates/waba/template_editor.html
+msgid "The footer cannot have variables or emoji."
+msgstr "В подвале не может быть переменных и эмодзи."
+
+#: separator/templates/waba/template_editor.html
+msgid "Enter a full address with https://. One variable {{1}} is allowed, only at the end."
+msgstr "Введите полный адрес с https://. Можно добавить одну переменную {{1}}, только в конце."
+
+#: separator/templates/waba/template_editor.html
+msgid "Enter the number with the country code, digits only."
+msgstr "Введите номер с кодом страны, только цифры."
+
+#: separator/templates/waba/template_editor.html
+msgid "The file is too large."
+msgstr "Файл слишком большой."
+
+#: separator/templates/waba/template_editor.html
+msgid "JPEG or PNG up to 5 MB."
+msgstr "JPEG или PNG до 5 МБ."
+
+#: separator/templates/waba/template_editor.html
+msgid "MP4 up to 16 MB."
+msgstr "MP4 до 16 МБ."
+
+#: separator/templates/waba/template_editor.html
+msgid "PDF up to 25 MB."
+msgstr "PDF до 25 МБ."
+
+#: separator/templates/waba/template_editor.html
+msgid "Meta reviews the template with this file; another one can be sent later."
+msgstr "С этим файлом Meta проверяет шаблон, при отправке можно приложить другой."
+
+#: separator/templates/waba/template_editor.html
+msgid "Up to 10 buttons, among them up to 2 links and 1 call: a phone number or a call on WhatsApp. Quick replies stand side by side. A message with 4 or more buttons, or with quick replies next to other buttons, opens only on a phone."
+msgstr "До 10 кнопок, из них не больше 2 ссылок и 1 звонка: номер телефона или звонок в WhatsApp. Быстрые ответы стоят рядом. Сообщение с 4 и более кнопками или с быстрыми ответами вместе с другими кнопками открывается только на телефоне."
+
+#: separator/waba/template_management.py
+msgid "Only lowercase Latin letters, digits and underscores."
+msgstr "Только строчные латинские буквы, цифры и знак подчёркивания."
+
+#: separator/templates/waba/template_editor.html
+msgid "Write a variable as {{1}} or {{first_name}}: in double curly braces a number, or lowercase Latin letters, digits and underscores, a letter first."
+msgstr "Пишите переменную как {{1}} или {{first_name}}: в двойных фигурных скобках номер либо строчные латинские буквы, цифры и знак подчёркивания, первой — буква."
+
+#: separator/templates/waba/template_editor.html
+msgid "The type of the variables is a number, and the text has names. Change the type or the text."
+msgstr "Выбран тип переменных «Номер», а в тексте есть названия. Измените тип или текст."
+
+#: separator/templates/waba/template_editor.html
+msgid "The type of the variables is a name, and the text has numbers. Change the type or the text."
+msgstr "Выбран тип переменных «Название», а в тексте есть номера. Измените тип или текст."
+
+#: separator/templates/waba/template_editor.html
+msgid "Number the variables without gaps: {{1}}, {{2}}, {{3}}."
+msgstr "Нумеруйте переменные без пропусков: {{1}}, {{2}}, {{3}}."
+
+#: separator/templates/waba/template_editor.html
+msgid "Type of variables"
+msgstr "Тип переменных"
+
+#: separator/templates/waba/template_editor.html
+msgid "The file does not match the header type."
+msgstr "Файл не подходит к типу заголовка."
+
+#: separator/templates/waba/template_editor.html
+msgid "Preview"
+msgstr "Предпросмотр"
+
+#: separator/templates/waba/template_editor.html
+msgid "See all options"
+msgstr "Все варианты"
+
+#: separator/templates/waba/template_editor.html
+msgid "Copy code"
+msgstr "Скопировать код"
+
+#: separator/templates/waba/template_editor.html
+msgid "*123456* is your verification code."
+msgstr "Ваш код подтверждения — *123456*."
+
+#: separator/templates/waba/template_editor.html
+msgid "For your security, do not share this code."
+msgstr "Из соображений безопасности не сообщайте никому этот код."
+
+#: separator/templates/waba/template_editor.html
+msgid "This code expires in {minutes} minutes."
+msgstr "Срок действия кода: {minutes} мин."
+
+#: separator/waba/template_management.py
+msgid "All variables of a template must be of one type: numbers like {{1}} or names like {{first_name}}."
+msgstr "Все переменные шаблона должны быть одного типа: номера вида {{1}} или названия вида {{first_name}}."
+
+#: separator/waba/template_management.py
+msgid "The type of variables of an existing template cannot be changed."
+msgstr "Тип переменных существующего шаблона изменить нельзя."
+
+#: separator/templates/waba/template_editor.html
+msgid "All variables of a template are of one type: a change of the type changes them in the texts."
+msgstr "В шаблоне все переменные одного типа: при смене типа они заменятся в текстах."
+
+#: separator/templates/waba/template_editor.html
+msgid "Too many variables for such a short text. Words to add: {words}."
+msgstr "Слишком много переменных для такого короткого текста. Не хватает слов: {words}."
+
+#: separator/templates/waba/template_editor.html
+msgid "Leave no more than one empty line in a row."
+msgstr "Оставьте не больше одной пустой строки подряд."
+
+#: separator/templates/waba/template_editor.html
+msgid "The header cannot have emoji, asterisks or other formatting."
+msgstr "В заголовке не может быть эмодзи, звёздочек и другого форматирования."
+
+#: separator/templates/waba/template_editor.html
+msgid "The text of a button cannot have variables, emoji or formatting."
+msgstr "В тексте кнопки не может быть переменных, эмодзи и форматирования."
+
+#: separator/templates/waba/template_editor.html
+msgid "Every button needs its own text."
+msgstr "У каждой кнопки должен быть свой текст."

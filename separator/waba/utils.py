@@ -318,7 +318,7 @@ def call_api(app: App=None, waba: Waba=None, endpoint: str=None, method="get", p
             else:
                 resp = requests.post(f"{base_url}/{endpoint}", json=payload, headers=headers, timeout=timeout)
         elif method == "delete":
-            resp = requests.delete(f"{base_url}/{endpoint}", json=payload, headers=headers, timeout=timeout)
+            resp = requests.delete(f"{base_url}/{endpoint}", params=payload, headers=headers, timeout=timeout)
         
         try:
             resp.raise_for_status()
@@ -600,23 +600,26 @@ def send_message_from_phone(phone, message, template=None):
         return {"error": True, "message": str(e)}
 
 
-def delete_template_remote(template):
-    waba = template.waba
-    endpoint = f"{waba.waba_id}/message_templates"
-    attempts = [
-        {"name": template.name},
-        {"name": template.name, "hsm_id": template.id},
-        {"name": template.name, "template_id": template.id},
-    ]
-
-    last_error = None
-    for params in attempts:
+def upload_file_handle(waba, content, mime_type, file_name):
+    """The handle of a file uploaded with the Resumable Upload API, as the samples of templates take it
+    (developers.facebook.com/docs/graph-api/guides/upload)."""
+    app, access_token = get_api_credentials(waba=waba)
+    session = call_api(waba=waba, endpoint=f"{app.client_id}/uploads", method="post", payload={
+        "file_name": file_name, "file_length": len(content), "file_type": mime_type,
+    })
+    response = requests.post(
+        f"{API_URL}/v{app.api_version}.0/{session['id']}", data=content, timeout=(10, 60),
+        headers={"Authorization": f"OAuth {access_token}", "file_offset": "0"},
+    )
+    try:
+        response.raise_for_status()
+    except requests.exceptions.HTTPError as e:
         try:
-            return call_api(waba=waba, endpoint=endpoint, method="delete", payload=params)
-        except Exception as e:
-            last_error = e
-
-    return {"error": True, "message": str(last_error) if last_error else "delete failed"}
+            details = response.json()
+        except ValueError:
+            details = {"error": response.text}
+        raise Exception(details) from e
+    return response.json()["h"]
 
 
 def build_media_proxy_url(host, phone, media_id, filename):

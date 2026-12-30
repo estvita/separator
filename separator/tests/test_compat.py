@@ -401,12 +401,16 @@ def external_urls():
     """(kind, path as listed, path to resolve) from separator/tests/compat/external_urls.txt."""
     for line in _lines("external_urls.txt"):
         kind, raw = line.split()
-        if kind not in ("http", "http-vendor", "ws"):
+        if kind not in ("http", "http-vendor", "asgi-vendor", "ws"):
             raise ValueError(f"external_urls.txt: unknown kind {kind!r} for {raw}")
         yield kind, raw, raw.format(HEALTH_CHECK_TOKEN=getattr(settings, "HEALTH_CHECK_TOKEN", ""))
 
 
 def url_is_served(kind, path):
+    if kind == "asgi-vendor":
+        from separator.home.mcp.a2a import PATHS
+
+        return path in PATHS
     if kind == "ws":
         from separator.asterx.routing import websocket_urlpatterns as asterx_patterns
         from separator.waba.routing import websocket_urlpatterns as waba_patterns
@@ -421,7 +425,7 @@ def url_is_served(kind, path):
 
 def _checked_urls():
     vendor = "separator.home" in settings.INSTALLED_APPS
-    return [(kind, raw, path) for kind, raw, path in external_urls() if kind != "http-vendor" or vendor]
+    return [(kind, raw, path) for kind, raw, path in external_urls() if not kind.endswith("-vendor") or vendor]
 
 
 # MCP server -------------------------------------------------------------------------------------

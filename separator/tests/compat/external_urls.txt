@@ -58,6 +58,8 @@ http-vendor /health/{HEALTH_CHECK_TOKEN}/  # origin health check by the Cloudfla
 http-vendor /api/v3/  # Wagtail API: content editing through MCP
 http-vendor /billing/placement/  # billing placement in Bitrix24
 http /mcp/  # MCP server
+asgi-vendor /.well-known/agent-card.json  # A2A agents discover the public site agent
+asgi-vendor /a2a  # A2A clients call the public site agent
 http-vendor /protected/document/  # invoice and act links the MCP server gives to clients
 # Twenty app sends operator replies through this endpoint.
 http /api/twenty/send/  # Twenty app

@@ -36,7 +36,7 @@ Check tests of webhook handling against the documentation of the service that se
 
 ## MCP server for AI agents
 
-`/mcp` ([mcp.md](mcp.md)) serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/mcp/data.py`, channels and templates in `separator/mcp/channels.py`, broadcasts in `separator/mcp/broadcasts.py`, what a tool is made of in `separator/mcp/tools.py`. The private `separator/home/mcp/` adds billing (tools in `billing.py`, sections in `sections.py`) and the public tools of the site: prices, search, pages (`site.py`). `separator/mcp` never imports `separator.home`: another app adds its tools and sections in `AppConfig.ready()`.
+`/mcp` ([mcp.md](mcp.md)) serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/mcp/data.py`, channels and templates in `separator/mcp/channels.py`, broadcasts in `separator/mcp/broadcasts.py`, what a tool is made of in `separator/mcp/tools.py`. The private `separator/home/mcp/` adds billing (tools in `billing.py`, sections in `sections.py`) and registers the public prices, search and pages tools from `separator/mcp/site.py`. `separator/mcp` never imports `separator.home`: another app adds its tools and sections in `AppConfig.ready()`.
 
 - Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `get_client` section.
 - If it is not, propose MCP changes in the same reply as the main plan, without waiting to be asked:

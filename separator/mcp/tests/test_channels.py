@@ -1,9 +1,10 @@
 """What the template tools of the MCP server do for the client (separator/mcp/channels.py)."""
 
+from functools import partial
 from unittest import mock
 
 import requests
-from django.contrib.admin.models import LogEntry
+from django.contrib.admin.models import ADDITION, LogEntry
 from django.test import TestCase
 
 from separator.users.models import User
@@ -126,3 +127,77 @@ class TemplateTests(ChannelCase):
         with self.meta() as request:
             self.refused("app_not_connected", "sync_templates", waba_id="100")
         request.assert_not_called()
+
+
+class TemplateChangeTests(ChannelCase):
+    """What Meta gets and answers: separator/waba/tests/test_template_management.py. Here is what the agent sees."""
+
+    BODY = {"type": "BODY", "text": "Hi {{1}}", "example": {"body_text": [["Ann"]]}}
+    IMAGE = {"type": "HEADER", "format": "IMAGE"}
+
+    def meta(self, *replies):
+        patcher = mock.patch("separator.waba.utils.call_api", side_effect=list(replies))
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def create(self, call=None, **arguments):
+        return (call or self.ok)("create_template", **{
+            "waba_id": "100", "name": "sale", "language": "ru", "category": "UTILITY", "components": [self.BODY], **arguments,
+        })
+
+    def test_create(self):
+        self.meta({"id": "T9", "status": "PENDING", "category": "UTILITY"})
+        data = self.create()
+        self.assertEqual({key: data[key] for key in ("template_id", "waba_id", "name", "lang", "category", "status")}, {
+            "template_id": "T9", "waba_id": "100", "name": "sale", "lang": "ru", "category": "UTILITY", "status": "PENDING"})
+        self.assertEqual((data["meta_components"], data["variables"]), ([self.BODY], ["1"]))
+        entry = LogEntry.objects.get()
+        self.assertEqual((entry.action_flag, entry.get_edited_object()), (ADDITION, Template.objects.get(id="T9")))
+
+    def test_a_link_to_the_sample_is_uploaded(self):
+        send = self.meta({"id": "T9", "status": "PENDING"})
+        header = {**self.IMAGE, "example": {"header_handle": ["https://site.example/1.jpg"]}}
+        file = mock.MagicMock()
+        file.__enter__.return_value.iter_content.return_value = [b"\xff\xd8\xff"]
+        with mock.patch("separator.waba.utils.request_media_url", return_value=file) as link, \
+                mock.patch("separator.waba.utils.upload_file_handle", return_value="4::H"):
+            data = self.create(components=[header, self.BODY])
+        link.assert_called_once_with("https://site.example/1.jpg", public_only=True)
+        self.assertEqual(send.call_args.kwargs["payload"]["components"][0]["example"], {"header_handle": ["4::H"]})
+        self.assertNotIn("4::H", str(data))
+
+    def test_refusals_change_nothing(self):
+        send = self.meta(Exception({"error": {"message": "Invalid parameter", "code": 100, "error_user_msg": "Exists"}}))
+        data = self.create(partial(self.refused, "meta_api_error"))
+        self.assertEqual((data["message"], data["details"]["code"]), ("Exists", 100))
+        send.reset_mock()
+        self.create(partial(self.refused, "media_error"), components=[self.IMAGE, self.BODY])
+        self.assertIn("language", self.create(partial(self.refused, "invalid_arguments"), language="xx")["fields"])
+        self.create(partial(self.refused, "waba_not_found"), waba_id="300")
+        self.template(status="PENDING")
+        self.refused("invalid_arguments", "edit_template", template_id="T1", components=[self.BODY])
+        self.refused("template_not_found", "edit_template", template_id="T7", components=[self.BODY])
+        Waba.objects.update(app=None)
+        self.create(partial(self.refused, "app_not_connected"))
+        self.refused("app_not_connected", "delete_template", template_id="T1")
+        send.assert_not_called()
+        self.assertEqual((Template.objects.count(), LogEntry.objects.count()), (1, 0))
+
+    def test_edit(self):
+        self.template(category="UTILITY")
+        new = {"type": "BODY", "text": "New"}
+        send = self.meta({"success": True}, {"id": "T1", "name": "sale", "language": "ru", "category": "UTILITY",
+                                             "status": "PENDING", "components": [new]})
+        self.refused("invalid_arguments", "edit_template", template_id="T1", components=[new], category="MARKETING")
+        data = self.ok("edit_template", template_id="T1", components=[new])
+        self.assertEqual(send.call_args_list[0].kwargs["payload"], {"components": [new]})
+        self.assertEqual((data["status"], data["meta_components"]), ("PENDING", [new]))
+
+    def test_delete(self):
+        self.template()
+        self.meta({"success": True})
+        self.assertEqual(self.ok("delete_template", template_id="T1"),
+                         {"deleted": True, "waba_id": "100", "template_id": "T1"})
+        self.assertFalse(Template.objects.exists())
+        self.assertEqual(LogEntry.objects.get().get_edited_object(), self.waba)
+        self.refused("template_not_found", "delete_template", template_id="T1")

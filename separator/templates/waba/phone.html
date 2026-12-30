@@ -113,7 +113,9 @@
             <input type="hidden" name="tab" value="templates">
             <button type="submit" class="btn btn-secondary btn-sm">{% trans "Refresh templates" %}</button>
           </form>
-          <a target="_blank" href="https://business.facebook.com/latest/whatsapp_manager/message_templates">{% trans "Add New" %}</a>
+          {% if manage_templates %}
+          <a href="{% url 'waba-template-create' phone.phone_id %}">{% trans "Add New" %}</a>
+          {% endif %}
         </div>
       </div>
       <form method="POST" class="mb-3" id="templates-form">
@@ -125,6 +127,7 @@
             <thead>
               <tr>
                 <th>{% trans "Name" %}</th>
+                <th>{% trans "Status" %}</th>
                 <th>{% trans "Default" %}</th>
                 <th>{% trans "Template type" %}</th>
                 <th>{% trans "Language" %}</th>
@@ -136,7 +139,12 @@
             <tbody>
               {% for template in templates %}
               <tr>
-                <td>{{ template.name }}</td>
+                <td>
+                  {% if manage_templates and template.can_edit %}
+                    <a href="{% url 'waba-template-edit' phone.phone_id template.id %}">{{ template.name }}</a>
+                  {% else %}{{ template.name }}{% endif %}
+                </td>
+                <td>{{ template.status }}</td>
                 <td>
                   <input type="checkbox" name="default_template" value="{{ template.id }}" {% if template.default %}checked{% endif %}>
                 </td>
@@ -153,7 +161,7 @@
               </tr>
               {% empty %}
               <tr>
-                <td colspan="7">{% trans "No templates found." %}</td>
+                <td colspan="8">{% trans "No templates found." %}</td>
               </tr>
               {% endfor %}
             </tbody>

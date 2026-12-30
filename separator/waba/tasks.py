@@ -9,6 +9,7 @@ import logging
 from celery import shared_task
 from urllib3.exceptions import NewConnectionError
 
+from . import template_management
 from .models import (
     App, PartnerApp, Waba, Phone, Template, Ctwa, CtwaEvents, TemplateBroadcast, TemplateBroadcastRecipient,
 )
@@ -805,12 +806,7 @@ def delete_template(template_id, owner_id=None):
     if owner_id and template.waba.owner_id != owner_id:
         raise Exception(f"Template {template_id} does not belong to user {owner_id}")
 
-    remote_result = utils.delete_template_remote(template)
-    if isinstance(remote_result, dict) and remote_result.get("error"):
-        raise Exception(str(remote_result))
-
-    template.delete()
-    return remote_result
+    return template_management.delete_template(template)
 
 # https://developers.facebook.com/docs/marketing-api/conversions-api/business-messaging/#ads-that-click-to-whatsapp
 @shared_task(queue='waba', **RETRY_KWARGS)

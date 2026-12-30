@@ -105,7 +105,7 @@ One set for everybody, and every agent sees all of it, before the login too. A t
 A `change` permission also opens what needs the `view` one.
 
 A public tool (`permission=None`) works without a login, knows no client and shows only what the site shows to every
-visitor. This repository has none; an app of its own can add them.
+visitor. The site app registers `get_prices`, `search`, and `fetch` from `separator/mcp/site.py`.
 
 | Tool | Does | Permission for any client |
 |---|---|---|
@@ -120,6 +120,9 @@ visitor. This repository has none; an app of its own can add them.
 | `get_bitrix_status` | a Bitrix24 portal: access of our apps, open lines, connectors of the client's channels | `bitrix.view_appinstance` |
 | `list_templates` | message templates with their text, parameters and buttons | `waba.view_template` |
 | `sync_templates` | **changes**: reloads the templates of an account from Meta | `waba.change_template` |
+| `create_template` | **changes**: creates a template in Meta and sends it for review | `waba.add_template` |
+| `edit_template` | **changes**: replaces the parts of a template in Meta and sends it for review again | `waba.change_template` |
+| `delete_template` | **changes**: deletes one language of a template in Meta | `waba.delete_template` |
 | `preview_broadcast` | checks a WhatsApp broadcast before the launch: text, recipients, limit | `waba.add_templatebroadcast` |
 | `launch_broadcast` | **changes**: sends a broadcast now or at a time | `waba.add_templatebroadcast` |
 | `get_broadcast` | a broadcast: recipients by status, errors | `waba.view_templatebroadcast` |
