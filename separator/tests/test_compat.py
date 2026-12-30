@@ -461,11 +461,12 @@ def mcp_contract(home=True):
     """Protocol version and tool input schemas the MCP server offers to agents of staff; home=False: without the tools
     and get_client sections of separator.home."""
     from separator.mcp import data, server
+    from separator.mcp.tools import ADDED_TOOLS
 
     user = _AllPermissions()
     tools = {}
     for name, tool in server.TOOLS.items():
-        if not home and tool.run.__module__.startswith("separator.home."):
+        if not home and name in ADDED_TOOLS:  # also when its code is public: only separator.home registers it
             continue
         declared = server.declaration(name, tool, user)
         schema = declared.input_schema

@@ -245,11 +245,11 @@ Every task updates the `## Unreleased` section:
   - one-off commands: before migrations, after migrations or after all nodes switch;
   - re-registration in external systems;
   - service configuration changes on the servers: only as an entry for the owner, the deploy agent does not apply them.
-- **Owner**: what the owner does by hand after the deploy, outside the servers; the deploy agent only reports it, and these entries do not stop the fast mode:
+- **Owner**: what the owner does by hand after the deploy, outside the servers; the deploy agent only reports it:
   - building and uploading the amo widget archive.
 - **Compatibility**: deferred removal items added and removals done.
 
-Leave an empty subsection empty. For the deploy agent, no entries means no actions outside the code.
+Leave an empty subsection empty. For the deploy agent, no entries means no actions outside the code. Say in every "Deploy" entry when it is done: one that needs something before or during the deploy stops the agent, one for after it does not, in the fast mode too.
 
 ## Before finishing a task
 

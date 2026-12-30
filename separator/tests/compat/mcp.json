@@ -423,33 +423,6 @@
           "type": "string"
         }
       }
-    },
-    "get_prices": {
-      "read_only": true,
-      "required": [],
-      "arguments": {}
-    },
-    "search": {
-      "read_only": true,
-      "required": [
-        "query"
-      ],
-      "arguments": {
-        "query": {
-          "type": "string"
-        }
-      }
-    },
-    "fetch": {
-      "read_only": true,
-      "required": [
-        "id"
-      ],
-      "arguments": {
-        "id": {
-          "type": "string"
-        }
-      }
     }
   }
 }
