@@ -18,6 +18,7 @@ from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect
 from django.utils import translation
 from django.views.decorators.csrf import csrf_exempt
 from jsonschema import Draft202012Validator
@@ -41,9 +42,8 @@ from .tools import ADDED_TOOLS, Call, Refused, any_client, string
 
 logger = logging.getLogger("django")
 
-NAME = "biz.separator/separator"
 TITLE = "Separator"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DESCRIPTION = (
     "Channels, templates, broadcasts and billing of your Separator account" if apps.is_installed("separator.home")
     else "Channels, templates and broadcasts of your Separator account"
@@ -169,6 +169,12 @@ def run_tool(user, agent, name, arguments, tools, request=None):
 # Protocol -----------------------------------------------------------------------------------------
 
 
+def server_name(request):
+    """The name of the server at this address, as in the MCP Registry: kz.gulin/whatsapp-broadcast for gulin.kz."""
+    domain = request.get_host().partition(":")[0]
+    return ".".join(reversed(domain.split("."))) + "/whatsapp-broadcast"
+
+
 def instructions(user, tools):
     """Before the login these are the client's: the agent keeps them after it."""
     public = ", ".join(name for name, tool in tools.items() if tool.public)
@@ -200,7 +206,7 @@ def build_server(user, agent, request, tools):
         )
 
     return Server(
-        NAME, version=VERSION, title=TITLE, description=DESCRIPTION, instructions=instructions(user, tools),
+        server_name(request), version=VERSION, title=TITLE, description=DESCRIPTION, instructions=instructions(user, tools),
         on_list_tools=list_tools, on_call_tool=call_tool,
         get_tool_input_schema=lambda name: None,  # or the library lists the tools before every call
     )
@@ -243,6 +249,14 @@ def is_open(request, message):
     params = message.get("params")
     name = params.get("name") if isinstance(params, dict) else None
     return isinstance(name, str) and name in TOOLS and TOOLS[name].public
+
+
+def is_browser(request):
+    """True: a person opened the address in a browser. Agents that ask by GET name no text/html and get 401 or 405."""
+    return (
+        request.method == "GET" and "Authorization" not in request.headers
+        and "text/html" in request.headers.get("Accept", "")
+    )
 
 
 def sign_in_answer(message, challenge):
@@ -297,6 +311,10 @@ async def exchange(request, body, server, login):
 
 @csrf_exempt
 def serve(request):
+    if is_browser(request):
+        response = redirect("agents")  # the page shows this address and how to connect an agent
+        response["Cache-Control"] = "no-store"  # the same address answers agents
+        return response
     scheme, _, value = request.headers.get("Authorization", "").partition(" ")
     token = find_token(value.strip()) if scheme.lower() == "bearer" else None
     user = token_user(token) if token else None
@@ -335,7 +353,7 @@ def serve(request):
 def _card(request):
     return {
         "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
-        "name": NAME,
+        "name": server_name(request),
         "version": VERSION,
         "title": TITLE,
         "description": DESCRIPTION,
@@ -356,7 +374,7 @@ def catalog(request):
     return public_json({
         "specVersion": "1.0",
         "entries": [{
-            "identifier": "urn:air:separator.biz:mcp:separator",
+            "identifier": f"urn:air:{request.get_host().partition(':')[0]}:mcp:separator",
             "type": "application/mcp-server-card+json",
             "data": _card(request),
         }],

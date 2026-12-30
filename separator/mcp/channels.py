@@ -508,7 +508,8 @@ META_FIELDS_NOTE = (
     "- owner_business_info: business portfolio that owns the WABA.\n"
 )
 PHONE_STATUS_DESCRIPTION = (
-    "State of a client's WhatsApp Cloud API number (phone). " + PARTS_NOTE +
+    "State of one WhatsApp Cloud API number (phone) of a client in Meta: use it when the number does not send or receive "
+    "messages. A problem of the whole account: get_waba_status; of calls over SIP: get_sip_status. " + PARTS_NOTE +
     "- subscription: our paid period (date_end, expired; date_end=null means no limit).\n"
     "- phone: Meta GET /{phone_number_id}.\n"
     + ROUTING_ROLES_NOTE +
@@ -522,7 +523,8 @@ PHONE_STATUS_DESCRIPTION = (
     "Meta error)."
 )
 SIP_STATUS_DESCRIPTION = (
-    "SIP registration of a client's WhatsApp Cloud API number. "
+    "SIP registration of a client's WhatsApp Cloud API number: use it when its calls do not reach a PBX, a SIP extension or "
+    "Bitrix24 telephony. Calls in the browser: get_softphone_calls; messages: get_phone_status. "
     "The check makes sense only for numbers with type=cloud in get_client waba_phones. " + PARTS_NOTE +
     "- subscription: our paid period (date_end, expired).\n"
     "- call_dest: where calls of the number go in our settings: b24, ext, pbx, amo or twenty (browser softphone "
@@ -553,7 +555,9 @@ CALL_PERMISSION_DESCRIPTION = (
     "Meta error)."
 )
 WABA_STATUS_DESCRIPTION = (
-    "State of a client's WhatsApp Business account (waba_id). " + PARTS_NOTE +
+    "State of a client's WhatsApp Business account (waba_id) in Meta: use it for what concerns the whole account (review, "
+    "business verification, webhooks). One number: get_phone_status, which holds the state of its account too. "
+    + PARTS_NOTE +
     "- waba: Meta GET /{waba_id}.\n"
     "- our_app: our Meta app ids for this WABA; expected_subscribed_app_id is the app that must receive "
     "the WABA webhooks (null when no app is connected).\n"
@@ -569,7 +573,8 @@ WEB_CALL_FIELDS_NOTE = (
     "(the call log was handed to the CRMs of the number); recording (a recording is kept, 2 days)."
 )
 AMO_CALLS_DESCRIPTION = (
-    "WhatsApp calls of a client's WhatsApp Cloud API number in the amoCRM widget.\n"
+    "WhatsApp calls of a client's WhatsApp Cloud API number in the amoCRM widget: use it when calls do not ring in amoCRM. "
+    "Any other question about calls in the browser: get_softphone_calls.\n"
     "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
     "- call_dest: amo means the calls ring in the amoCRM widget of route's account and on the owner's softphone "
     "page; other values mean amoCRM gets no calls.\n"
@@ -583,7 +588,8 @@ AMO_CALLS_DESCRIPTION = (
 )
 SOFTPHONE_CALLS_DESCRIPTION = (
     "Browser softphone of a client's WhatsApp Cloud API number (call_dest amo or twenty: calls ring on the "
-    "owner's page /waba/phone/ and in the amoCRM widget or the Twenty app).\n"
+    "owner's page /waba/phone/ and in the amoCRM widget or the Twenty app): use it for its latest calls and for who can "
+    "answer now. Calls do not ring in amoCRM: get_amo_calls; calls over SIP: get_sip_status.\n"
     "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
     "- call_dest: the softphone works only with amo (amoCRM widget) or twenty (Twenty app); a number goes to one "
     "CRM at a time.\n"

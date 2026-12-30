@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from separator.users.models import User
 
+from .. import server
 from .testing import RESOURCE, Agent
 
 
@@ -131,6 +132,11 @@ class DiscoveryTests(LoginCase):
         self.assertEqual(catalog["Content-Type"], "application/ai-catalog+json")
         (entry,) = catalog.json()["entries"]
         self.assertEqual((entry["type"], entry["data"]), (card["Content-Type"], card.json()))
+
+    def test_the_name_of_the_server_is_made_of_its_domain(self):
+        with override_settings(ALLOWED_HOSTS=["shop.example.com"]):
+            card = self.client.get("/.well-known/mcp/server-card.json", headers={"host": "shop.example.com"}).json()
+        self.assertEqual((card["name"], card["version"]), ("com.example.shop/whatsapp-broadcast", server.VERSION))
 
     def test_every_page_takes_the_host_of_the_request(self):
         """The same code serves every domain of the installation."""

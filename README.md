@@ -6,18 +6,18 @@ Documentation: [separator.readthedocs.io](https://separator.readthedocs.io/).
 
 **Channels**
 
-- WhatsApp Cloud API (WABA): messages, templates, broadcasts, calls with a browser softphone — [docs](docs/waba.md)
+- WhatsApp Cloud API (WABA): messages, templates, broadcasts, calls with a browser softphone — [docs](docs/waba.md), [broadcasts](docs/waba_broadcasts.md), [calls](docs/waba_calls.md)
 - WhatsApp Web — [docs](docs/waweb.md)
-- Telegram bots
-- OLX — [docs](docs/olx.md)
+- Telegram bots — [docs](docs/telegram.md)
+- OLX — [docs](docs/olx.md), [adverts](docs/olx_adverts.md)
 - Asterisk PBX (AsterX) — [docs](docs/asterx.md)
 - Chat-bot connector BitBot: Dify, Typebot, Langflow — [docs](docs/bitbot.md)
 
 **CRMs**
 
 - Bitrix24: open lines, telephony, local and marketplace apps with OAuth 2.0 — [docs](docs/bitrix.md)
-- amoCRM / Kommo
-- Twenty
+- amoCRM / Kommo — [docs](docs/amo.md)
+- Twenty — [docs](docs/twenty.md)
 
 **AI agents**
 

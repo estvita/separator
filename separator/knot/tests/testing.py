@@ -106,6 +106,8 @@ class FakeHttp:
             return self.response(url, {"url": "https://lookaside.fbsbx.com/media", "mime_type": "image/jpeg"})
         if "/v1/audio/transcriptions" in url:
             return self.response(url, {"text": "voice transcript", "usage": {"total_tokens": 12}})
+        if url.endswith("/rest/profile"):
+            return self.response(url, {"result": {"ID": "1", "ADMIN": True}})
         if "/rest/" in url:
             if url.endswith("imopenlines.dialog.get"):
                 dialog_id = (payload or {}).get("DIALOG_ID")

@@ -82,3 +82,39 @@ After installing the Bitrix24 app on your portal, go to the Lead timeline and se
 + Make sure separator/bitrix/views.py routes requests to it in `process_placement`.
 + Add the placement in admin (`/bitrix/plasement/`) so `register_placements()` binds it during install/reinstall.
 + In `Handler URL`, you can use a relative path (for internal handler) or an external `https://...` URL; an external URL opens in the Bitrix24 slider.
+
+## Features
+
+A feature is a REST call that Separator makes on every portal when the app is installed, for example to register a robot. Admin panel → **Bitrix → Features**:
+
++ **Apps** – the apps that get the feature
++ **Method**, **Payload** – the REST method and its parameters (an object or a list of objects)
++ **Placements** – placement codes, one per line; the call is repeated for each with its `PLACEMENT`
++ **Code** – with a code, each portal gets a grant (**Feature grants**) with an optional end date
++ **Active** – an inactive feature is not registered, and its robot does nothing
+
+Robots need the `bizproc` permission and call `https://example.com/api/bitrix/bizproc/`. The code of the robot is the code of the feature:
+
+| Code | What the robot does |
+| --- | --- |
+| `separator_auto_finish_chat` | closes the open line chats of the deal or lead |
+| `separator_ctwa_tracker` | sends a conversion of a Click to WhatsApp ad to Meta |
+
+Example for the method `bizproc.robot.add`:
+
+```json
+{
+  "CODE": "separator_auto_finish_chat",
+  "HANDLER": "https://example.com/api/bitrix/bizproc/",
+  "AUTH_USER_ID": 1,
+  "NAME": "Finish the chat"
+}
+```
+
+`separator_ctwa_tracker` reads these properties of the robot:
+
++ `ctwa_id` – the ad click; or `client_phone`, the client's number, to find it
++ `event_name` – the Meta event, for example `Purchase`; without it nothing is sent
++ `amount`, `currency` – optional
+
+While its grant is active, Separator writes the click and the ad to the fields `UF_CRM_SEPARATOR_CTWA_ID` and `UF_CRM_SEPARATOR_SOURCE_ID` of the lead and the deal. Create these fields in the CRM.

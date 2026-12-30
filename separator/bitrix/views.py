@@ -3,6 +3,7 @@ import uuid
 import logging
 import requests
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from django.db.models import Q
 from django.contrib import messages
@@ -263,6 +264,16 @@ def placement_job(request, key):
     """Outcome of a placement action's Celery job (separator.knot.jobs), polled by static/js/placement.js."""
     return JsonResponse(knot_jobs.state(key))
 
+def save_portal_protocol(install, response):
+    """Save the protocol the portal has just answered over; without it the portal's REST is called over https."""
+    protocol = urlparse(response.url).scheme
+    Bitrix.objects.update_or_create(
+        member_id=install["member_id"],
+        defaults={"protocol": protocol},
+        create_defaults={"domain": install["domain"], "protocol": protocol},
+    )
+
+
 @csrf_exempt
 def app_install(request):
     if request.method == "HEAD":
@@ -299,6 +310,7 @@ def app_install(request):
                 resp = e.response.json()
                 error_description = resp.get("error_description", "")
                 if "Handler already binded" in error_description:
+                    save_portal_protocol(install, e.response)
                     return render(request, "bitrix/install_finish.html")
                 error_detail = f"Status: {e.response.status_code}, Response: {resp}"
             except ValueError:
@@ -310,6 +322,7 @@ def app_install(request):
         messages.error(request, f"Installation failed. Error connecting to Bitrix ({domain}): {error_detail}")
         return redirect("/")
 
+    save_portal_protocol(install, response)
     return render(request, "bitrix/install_finish.html")
 
 

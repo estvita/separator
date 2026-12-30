@@ -20,6 +20,7 @@ Claude Code: `claude mcp add --transport http separator https://<domain>/mcp`, t
 - Connecting, the list of tools and the calls of public tools (section 3) need no login (`is_open()` in
   `separator/mcp/server.py`). Everything else without a token gets 401 with the address of the login: the agent asks the
   person to sign in and repeats the call. An agent with a wrong or expired token gets 401 to everything.
+- A person who opens the address in a browser (GET with `text/html` in `Accept`, no token) is sent to the page "AI agents".
 - ChatGPT asks to sign in only by its own marks: `securitySchemes` in `_meta` of every tool (a draft of MCP, SEP-1488) and
   `mcp/www_authenticate` in the body of the 401. Other agents ignore both and read the status and `WWW-Authenticate`.
 - The list and the instructions before the login are those of a client. The agent is told not to keep this list
@@ -36,13 +37,58 @@ A bot has no browser: it logs in with an ID and a secret (OAuth client credentia
    permissions of sections 3 and 4.
 2. Admin → OpenID Connect IdP → Clients → Add: a name (it goes to the logs and the admin history) and the
    bot's user as Owner; the other fields are filled in. Copy the secret at once, it is shown only here.
-3. Give the bot the address, the ID and the secret. In Python the library does the rest:
+3. Give the bot the address, the ID and the secret. In Python the `mcp` library does the rest:
 
 ```python
-from mcp.client.auth.extensions.client_credentials import ClientCredentialsOAuthProvider
+import asyncio
 
-auth = ClientCredentialsOAuthProvider("https://<domain>/mcp", storage, client_id, client_secret, issuer="https://<domain>")
+from mcp import Client
+from mcp.client.auth.extensions.client_credentials import ClientCredentialsOAuthProvider
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+from mcp.shared.auth import OAuthToken
+
+SITE = "https://<domain>"
+CLIENT_ID = "<id>"
+CLIENT_SECRET = "<secret>"
+
+
+class TokenStorage:
+    """Keeps the token while the bot runs; the library gets a new one when the server refuses it."""
+
+    tokens = None
+
+    async def get_tokens(self):
+        # No token yet: a wrong one makes the server answer 401, and the library logs in.
+        return self.tokens or OAuthToken(access_token="none")
+
+    async def set_tokens(self, tokens):
+        self.tokens = tokens
+
+    async def get_client_info(self):
+        return None
+
+    async def set_client_info(self, client_info):
+        pass
+
+
+storage = TokenStorage()  # one for all connections of the bot
+
+
+async def main():
+    auth = ClientCredentialsOAuthProvider(f"{SITE}/mcp", storage, CLIENT_ID, CLIENT_SECRET, issuer=SITE)
+    async with create_mcp_http_client(auth=auth) as http:
+        async with Client(streamable_http_client(f"{SITE}/mcp", http_client=http)) as client:
+            for tool in (await client.list_tools()).tools:
+                print(tool.name, list(tool.input_schema["properties"]))
+
+
+asyncio.run(main())
 ```
+
+The bot must log in before it asks for the list of tools. The list is open (section 1), so without a token there is no 401,
+the library does not log in, and the bot gets the list of a client: no tool in it has `client_phone` or `telegram_id`. In
+another language send any wrong token with the first request, or get a token before it. After the login `get_client`
+in the list has the arguments `phone` and `telegram_id`, if the bot's user has the permission `users.view_user`.
 
 One bot = one user = one client. To revoke access, delete the client or deactivate the user.
 
@@ -82,7 +128,9 @@ visitor. This repository has none; an app of its own can add them.
 An app of its own can add tools: it puts them into `ADDED_TOOLS` (`separator/mcp/tools.py`) and its `get_client` sections in with
 `add_sections()` (`separator/mcp/data.py`) in `AppConfig.ready()`.
 
-The arguments, the answer and the errors of a tool are in its description (`tools/list`). An error of a tool is an answer
+The arguments, the answer and the errors of a tool are in its description (`tools/list`). A description holds at most 4096
+characters (`DESCRIPTION_LIMIT` in `separator/mcp/tools.py`, checked by a test), like the instructions of the server: Claude
+Code cuts longer ones. Its first sentences say when to use this tool and not a similar one. An error of a tool is an answer
 with `isError: true` and `{error, message}`; it changes nothing. A call that names a client without the permission is
 refused with `invalid_arguments`.
 
@@ -100,6 +148,10 @@ All settings are one JSON field (`Settings.data` in `separator/mcp/models.py`), 
 key and its field in `SettingsForm` (`separator/mcp/admin.py`).
 
 ## 4. Sections of `get_client`
+
+The description of the tool has one line per section, to choose the sections by. What the fields mean is in `notes` of the
+answer (`{section: text}`), only for the sections it holds. So a new section needs a line in `SECTION_DESCRIPTIONS` and,
+when its fields do not speak for themselves, a text in `SECTION_NOTES` (`separator/mcp/data.py`).
 
 The own account gives every section; about any client a staff user gets the sections of the permissions. A section comes
 whole: there are no other permissions for its single fields.
@@ -181,7 +233,8 @@ the server's instructions (`BROADCAST_INSTRUCTIONS`), for the agents whose user 
 ## 8. Discovery
 
 Catalogs and agents that know only the domain find the server by `/.well-known/ai-catalog.json` and
-`/.well-known/mcp/server-card.json` (one card, `_card()` in `separator/mcp/server.py`), the login by
+`/.well-known/mcp/server-card.json` (one card, `_card()` in `separator/mcp/server.py`; the name in it is made of the domain: `com.example/whatsapp-broadcast`
+for `example.com`), the login by
 `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. The web server and a CDN in front of it must let
 programs reach `/mcp`, `/identity/o/` and `/.well-known/`.
 

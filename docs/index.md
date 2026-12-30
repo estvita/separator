@@ -9,7 +9,11 @@ Installation and updating are described in the [README](https://github.com/estvi
 :maxdepth: 1
 
 WhatsApp Cloud API (WABA) <waba>
+WhatsApp broadcasts <waba_broadcasts>
+WhatsApp calls <waba_calls>
 WhatsApp Web <waweb>
+Telegram bots <telegram>
+OLX adverts <olx_adverts>
 Asterisk PBX (AsterX) <asterx>
 Chat bots (BitBot) <bitbot>
 ```
@@ -19,6 +23,8 @@ Chat bots (BitBot) <bitbot>
 :maxdepth: 1
 
 Bitrix24 <bitrix>
+amoCRM and Kommo <amo>
+Twenty <twenty>
 ```
 
 ```{toctree}
@@ -32,6 +38,8 @@ MCP server <mcp>
 :caption: Operation
 :maxdepth: 1
 
+Sites and sign-in <sign_in>
+Periodic tasks <periodic_tasks>
 Webhook Buffer <webhook_buffer>
 Database encryption <encryption_migration>
 ```

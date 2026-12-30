@@ -1,8 +1,8 @@
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser, Permission
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from separator.amo import client as amo_client
@@ -11,10 +11,30 @@ from separator.olx.models import OlxUser
 from separator.users.models import User
 from separator.waba.models import Phone, WebCall, WebCallRecording
 
+from .. import server
+from ..data import BUILT_SECTIONS, SECTION_DESCRIPTIONS, SECTION_NOTES, SECTIONS
+from ..tools import DESCRIPTION_LIMIT
 from .testing import Agent
 
 CLIENT_PHONE = "+77011234567"
 WABA_NUMBER = "+15559517819"
+
+
+class McpDescriptionTests(SimpleTestCase):
+    """What an agent reads before its first call. With separator.home the billing tools and sections are checked too."""
+
+    def test_an_agent_sees_every_description_whole(self):
+        staff = User(email="staff@example.com", is_staff=True, is_superuser=True)
+        for user in (AnonymousUser(), User(email="client@example.com"), staff):
+            texts = {name: server.declaration(name, tool, user).description for name, tool in server.TOOLS.items()}
+            for name, text in {**texts, "instructions": server.instructions(user, server.TOOLS)}.items():
+                with self.subTest(name, staff=user.is_staff, anonymous=user.is_anonymous):
+                    self.assertLessEqual(len(text), DESCRIPTION_LIMIT)
+
+    def test_every_section_is_described(self):
+        names = {section.name for section in SECTIONS} | set(BUILT_SECTIONS)
+        self.assertEqual(set(SECTION_DESCRIPTIONS), names)
+        self.assertLessEqual(set(SECTION_NOTES), names)
 
 
 class McpAmoTests(TestCase):
@@ -75,6 +95,19 @@ class McpAmoTests(TestCase):
             "phone": WABA_NUMBER, "account": "client.amocrm.ru", "routing": "responsible",
             "responsible_timeout": 15, "recording": True, "unknown_number": "contact", "call_dest": "amo",
         }])
+
+    def test_notes_explain_only_the_sections_of_the_answer(self):
+        notes = self.amo_sections()["notes"]
+        self.assertEqual(notes, {name: SECTION_NOTES[name] for name in ("amo_installations", "amo_sources", "amo_routes")})
+
+        data, error = self.call("get_client", phone=CLIENT_PHONE)  # every section of the permissions
+        self.assertFalse(error, data)
+        self.assertLess(set(data["notes"]), set(data))
+        self.assertEqual(set(data["notes"]), set(data) & set(SECTION_NOTES))
+        self.assertNotIn("telegram_bots", data["notes"])
+
+        data, error = self.call("get_client", phone=CLIENT_PHONE, sections=["amo_users"])
+        self.assertEqual((error, data["notes"]), (False, {}))
 
     def test_source_channel_comes_from_the_knot(self):
         sources = {row["name"]: row for row in self.amo_sections()["amo_sources"]}

@@ -12,6 +12,23 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.11 — 2026-12-30
+
+### Changes
+
+- Installing the Bitrix24 app saves the protocol of the portal (http or https) for new and reinstalled portals: the installation on a self-hosted portal opened over http no longer fails with `events_bind: 'str' object has no attribute 'get'`.
+- Installing the Bitrix24 app stops with the real reason when the portal does not return the profile of the user, and is retried after a network failure; before, it went on without access to the portal.
+- MCP `get_client`: the description of the tool is short enough for Claude Code to show all of it, before it cut half of the sections; what the fields mean comes in the answer, in the new key `notes`, for the requested sections only. The descriptions of similar tools say when to use which.
+- MCP: the server card and the server itself give the name of their domain (`com.example/whatsapp-broadcast` for `example.com`), before every site gave `biz.separator/separator`; the version of the server is 1.0.1.
+- MCP: the address `/mcp` opened in a browser leads to the page "AI agents"; before, it showed the error `invalid_token`. Nothing changes for agents.
+- Documentation in English for Telegram bots, amoCRM and Kommo, Twenty, WhatsApp broadcasts and calls, OLX adverts, sites and sign-in, periodic tasks, Bitrix24 features and the settings of a WABA number.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.10 — 2026-12-29
 
 ### Changes

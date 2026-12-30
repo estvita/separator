@@ -294,23 +294,60 @@ CRM_NOTE = (
 )
 
 
+# One line per section for the description of get_client: enough to choose the sections. Claude Code cuts a description of a
+# tool that loads upfront at DESCRIPTION_LIMIT characters (tools.py).
 SECTION_DESCRIPTIONS = {
-    "user": (
-        "client profile: name, email, phone, phone_verified (the client confirmed the phone), site, "
-        "site_broadcast_limit (default free broadcast messages per month for a number of the site; 0 = unlimited)"
-    ),
-    "emails": "client email addresses and whether they are verified",
-    "ai_agents": (
-        "AI agents the client connected to this MCP server, as on the page /users/agents/ of the profile, where the "
-        "client disconnects them: name (the agent's own words), last_login (a working agent renews its login about "
-        "every hour). A missing agent is not connected: it was never allowed, was disconnected, was not used for 90 "
-        "days or lost its login with a new password; the client connects it again. Bots that log in with an ID and a "
-        "secret are not listed"
-    ),
+    "user": "profile: name, email, phone, phone_verified, site",
+    "emails": "email addresses, verified or not",
+    "ai_agents": "AI agents connected to this MCP server",
     "waba_accounts": "WhatsApp Business accounts (waba_id)",
+    "waba_phones": "WhatsApp Cloud API numbers: type, paid periods, where calls go, broadcasts_left, CRM",
+    "voip_extensions": "SIP extensions: number, server",
+    "waba_templates": "WhatsApp templates: name, lang, category, status (with the text: list_templates)",
+    "waba_broadcasts": "template broadcasts: id, status, recipients, delivered",
+    "waba_interactives": "interactive WhatsApp messages: name, type, hashtag, portal",
+    "waba_partner_apps": "partner apps for WhatsApp onboarding",
+    "waweb_sessions": "WhatsApp Web numbers: status, end date, CRM",
+    "olx_accounts": "OLX accounts: status, end date, CRM",
+    "olx_adverts": "OLX adverts and their automatic push-ups",
+    "bitbot_connectors": "AI providers of BitBot",
+    "bitbot_chatbots": "BitBot chat bots: type, end date, portal",
+    "bitbot_commands": "commands of BitBot chat bots",
+    "bitbot_command_langs": "titles of BitBot commands by language",
+    "asterx_servers": "AsterX PBX servers: version, end date, connection now",
+    "asterx_settings": "AsterX call handling settings by portal",
+    "asterx_contexts": "AsterX dial contexts and their include/exclude rules",
+    "bitrix_portals": "Bitrix24 portals: address, license",
+    "bitrix_apps": "apps installed on the Bitrix24 portals (live state: get_bitrix_status)",
+    "bitrix_users": "Bitrix24 users linked to the client",
+    "bitrix_lines": "Bitrix24 open lines: portal, line id, name, connector",
+    "bitrix_features": "paid features of the Bitrix24 portals, end dates",
+    "amo_installations": "amoCRM accounts with our apps (live state: get_amo_status)",
+    "amo_users": "amoCRM users linked to the client",
+    "amo_sources": "amoCRM lead sources and the channels that write to them",
+    "amo_routes": "WhatsApp numbers whose calls ring in the amoCRM widget",
+    "twenty_accounts": "connections to Twenty workspaces",
+    "twenty_call_routes": "WhatsApp numbers whose calls a Twenty workspace answers",
+    "bitrix_call_routes": "WhatsApp numbers whose calls go to Bitrix24 telephony, their SIP lines",
+    "telegram_account": "Telegram account the client signs in with",
+    "telegram_bots": "Telegram bots connected as a channel: state, end date, CRM",
+}
+
+
+# What the fields of a section mean: the answer carries it in `notes`, only for the sections it holds.
+SECTION_NOTES = {
+    "user": (
+        "phone_verified: the client confirmed the phone. site_broadcast_limit: default free broadcast messages per month "
+        "for a number of the site; 0 = unlimited"
+    ),
+    "ai_agents": (
+        "As on the page /users/agents/ of the profile, where the client disconnects them. name: the agent's own words. "
+        "last_login: a working agent renews its login about every hour. A missing agent is not connected: it was never "
+        "allowed, was disconnected, was not used for 90 days or lost its login with a new password; the client connects "
+        "it again. Bots that log in with an ID and a secret are not listed"
+    ),
     "waba_phones": (
-        "WhatsApp Cloud API numbers: type, WABA, end date, calling and SMS settings, calls_date_end, "
-        "voip_extension. type: cloud (Cloud API; WhatsApp calls can be routed to CRM, PBX or SIP) or app "
+        "type: cloud (Cloud API; WhatsApp calls can be routed to CRM, PBX or SIP) or app "
         "(Coexistence: the number also works in the WhatsApp Business app; calls work only in the WhatsApp app "
         "and cannot be connected to CRM, PBX or SIP, whatever calling and call_dest say). "
         "date_end is the messaging subscription; calls_date_end is the paid period of calls "
@@ -325,92 +362,65 @@ SECTION_DESCRIPTIONS = {
         "(null = site_broadcast_limit of the user section, 0 = unlimited); with a paid date_end broadcasts have no limit. "
         + CRM_NOTE + "; calls go by call_dest, not by crm"
     ),
-    "voip_extensions": "client VoIP SIP extensions: number, server domain",
-    "waba_templates": "WhatsApp message templates: name, language, category, approval status (list_templates shows their text)",
     "waba_broadcasts": (
-        "template broadcasts: id (for get_broadcast and cancel_broadcast), template, sender number, status, recipients "
-        "and delivered counts. free: sent within the free limit with an unpaid number, without delivery tracking "
-        "(delivered_count stays 0)"
+        "id: for get_broadcast and cancel_broadcast. free: sent within the free limit with an unpaid number, without "
+        "delivery tracking (delivered_count stays 0)"
     ),
-    "waba_interactives": "interactive WhatsApp messages: name, type, hashtag, portal",
-    "waba_partner_apps": "client partner apps for WhatsApp onboarding: name, active",
-    "waweb_sessions": "WhatsApp Web sessions: number, status, end date, portal. " + CRM_NOTE,
-    "olx_accounts": "connected OLX accounts: olx_id, name, contacts, status, end date. " + CRM_NOTE,
+    "waweb_sessions": CRM_NOTE,
+    "olx_accounts": CRM_NOTE,
     "olx_adverts": (
-        "OLX adverts: account, advert id, title, status, link. Automatic push-ups, paid from the OLX account: they run "
-        "only with pushup_enabled, pushup_interval_days above 0 and a date_end of the OLX account that has not passed; "
-        "next_pushup_at; last_pushup_at: the latest successful one; last_pushup_error: OLX's answer to the latest "
-        "attempt, empty after a success"
+        "Automatic push-ups, paid from the OLX account, run only with pushup_enabled, pushup_interval_days above 0 and a "
+        "date_end of the OLX account that has not passed. last_pushup_at: the latest successful one; last_pushup_error: "
+        "OLX's answer to the latest attempt, empty after a success"
     ),
-    "bitbot_connectors": "BitBot AI connectors: provider name and type",
-    "bitbot_chatbots": "BitBot chat bots: name, bot id, type, end date, portal",
-    "bitbot_commands": "BitBot chat bot commands",
-    "bitbot_command_langs": "BitBot command titles per language",
     "asterx_servers": (
-        "AsterX PBX servers: name, end date, setup state, version, portal; connection_status now: connected, "
-        "disconnected (our module on the PBX has no connection to us) or not_installed (setup is not complete)"
+        "connection_status now: connected, disconnected (our module on the PBX has no connection to us) or not_installed "
+        "(setup is not complete)"
     ),
-    "asterx_settings": "AsterX call handling settings per portal",
-    "asterx_contexts": "AsterX PBX dial contexts and their include/exclude rules",
-    "bitrix_portals": "Bitrix24 portals: address, license",
     "bitrix_apps": (
-        "applications installed on the client Bitrix24 portals. status: outcome of our latest request to the portal, not "
-        "a live check: 200 success, another HTTP code is the portal's refusal, 0 no requests yet, any other number below "
-        "200 (negative too) means the portal could not be reached"
+        "status: outcome of our latest request to the portal, not a live check: 200 success, another HTTP code is the "
+        "portal's refusal, 0 no requests yet, any other number below 200 (negative too) means the portal could not be "
+        "reached"
     ),
-    "bitrix_users": "Bitrix24 portal users linked to the client: user id, admin, active",
-    "bitrix_lines": "Bitrix24 open lines: portal, line id, name, connector",
-    "bitrix_features": "paid features enabled on Bitrix24 portals and their end dates",
     "amo_installations": (
-        "amoCRM accounts where the client installed our apps: account domain, account_id, app, service, active. "
         "expires_at: access token expiry; the token is renewed at the next request, so a past date alone is not a "
         "fault (get_amo_status shows whether the token works). chats: Chats API scope; empty means the chat channel "
         "is not connected"
     ),
-    "amo_users": "amoCRM users linked to the client's cabinet from the widget: account, amo_user_id",
     "amo_sources": (
-        "amoCRM lead sources: account, name, source_id in amoCRM, is_default (manager messages through a source "
-        "of no number go out from it). service/channel/date_end: the channel writing to the source (WABA number, "
-        "WhatsApp Web, OLX account) and its paid period; empty channel means no channel is linked"
+        "source_id: its id in amoCRM. is_default: manager messages through a source of no number go out from it. "
+        "service/channel/date_end: the channel writing to the source (WABA number, WhatsApp Web, OLX account) and its "
+        "paid period; empty channel means no channel is linked"
     ),
     "amo_routes": (
-        "WhatsApp Cloud API numbers whose softphone calls ring in the amoCRM widget: phone, account; the route works "
-        "only while call_dest is amo. routing: all (every "
-        "operator) or responsible (responsible user first for responsible_timeout seconds); recording; "
-        "unknown_number (call from a number without a contact): nothing, contact (create one) or unsorted "
-        "(incoming lead in Unsorted)"
+        "The route works only while call_dest is amo. routing: all (every operator) or responsible (responsible user "
+        "first for responsible_timeout seconds). unknown_number (call from a number without a contact): nothing, contact "
+        "(create one) or unsorted (incoming lead in Unsorted)"
     ),
-    "twenty_accounts": (
-        "connections to Twenty workspaces, one per workspace member: workspace, instance_url, member, active"
-    ),
+    "twenty_accounts": "One connection per workspace member",
     "twenty_call_routes": (
-        "WhatsApp Cloud API numbers whose softphone calls the members of a Twenty workspace answer: phone, workspace, "
-        "instance_url, member (the connection that receives the call log), account_active, created_at; the route "
+        "The members of the workspace answer the calls; member: the connection that receives the call log. The route "
         "works only while call_dest is twenty"
     ),
     "bitrix_call_routes": (
-        "WhatsApp Cloud API numbers whose calls go to Bitrix24 telephony: phone, portal and app (our app installed "
-        "there), voximplant_id and voximplant_reg_id (the number's SIP line on that portal: voximplant.sip.add ID "
-        "and REG_ID; empty means not registered), created_at. The portal needs no open line of the number; the "
+        "app: our app installed on the portal. voximplant_id and voximplant_reg_id: the number's SIP line on that portal "
+        "(voximplant.sip.add ID and REG_ID; empty means not registered). The portal needs no open line of the number; the "
         "route works only while call_dest is b24"
     ),
-    "telegram_account": (
-        "Telegram account the client signs in with: telegram_id, username, name (first and last name with "
-        "@username), linked at; empty when Telegram is not linked"
-    ),
+    "telegram_account": "name: first and last name with @username. Empty when Telegram is not linked",
     "telegram_bots": (
-        "client Telegram bots connected as a channel: username, bot_id, is_active (webhook set), is_managed "
-        "(created through our manager bot), can_connect_to_business (Business mode in @BotFather), end date, portal. "
-        + CRM_NOTE
+        "is_active: webhook set. is_managed: created through our manager bot. can_connect_to_business: Business mode in "
+        "@BotFather. " + CRM_NOTE
     ),
 }
 
 
-def add_sections(sections, built, descriptions):
+def add_sections(sections, built, descriptions, notes):
     """Sections of another app, added in its AppConfig.ready()."""
     SECTIONS.extend(sections)
     BUILT_SECTIONS.update(built)
     SECTION_DESCRIPTIONS.update(descriptions)
+    SECTION_NOTES.update(notes)
 
 
 def permitted_sections(user):
@@ -440,13 +450,16 @@ def client_data(call, arguments):
             data[name] = build(call.owner)
     if truncated:
         data["truncated"] = {"sections": truncated, "limit": SECTION_LIMIT}
+    # Last: a bot that cuts a long answer loses the explanations, not the data.
+    data["notes"] = {name: SECTION_NOTES[name] for name in data if name in SECTION_NOTES}
     return data
 
 
 def _description(user):
     lines = "\n".join(f"- {name}: {SECTION_DESCRIPTIONS[name]}" for name in permitted_sections(user))
     return (
-        "Data of the client. Request only the sections you need in `sections`; omit it to get every section below.\n"
+        "Data of the client. Request only the sections you need in `sections`; omit it to get every section below. "
+        "`notes` of the answer explains the fields of these sections: read it before you draw conclusions.\n"
         "Error: invalid_arguments.\nSections:\n" + lines
     )
 

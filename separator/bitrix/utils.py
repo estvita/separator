@@ -7,7 +7,7 @@ import os
 import redis
 import requests
 from django.core.signing import TimestampSigner
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 from datetime import timedelta
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -205,14 +205,21 @@ def sync_portal_open_lines(appinstance: AppInstance):
 
 
 def get_b24_user(app: App, portal: Bitrix, auth_id, refresh_id=None):
+    """Save the portal user the token belongs to. Network failures stay requests exceptions: Celery retries them."""
+    response = requests.post(f"{portal.protocol}://{portal.domain}/rest/profile", json={"auth": auth_id}, timeout=10)
     try:
-        profile = requests.post(f"{portal.protocol}://{portal.domain}/rest/profile", json={"auth": auth_id}, timeout=10)
-        profile_data = profile.json().get("result")
-        admin = profile_data.get("ADMIN")
-        user_id = profile_data.get("ID")
-    except Exception as e:
-        raise Exception(f"Ошибка: {e}")
-    
+        body = response.json()
+    except ValueError as e:
+        raise requests.RequestException(f"profile: {response.status_code}, the answer is not JSON") from e
+    profile = body.get("result") if isinstance(body, dict) else None
+    if not isinstance(profile, dict) or not profile.get("ID"):
+        error = body if isinstance(body, dict) else {}
+        raise BitrixAuthError(
+            f"profile: {response.status_code} {error.get('error', '')} {error.get('error_description', '')}".rstrip()
+        )
+    admin = profile.get("ADMIN")
+    user_id = profile["ID"]
+
     b24_user, user_created = B24_user.objects.get_or_create(
         bitrix=portal,
         user_id=user_id,
@@ -348,6 +355,9 @@ def events_bind(appinstance: AppInstance):
         existing = bitrix_tasks.call_api(appinstance.id, "event.get", {})
     except Exception:
         existing = {}
+
+    if isinstance(existing, str):  # call_method() found no administrator's access
+        raise BitrixAuthError(f"event.get: {existing}")
 
     handlers = existing.get("result")
     if handlers is None:
@@ -613,10 +623,13 @@ def event_processor(self, data):
             except Exception as e:
                 raise Exception(f"App not found for token {application_token}: {e}")
             domain = install["domain"]
+            # The installation page has already saved the protocol; the event names it for a portal without that page.
+            scheme = urlparse(data.get("auth[client_endpoint]") or "").scheme
             portal, _ = Bitrix.objects.get_or_create(
                 member_id=member_id,
                 defaults={
                     "domain": domain,
+                    "protocol": "http" if scheme == "http" else "https",
                 }
             )
 
@@ -635,10 +648,7 @@ def event_processor(self, data):
                 }
             )
 
-            try:
-                get_b24_user(app, portal, access_token, refresh_token)
-            except Exception:
-                pass
+            get_b24_user(app, portal, access_token, refresh_token)
 
             if "disk" in scope:
                 storage_data = bitrix_tasks.call_api(appinstance.id, "disk.storage.getforapp", {})

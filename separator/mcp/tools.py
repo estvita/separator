@@ -8,6 +8,10 @@ from typing import Any
 from django.contrib.admin.models import CHANGE, LogEntry
 
 
+# Claude Code shows the model only this many characters of the server's instructions and of a tool that loads upfront
+# (https://code.claude.com/docs/en/mcp, "For MCP server authors").
+DESCRIPTION_LIMIT = 4096
+
 READS = {"readOnlyHint": True}
 READS_OUTSIDE = {"readOnlyHint": True, "openWorldHint": True}
 

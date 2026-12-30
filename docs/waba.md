@@ -128,6 +128,36 @@ interactive+INTERACTIVE_ID+name:value|name2:value2
 
 Use this shortcode from Bitrix Open Lines or SMS-like message input to send the configured interactive payload.
 
+## Number settings
+
+The page of a number (`/waba/` → the number) has the tabs:
+
++ **Messages** – the CRM of the number: a Bitrix24 line, [amoCRM](amo.md) or [Twenty](twenty.md), and the settings below
++ **Calls** – [WhatsApp calls](waba_calls.md)
++ **Templates** – "Refresh templates" loads the approved templates from Meta. `python manage.py sync_waba_templates` does it for all accounts.
++ **CTWA list** – clicks on Click to WhatsApp ads and the conversions sent for them ([Bitrix24 robot](bitrix.md#features))
++ **Status** – the state of the number in Meta
+
+Settings for Bitrix24:
+
++ **Send SMS through Bitrix open lines** – copy messages sent through the SMS provider to the open line
++ **Hide Meta errors in Bitrix open lines**
++ **Automatically send read receipts to WhatsApp**
++ **Show this number in the Bitrix widget**, **Allow Bitrix portal admins to access this number**
+
+To send one template to many clients, use [broadcasts](waba_broadcasts.md).
+
+### Voice transcription
+
+Voice messages reach the CRM with a transcript when the WABA app has an **Openai api key** and the number has **Tokens** left (both in the admin panel). Each transcript spends tokens. The model is chosen on the page of the number. The server needs `ffmpeg`; `OPENAI_API_BASE_URL` in `.env` replaces the address of the API.
+
+### Default template
+
+When a message cannot be sent, for example outside the 24-hour window, Separator can send its text inside a template:
+
+1. On the "Templates" tab choose the default template. Its body must have a variable for the text.
+2. In the admin panel → **WABA → Errors** check **Fallback** for the Meta error codes that should cause it. Separator adds the errors it meets to this list.
+
 ## WhatsApp Cloud API SIP Trunk Activation (receiving calls on a telephony server, e.g. Asterisk)
 
 https://developers.facebook.com/docs/whatsapp/cloud-api/calling  

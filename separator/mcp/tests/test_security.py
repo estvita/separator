@@ -28,6 +28,7 @@ from django.core.cache import cache
 from django.db import connection, models, transaction
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 from mcp import MCPError
 from rest_framework.authtoken.models import Token
@@ -35,7 +36,7 @@ from rest_framework.authtoken.models import Token
 from separator.knot.tests.testing import B24_DOMAIN, RoutingTestCase
 
 from .. import server
-from ..data import BUILT_SECTIONS, SECTION_LIMIT, SECTIONS
+from ..data import BUILT_SECTIONS, SECTION_LIMIT, SECTION_NOTES, SECTIONS
 from ..tools import Tool, string
 from .testing import Agent, make_token
 
@@ -450,6 +451,7 @@ class McpIsolationTests(McpSecurityCase):
         for name in SITE_SECTIONS:
             self.assertEqual(theirs[name], mine[name], f"{name} is the site price list")
         self.assertEqual([row["account"] for row in theirs["amo_installations"]], ["other.amocrm.ru"])
+        self.assertEqual(theirs.pop("notes"), SECTION_NOTES)  # constant texts, nothing of any client
         for name, rows in theirs.items():
             if name not in SITE_SECTIONS | {"user", "amo_installations"}:
                 self.assertEqual(rows, [], f"{name} of another client")
@@ -663,6 +665,7 @@ class McpClientModeTests(McpSecurityCase):
         self.assertEqual(data["user"]["email"], "other@example.com")
         self.assertEqual({row["account"] for row in data["amo_installations"]}, {"other.amocrm.ru"})
         self.assertEqual([row["name"] for row in data["ai_agents"]], ["Their agent"])
+        self.assertEqual(data.pop("notes"), SECTION_NOTES)  # constant texts, nothing of any client
         for name, rows in data.items():
             if name not in SITE_SECTIONS | {"user", "amo_installations", "ai_agents"}:
                 self.assertEqual(rows, [], name)
@@ -1044,6 +1047,21 @@ class McpTransportTests(McpSecurityCase):
         self.assertEqual(Agent().http.get("/mcp").status_code, 401)
         run_tool.assert_not_called()
 
+    def test_a_browser_is_sent_to_the_page_of_agents(self):
+        page = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        for path in ("/mcp", "/mcp/"):
+            resp = self.client.get(path, headers={"accept": page})
+            self.assertRedirects(resp, reverse("agents"), fetch_redirect_response=False)
+            self.assertEqual(resp["Cache-Control"], "no-store")
+        # Agents learn from the 401 where to sign in.
+        for accept in ("text/event-stream", "application/json, text/event-stream", "*/*"):
+            resp = self.client.get("/mcp", headers={"accept": accept})
+            self.assertEqual((resp.status_code, "WWW-Authenticate" in resp), (401, True), accept)
+        resp = self.client.get("/mcp", headers={"accept": page, "authorization": "Bearer 0"})
+        self.assertEqual(resp.status_code, 401)
+        self.assertEqual(self.agent.http.get("/mcp", headers={"accept": page}).status_code, 405)
+        self.assertEqual(self.client.post("/mcp", headers={"accept": page}).status_code, 401)
+
     def test_a_refused_call_asks_to_sign_in_in_its_body_too(self):
         """ChatGPT reads the challenge from the body and wants an error in it
         (https://developers.openai.com/plugins/build/auth, "Triggering authentication UI")."""
@@ -1069,8 +1087,6 @@ class McpTransportTests(McpSecurityCase):
                 self.assertEqual(Agent(authorization=authorization).post("tools/list").status_code, 401)
 
     def test_an_agents_token_opens_nothing_but_the_mcp_server(self):
-        from django.urls import reverse
-
         self.agent.http.defaults["HTTP_ACCEPT"] = "application/json"
         self.assertIn(self.agent.http.get("/api/waweb/").status_code, (401, 403))
         self.assertEqual(self.agent.http.get(reverse("agents")).status_code, 302)
