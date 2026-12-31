@@ -1,14 +1,16 @@
 """Less common message kinds, service events, CRM widgets and channel specifics."""
 
 import json
+import socket
 from unittest import mock
 
 from celery.app.task import Task
 from django.conf import settings
+from django.db import OperationalError
 from django.utils import translation
 
 from separator.bitrix.placement_session import PlacementExpired
-from separator.waba.utils import format_waba_error
+from separator.waba.utils import format_waba_error, validate_media_url
 
 from separator.waba.models import Interactive, Template
 
@@ -176,6 +178,95 @@ class CrmToWabaShortcodesTests(RoutingTestCase):
                 mock.patch("separator.waba.utils.is_retry_enabled_for_error", return_value=True):
             with self.assertRaises(Exception):
                 self.crm_message("waba", "will retry")
+
+
+class ShortcodeErrorTests(RoutingTestCase):
+    """A shortcode that cannot be sent is reported to the client in the CRM, the task ends without an exception."""
+
+    # Bitrix24 robot with an empty document link field.
+    EMPTY_LINK = 'template+payment_reminder_2+ru+file_link: + ТОО "ROMASHKA" БИН 000000000000| 11.01.2027'
+    LINK_ERROR = "Media URL must be http/https"
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch("separator.waba.utils.validate_media_url", validate_media_url)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def interactive(self, **kwargs):
+        return Interactive.objects.create(owner=self.user, portal=self.portal, name="file", type="button", payload={
+            "body": "Choose", "buttons": [{"id": "y", "title": "Yes"}],
+            "header": {"type": "document", "value": "not a link"}}, **kwargs)
+
+    def assert_reported(self, result, error):
+        self.assertEqual(self.http.whatsapp_messages(), [])
+        messages = self.http.crm_messages()
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn(error, messages[0]["message"]["text"])
+        self.assertIn("[color=#ff0000]", messages[0]["message"]["text"])
+        # amoCRM and Twenty show result["error"] to the manager.
+        self.assertIn(error, result["error"])
+
+    def sms_statuses(self):
+        return [{key: item[key] for key in ("CODE", "MESSAGE_ID", "STATUS")}
+                for item in self.http.bitrix("messageservice.message.status.update")]
+
+    def test_sms(self):
+        codes = {"template": self.EMPTY_LINK, "interactive": f"interactive+{self.interactive().id}",
+                 "hashtag": "#file"}
+        self.interactive(hashtag="#file")
+        for kind, code in codes.items():
+            with self.subTest(kind):
+                self.http.calls.clear()
+                self.assert_reported(self.crm_sms(code), self.LINK_ERROR)
+                self.assertEqual(self.sms_statuses(), [
+                    {"CODE": "separator.test_77000000001", "MESSAGE_ID": "sms-1", "STATUS": "failed"}])
+
+    def test_open_line_chat(self):
+        codes = {"template": self.EMPTY_LINK, "interactive": f"interactive+{self.interactive().id}",
+                 "hashtag": "#file"}
+        self.interactive(hashtag="#file")
+        for kind, code in codes.items():
+            with self.subTest(kind):
+                self.http.calls.clear()
+                self.assert_reported(self.crm_message("waba", code), self.LINK_ERROR)
+                self.assertEqual(self.http.bitrix("imconnector.send.status.delivery"), [])
+
+    def test_unknown_host_of_the_link(self):
+        with mock.patch("separator.waba.utils.socket.getaddrinfo",
+                        side_effect=socket.gaierror(-2, "Name or service not known")):
+            result = self.crm_sms("template+promo+ru+file_link:https://no-such-host.example/a.pdf")
+        self.assert_reported(result, "Name or service not known")
+
+    def test_transient_error_is_retried_without_a_notice(self):
+        with mock.patch("separator.waba.outbound.parse_template_code", side_effect=OperationalError("db is away")):
+            for send in (self.crm_sms, lambda code: self.crm_message("waba", code)):
+                with self.assertRaises(OperationalError):
+                    send(self.EMPTY_LINK)
+        self.assertEqual(self.http.crm_messages(), [])
+        self.assertEqual(self.sms_statuses(), [])
+
+    def test_failed_status_update_keeps_the_notice(self):
+        with mock.patch("separator.bitrix.tasks.sms_sender_code", side_effect=RuntimeError("no site")), \
+                self.assertLogs("django", "ERROR") as logs:
+            self.assert_reported(self.crm_sms(self.EMPTY_LINK), self.LINK_ERROR)
+        self.assertIn("SMS status update failed", logs.output[0])
+
+    def test_sms_failed_at_meta_names_the_provider(self):
+        self.waba_status("failed", errors=[{"code": 131026, "title": "Message undeliverable"}],
+                         biz_opaque_callback_data=json.dumps({"sms_message_id": "sms-1"}))
+        self.assertEqual(self.sms_statuses(), [
+            {"CODE": "separator.test_77000000001", "MESSAGE_ID": "sms-1", "STATUS": "failed"}])
+
+    def test_provider_is_registered_with_the_same_code(self):
+        from separator.bitrix.tasks import messageservice_add
+
+        self.phone.sms_service = True
+        self.phone.save()
+        self.http.calls.clear()
+        with mock.patch("separator.bitrix.tasks.call_method", return_value={"result": []}) as call:
+            messageservice_add.run(self.app_instance.id, self.phone.knot.id)
+        self.assertEqual(call.call_args.args[2]["CODE"], "separator.test_77000000001")
 
 
 class CrmWidgetTests(RoutingTestCase):

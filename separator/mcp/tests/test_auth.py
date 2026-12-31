@@ -128,6 +128,8 @@ class DiscoveryTests(LoginCase):
         self.assertEqual(card["Access-Control-Allow-Origin"], "*")
         (remote,) = card.json()["remotes"]
         self.assertEqual((remote["type"], remote["url"]), ("streamable-http", RESOURCE))
+        reserved = self.client.get("/mcp/server-card", headers={"accept": "application/mcp-server-card+json"})
+        self.assertEqual((reserved["Content-Type"], reserved.json()), (card["Content-Type"], card.json()))
         catalog = self.client.get("/.well-known/ai-catalog.json")
         self.assertEqual(catalog["Content-Type"], "application/ai-catalog+json")
         (entry,) = catalog.json()["entries"]

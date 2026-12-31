@@ -9,6 +9,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="{% static 'images/favicons/favicon.ico' %}" />
     <!-- SEO Meta Tags -->
+    {# Only site pages (Wagtail) belong in search results: login, signup and the cabinet have no page in the context #}
+    {% if not page %}<meta name="robots" content="noindex" />{% endif %}
     <title>
       {% block title %}
         {% if page %}
@@ -20,6 +22,7 @@
     </title>
     <meta name="description" content="{% block description %}{{ page.search_description }}{% endblock %}">
     <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    {% block meta %}{% endblock %}
     {% block css %}
       <!-- Latest compiled and minified Bootstrap CSS -->
       <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" />

@@ -235,9 +235,9 @@ the server's instructions (`BROADCAST_INSTRUCTIONS`), for the agents whose user 
 
 ## 8. Discovery
 
-Catalogs and agents that know only the domain find the server by `/.well-known/ai-catalog.json` and
-`/.well-known/mcp/server-card.json` (one card, `_card()` in `separator/mcp/server.py`; the name in it is made of the domain: `com.example/whatsapp-broadcast`
-for `example.com`), the login by
+Catalogs and agents that know only the domain find the server by `/.well-known/ai-catalog.json`,
+`/.well-known/mcp/server-card.json` and `/mcp/server-card` (one card, `_card()` in `separator/mcp/server.py`; the name in
+it is made of the domain: `com.example/whatsapp-broadcast` for `example.com`), the login by
 `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. The web server and a CDN in front of it must let
 programs reach `/mcp`, `/identity/o/` and `/.well-known/`.
 

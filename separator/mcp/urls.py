@@ -21,6 +21,7 @@ urlpatterns = [
     path("mcp/", server.serve),
     path(".well-known/ai-catalog.json", server.catalog),
     path(".well-known/mcp/server-card.json", server.server_card),
+    path("mcp/server-card", server.server_card),  # the address the standard reserves for the card
     path(".well-known/oauth-protected-resource", auth.protected_resource),
     path(".well-known/oauth-protected-resource/mcp", auth.protected_resource),
     path(".well-known/oauth-authorization-server", auth.authorization_server),

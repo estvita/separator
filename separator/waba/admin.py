@@ -67,6 +67,9 @@ class PartnerAppAdmin(admin.ModelAdmin):
 class TemplateInline(admin.TabularInline):
     model = Template
     extra = 0
+    # Meta's id is an editable key: the admin puts such a key into the page only when the inline excludes it, and
+    # without it no WABA with templates can be saved.
+    exclude = ("id",)
     fields = ("template_link", "category", "lang", "status", "default")
     readonly_fields = ("template_link", "category", "lang", "status")
 

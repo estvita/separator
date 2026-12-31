@@ -261,6 +261,11 @@ def get_app_info(instance_id=None):
         return {"status": "skipped", "reason": "license_expired"}
 
 
+def sms_sender_code(app_instance, channel):
+    """CODE of the channel's SMS provider in Bitrix24 (messageservice.sender.add)."""
+    return f"{app_instance.app.site.domain}_{re.sub(r'\D', '', channel.phone)}"
+
+
 # Регистрация SMS-провайдера
 @shared_task(queue='bitrix', **RETRY_KWARGS)
 def messageservice_add(app_instance_id, knot_id):
@@ -272,9 +277,7 @@ def messageservice_add(app_instance_id, knot_id):
         service = knot.service
         entity = knot.channel
         if hasattr(entity, 'sms_service'):
-            phone = re.sub(r'\D', '', entity.phone)
-            domain = app_instance.app.site.domain
-            code = f"{domain}_{phone}"
+            code = sms_sender_code(app_instance, entity)
 
             if entity.sms_service:
                 try:

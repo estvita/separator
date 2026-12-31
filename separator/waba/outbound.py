@@ -13,6 +13,7 @@ from separator.users.models import Message
 
 import separator.waba.utils as waba
 from separator.waba.models import Ctwa, Interactive
+from separator.waba.retry import TRANSIENT_ERRORS
 
 logger = logging.getLogger("django")
 
@@ -720,6 +721,16 @@ def build_message(phone, crm, client, text, extra=None):
     return message
 
 
+def _report_message_error(crm, client, phone, error):
+    """The CRM text cannot become a WhatsApp message (a wrong shortcode or file link): tell the client in the CRM.
+    A retry gives the same error, so the task ends normally with this result."""
+    logger.warning("CRM->WABA message for %s was not built: %s", client, error, exc_info=error)
+    result = {"error": str(error), "message": str(error)}
+    if crm:
+        waba.send_waba_error(crm, client, result, phone=phone)
+    return result
+
+
 def send_from_crm(task, phone, crm, msg):
     """Deliver an operator message from the CRM open line to WhatsApp.
 
@@ -746,19 +757,20 @@ def send_from_crm(task, phone, crm, msg):
     }
 
     shortcode_text = msg["shortcode_text"]
-    if shortcode_text.startswith("template+"):
-        message.update(parse_template_code(shortcode_text, phone=phone))
-    elif shortcode_text.startswith("interactive+"):
-        try:
+    try:
+        if shortcode_text.startswith("template+"):
+            message.update(parse_template_code(shortcode_text, phone=phone))
+        elif shortcode_text.startswith("interactive+"):
             message.update(parse_interactive_code(shortcode_text, phone=phone))
-        except Exception as e:
-            waba.send_waba_error(crm, client, {"error": True, "message": str(e)}, phone=phone)
-            raise
-    elif hashtag_interactive := _get_hashtag_interactive(text, crm):
-        message.update(parse_interactive_code(f"interactive+{hashtag_interactive.id}", phone=phone))
-    elif not files and text:
-        message["type"] = "text"
-        message["text"] = {"body": text}
+        elif hashtag_interactive := _get_hashtag_interactive(text, crm):
+            message.update(parse_interactive_code(f"interactive+{hashtag_interactive.id}", phone=phone))
+        elif not files and text:
+            message["type"] = "text"
+            message["text"] = {"body": text}
+    except TRANSIENT_ERRORS:
+        raise
+    except Exception as e:
+        return _report_message_error(crm, client, phone, e)
 
     if not files:
         send_result = waba.send_message_from_phone(phone, message)
@@ -789,7 +801,16 @@ def send_sms(task, phone, crm, client, body, crm_user_id, sms_message_id):
     if not phone:
         return "WABA phone not found"
     extra = {"biz_opaque_callback_data": {"bitrix_user_id": crm_user_id, "sms_message_id": sms_message_id}}
-    send_result = waba.send_message_from_phone(phone, build_message(phone, crm, client, body, extra))
+    try:
+        message = build_message(phone, crm, client, body, extra)
+    except TRANSIENT_ERRORS:
+        raise
+    except Exception as e:
+        result = _report_message_error(crm, client, phone, e)
+        if crm and sms_message_id:
+            crm.update_sms_status(sms_message_id, "failed")
+        return result
+    send_result = waba.send_message_from_phone(phone, message)
     if not crm:
         return send_result
     if handle_waba_send_error(task, send_result, crm, client, phone):

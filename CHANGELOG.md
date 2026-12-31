@@ -12,6 +12,26 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.13 — 2026-12-31
+
+### Changes
+
+- Admin: a WABA that has templates can be saved again, for example to change its owner; the page only said "Please correct the errors below" without naming one.
+
+- Login, signup, password reset, cabinet and embedded pages carry `noindex`: search engines keep only the site pages.
+
+- WhatsApp: a wrong shortcode in an SMS, a robot or an open line chat (`template+`, `interactive+`, a hashtag), for example with an empty `file_link:`, is reported to the client in the CRM chat instead of failing silently in Celery. The Bitrix24 SMS gets the status `failed`; this status now names the SMS provider, so failures reported by Meta reach the SMS too.
+
+- The page template has a `meta` block in the head for the tags of site pages.
+
+- MCP: the server card also opens at `/mcp/server-card`, the address the standard reserves for it.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.12 — 2026-12-30
 
 ### Changes

@@ -5,6 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
     <title>{% trans "WABA Widget" %}</title>
     <script nonce="{{ csp_nonce }}" src="//api.bitrix24.com/api/v1/"></script>
     {{ blocks|json_script:"widget-blocks-data" }}

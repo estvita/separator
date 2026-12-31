@@ -105,10 +105,18 @@ class BitrixTarget:
         return bitrix_tasks.call_api.delay(self.app_instance.id, method, params or {})
 
     def update_sms_status(self, message_id, status):
-        return self.call(
-            "messageservice.message.status.update",
-            {"CODE": self.connector_code, "MESSAGE_ID": message_id, "STATUS": status},
-        )
+        """A failed update is only logged: the message itself is already handled, its task must not run again."""
+        from separator.bitrix import tasks as bitrix_tasks
+
+        try:
+            code = bitrix_tasks.sms_sender_code(self.app_instance, self.knot.channel)
+            return self.call(
+                "messageservice.message.status.update",
+                {"CODE": code, "MESSAGE_ID": message_id, "STATUS": status},
+            )
+        except Exception:
+            logger.exception("Bitrix24 SMS status update failed: message %s, status %s", message_id, status)
+            return None
 
     def delivery_status(self, chat_id, message_id):
         from separator.bitrix.utils import send_delivery_status
