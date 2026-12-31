@@ -4555,3 +4555,43 @@ msgstr ""
 #: separator/templates/waba/template_editor.html
 msgid "Every button needs its own text."
 msgstr ""
+
+#: separator/users/models.py
+msgid "Light"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Dark"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Steppe"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Newspaper"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Terminal"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Retro 95"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Made by AI"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Random"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Theme"
+msgstr ""
+
+#: separator/users/models.py
+msgid "Look of the site. Random: every visitor gets one of the themes for a day."
+msgstr ""

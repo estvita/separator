@@ -12,6 +12,18 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.14 — 2026-12-31
+
+### Changes
+
+- The look of a site is chosen in its site profile (`theme`): light, dark, steppe, newspaper, terminal, retro 95, made by AI, or random, when every visitor gets one of them for a day. The default is light, as before. Pages opened in a frame of Bitrix24 or amoCRM are always light.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.13 — 2026-12-31
 
 ### Changes

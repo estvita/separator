@@ -2,7 +2,7 @@
 
 <!DOCTYPE html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}">
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="{{ SITE_COLOR_MODE }}" data-theme="{{ SITE_THEME }}">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="x-ua-compatible" content="ie=edge" />
@@ -45,7 +45,7 @@
   <body class="{% block bodyclass %}{% endblock bodyclass %}">
     {% block body %}
     <div class="mb-1">
-      <nav class="navbar navbar-expand-md navbar-light bg-light">
+      <nav class="navbar navbar-expand-md bg-body-tertiary">
         <div class="container-fluid">
             <button class="navbar-toggler navbar-toggler-right"
               type="button"
@@ -97,7 +97,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/portals/" class="text-decoration-none text-dark stretched-link">
+                        <a href="/portals/" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/bitrix24.svg' %}" alt="Bitrix24" class="mb-2" style="width: 48px; height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">Bitrix24</h6>
                         </a>
@@ -107,7 +107,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="{% url 'amo:installations' %}" class="text-decoration-none text-dark stretched-link">
+                        <a href="{% url 'amo:installations' %}" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/amocrm.svg' %}" alt="amoCRM" class="mb-2" style="width: 48px; height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">amoCRM</h6>
                         </a>
@@ -117,7 +117,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="{% url 'twenty-accounts' %}" class="text-decoration-none text-dark stretched-link">
+                        <a href="{% url 'twenty-accounts' %}" class="text-decoration-none text-body stretched-link">
                           <div class="mb-2" style="font-size: 2rem; line-height: 48px;">20</div>
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">Twenty</h6>
                         </a>
@@ -134,7 +134,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/waba/" class="text-decoration-none text-dark stretched-link">
+                        <a href="/waba/" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/whatsapp.svg' %}" alt="WhatsApp Cloud" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">WhatsApp Cloud</h6>
                         </a>
@@ -144,7 +144,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="{% url 'telegram-bots' %}" class="text-decoration-none text-dark stretched-link">
+                        <a href="{% url 'telegram-bots' %}" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/telegram.svg' %}" alt="Telegram" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">Telegram</h6>
                         </a>
@@ -154,7 +154,7 @@
                   <!-- <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/waweb/" class="text-decoration-none text-dark stretched-link">
+                        <a href="/waweb/" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/whatsapp.svg' %}" alt="WhatsApp Web" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">WhatsApp Web</h6>
                         </a>
@@ -171,7 +171,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/asterx/" class="text-decoration-none text-dark stretched-link">
+                        <a href="/asterx/" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/asterisk.svg' %}" alt="AsterX" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">AsterX</h6>
                         </a>
@@ -188,7 +188,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="{% url 'olx-accounts' %}" class="text-decoration-none text-dark stretched-link">
+                        <a href="{% url 'olx-accounts' %}" class="text-decoration-none text-body stretched-link">
                           <img src="{% static 'images/icons/olx.svg' %}" alt="OLX" class="mb-2" style="height: 48px;">
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">OLX</h6>
                         </a>
@@ -205,7 +205,7 @@
                   <div class="col-6 col-sm-4 col-md-2 col-xl-1">
                     <div class="card h-100 shadow-sm text-center">
                       <div class="card-body p-2">
-                        <a href="/bitbot/" class="text-decoration-none text-dark stretched-link">
+                        <a href="/bitbot/" class="text-decoration-none text-body stretched-link">
                           <div class="display-4 mb-2" style="font-size: 2.5rem;">🤖</div>
                           <h6 class="card-title text-nowrap mb-0" style="font-size: 0.65rem;">BitBot</h6>
                           <small class="text-muted" style="font-size: 0.6rem;">Dify, Typebot</small>

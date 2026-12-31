@@ -281,6 +281,7 @@ TEMPLATES = [
                 "separator.context_processors.site_name",
                 "separator.context_processors.settings_module",
                 "separator.context_processors.default_language_code",
+                "separator.context_processors.site_theme",
             ],
         },
     },

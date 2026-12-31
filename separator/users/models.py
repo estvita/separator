@@ -74,6 +74,19 @@ class Message(models.Model):
         return self.code
     
 
+class Theme(models.TextChoices):
+    """Looks of the pages on base.html, drawn in static/css/project.css under [data-theme="<value>"]."""
+
+    LIGHT = "light", _("Light")
+    DARK = "dark", _("Dark")
+    STEPPE = "steppe", _("Steppe")
+    NEWSPAPER = "newspaper", _("Newspaper")
+    TERMINAL = "terminal", _("Terminal")
+    RETRO = "retro", _("Retro 95")
+    AI = "ai", _("Made by AI")
+    RANDOM = "random", _("Random")
+
+
 class SiteProfile(models.Model):
     site = models.OneToOneField(Site, on_delete=models.CASCADE, related_name='profile')
     owner = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -82,6 +95,14 @@ class SiteProfile(models.Model):
     broadcast_limit = models.PositiveIntegerField(
         default=0, db_default=0,
         help_text="Default free broadcast messages per calendar month for a number; 0 = unlimited",
+    )
+    theme = models.CharField(
+        _("Theme"),
+        max_length=20,
+        choices=Theme.choices,
+        default=Theme.LIGHT,
+        db_default=Theme.LIGHT,
+        help_text=_("Look of the site. Random: every visitor gets one of the themes for a day."),
     )
     # No database constraint or index: the table exists in production (docs/compatibility.md) and holds a few rows.
     telegram_manager_bot = models.ForeignKey(
@@ -104,6 +125,9 @@ class SiteProfile(models.Model):
         db_index=False,
         help_text="WhatsApp number that receives sign-in codes",
     )
+
+    def __str__(self):
+        return self.site.domain
 
     @classmethod
     def for_request(cls, request):

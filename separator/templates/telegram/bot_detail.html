@@ -60,7 +60,7 @@
             <td>{{ connection.name }}</td>
             <td>{% if connection.is_enabled %}{% trans "connected" %}{% else %}<span class="text-danger">{% trans "disconnected" %}</span>{% endif %}</td>
             <td>
-              {% for right, value in connection.rights.items %}{% if value %}<span class="badge bg-light text-dark">{{ right }}</span> {% endif %}{% empty %}—{% endfor %}
+              {% for right, value in connection.rights.items %}{% if value %}<span class="badge text-body bg-body-secondary">{{ right }}</span> {% endif %}{% empty %}—{% endfor %}
             </td>
             <td>{{ connection.updated|date:"Y-m-d H:i" }}</td>
           </tr>
