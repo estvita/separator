@@ -21,7 +21,7 @@ from separator.amo.models import Account, AccountUser, App, Installation, Source
 from separator.amo.target import AmoChatTarget
 from separator.knot import crm as knot_crm
 from separator.olx.models import OlxApp, OlxUser
-from separator.users.models import User
+from separator.users.models import Message, User
 from separator.waba.models import App as WabaApp
 from separator.waba.models import Phone, Waba
 
@@ -360,6 +360,25 @@ class HookTests(ChatsBase):
         self.assertIn("«WhatsApp Cloud»", notices[-1][2]["payload"]["message"]["text"])
         status = [c for c in self.amojo_calls() if c[1].endswith("/delivery_status")][-1][2]
         self.assertIn("«WhatsApp Cloud»", status["error"])
+
+    def test_hitchhiker_sends_signed_text_and_refuses_files(self):
+        self.user.site = self.waba_app.site
+        self.user.save(update_fields=["site"])
+        Message.objects.create(code="hitchhiker", message="free integration").sites.add(self.user.site)
+        self.phone.knot.date_end = timezone.now() - timedelta(days=1)
+        self.phone.knot.save(update_fields=["date_end"])
+        with mock.patch("separator.waba.utils.call_api", return_value={"messages": [{"id": "wamid.1"}]}) as call_api:
+            tasks.process_chat_hook("chan-wa_amojo-account", hook(self.source.external_id, text="Hello"))
+            self.assertEqual(call_api.call_args.kwargs["payload"]["text"], {"body": "Hello\n\nfree integration", "preview_url": False})
+            self.assertEqual(self.amojo_calls()[-1][2]["delivery_status"], 1)
+
+            call_api.reset_mock()
+            tasks.process_chat_hook("chan-wa_amojo-account", hook(
+                self.source.external_id, text="", type="picture", media="https://amo/f.png", file_name="f.png"))
+            call_api.assert_not_called()
+        status = self.amojo_calls()[-1][2]
+        self.assertEqual(status["delivery_status"], -1)
+        self.assertIn("files are not sent", status["error"])
 
 
 class ChannelPageTests(ChatsBase):

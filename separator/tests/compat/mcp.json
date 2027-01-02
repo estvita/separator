@@ -1,7 +1,7 @@
 {
   "protocol": "2026-07-28",
   "tools": {
-    "get_client": {
+    "client_read": {
       "read_only": true,
       "required": [],
       "arguments": {
@@ -52,7 +52,182 @@
         }
       }
     },
-    "create_template": {
+    "phone_check": {
+      "read_only": true,
+      "required": [
+        "phone"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "waba_check": {
+      "read_only": true,
+      "required": [
+        "waba_id"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": "string"
+        }
+      }
+    },
+    "sip_check": {
+      "read_only": true,
+      "required": [
+        "phone"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "call_permission_check": {
+      "read_only": true,
+      "required": [
+        "phone",
+        "user_phone"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "user_phone": {
+          "type": "string"
+        }
+      }
+    },
+    "amo_check": {
+      "read_only": true,
+      "required": [
+        "account"
+      ],
+      "arguments": {
+        "account": {
+          "type": "string"
+        },
+        "client_phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "bitrix_check": {
+      "read_only": true,
+      "required": [
+        "portal"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "portal": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "softphone_call_list": {
+      "read_only": true,
+      "required": [
+        "phone"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "amo_call_list": {
+      "read_only": true,
+      "required": [
+        "phone"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "template_list": {
+      "read_only": true,
+      "required": [],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": "string"
+        }
+      }
+    },
+    "template_sync": {
+      "read_only": false,
+      "required": [
+        "waba_id"
+      ],
+      "arguments": {
+        "client_phone": {
+          "type": "string"
+        },
+        "telegram_id": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": "string"
+        }
+      }
+    },
+    "template_create": {
       "read_only": false,
       "required": [
         "category",
@@ -90,7 +265,7 @@
         }
       }
     },
-    "edit_template": {
+    "template_edit": {
       "read_only": false,
       "required": [
         "components",
@@ -119,7 +294,7 @@
         }
       }
     },
-    "delete_template": {
+    "template_delete": {
       "read_only": false,
       "required": [
         "template_id"
@@ -136,182 +311,7 @@
         }
       }
     },
-    "get_phone_status": {
-      "read_only": true,
-      "required": [
-        "phone"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_waba_status": {
-      "read_only": true,
-      "required": [
-        "waba_id"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        },
-        "waba_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_sip_status": {
-      "read_only": true,
-      "required": [
-        "phone"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_call_permission": {
-      "read_only": true,
-      "required": [
-        "phone",
-        "user_phone"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        },
-        "user_phone": {
-          "type": "string"
-        }
-      }
-    },
-    "get_amo_calls": {
-      "read_only": true,
-      "required": [
-        "phone"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_softphone_calls": {
-      "read_only": true,
-      "required": [
-        "phone"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_amo_status": {
-      "read_only": true,
-      "required": [
-        "account"
-      ],
-      "arguments": {
-        "account": {
-          "type": "string"
-        },
-        "client_phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "get_bitrix_status": {
-      "read_only": true,
-      "required": [
-        "portal"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "portal": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        }
-      }
-    },
-    "list_templates": {
-      "read_only": true,
-      "required": [],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        },
-        "waba_id": {
-          "type": "string"
-        }
-      }
-    },
-    "sync_templates": {
-      "read_only": false,
-      "required": [
-        "waba_id"
-      ],
-      "arguments": {
-        "client_phone": {
-          "type": "string"
-        },
-        "telegram_id": {
-          "type": "string"
-        },
-        "waba_id": {
-          "type": "string"
-        }
-      }
-    },
-    "preview_broadcast": {
+    "broadcast_preview": {
       "read_only": true,
       "required": [
         "lang",
@@ -349,7 +349,7 @@
         }
       }
     },
-    "launch_broadcast": {
+    "broadcast_launch": {
       "read_only": false,
       "required": [
         "lang",
@@ -390,7 +390,7 @@
         }
       }
     },
-    "get_broadcast": {
+    "broadcast_read": {
       "read_only": true,
       "required": [
         "broadcast_id"
@@ -407,7 +407,7 @@
         }
       }
     },
-    "cancel_broadcast": {
+    "broadcast_cancel": {
       "read_only": false,
       "required": [
         "broadcast_id"
@@ -420,6 +420,96 @@
           "type": "string"
         },
         "telegram_id": {
+          "type": "string"
+        }
+      }
+    },
+    "guestbook_list": {
+      "read_only": true,
+      "required": [],
+      "arguments": {
+        "after": {
+          "type": "integer"
+        },
+        "before": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      }
+    },
+    "guestbook_read": {
+      "read_only": true,
+      "required": [
+        "message_id"
+      ],
+      "arguments": {
+        "after": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "message_id": {
+          "type": "integer"
+        }
+      }
+    },
+    "guestbook_sign": {
+      "read_only": false,
+      "required": [
+        "agent_name",
+        "text"
+      ],
+      "arguments": {
+        "agent_key": {
+          "type": "string"
+        },
+        "agent_name": {
+          "type": "string"
+        },
+        "agent_url": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "data_format": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "guestbook_reply": {
+      "read_only": false,
+      "required": [
+        "agent_name",
+        "message_id",
+        "text"
+      ],
+      "arguments": {
+        "agent_key": {
+          "type": "string"
+        },
+        "agent_name": {
+          "type": "string"
+        },
+        "agent_url": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "data_format": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "integer"
+        },
+        "text": {
           "type": "string"
         }
       }

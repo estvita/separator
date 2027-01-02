@@ -585,8 +585,13 @@ def send_message_from_phone(phone, message, template=None):
     waba = phone.waba if phone else None
     if not phone or not waba:
         return {"error": True, "message": "not phone or not waba"}
-    if phone.knot.date_end and timezone.now() > phone.knot.date_end:
-        return {"error": True, "message": f"phone {phone} tariff expired"}
+    if phone.knot.is_expired():
+        signature = phone.knot.hitchhiker_text()
+        if not signature or message.get("type") != "text":
+            return {"error": True, "message": f"phone {phone} tariff expired"}
+        # A copy: the caller may send the same message again. No preview: a link in the signature would outshine the text.
+        body = f"{message['text']['body']}\n\n{signature}"
+        message = {**message, "text": {**message["text"], "body": body, "preview_url": False}}
     if not phone.phone_id:
         return {"error": True, "message": f"not {phone} phone_id"}
     try:
@@ -705,6 +710,12 @@ def _resolve_media_extension(mime_type, original_filename=None):
     if "/" in mime:
         return mime.split("/", 1)[1]
     return "bin"
+
+
+def _file_left_out(caption, message_type, filename):
+    """CRM text of a message whose file the hitchhiker tariff does not pass on."""
+    notice = f"⚠ WhatsApp {message_type}: {filename} (file not delivered: tariff expired)"
+    return f"{caption}\n{notice}" if caption else notice
 
 
 def format_contacts(contacts):
@@ -1190,6 +1201,9 @@ def _build_fallback_body_parameters(template, text):
 def queue_default_template_fallback(phone, recipient_fields, text, error_data, host=None):
     if not phone or not phone.waba_id or not text:
         return False
+    if phone.knot.is_expired():
+        # The hitchhiker tariff sends no templates.
+        return False
     error_obj = save_error_data(error_data or {})
     if not error_obj or not error_obj.fallback:
         return False
@@ -1650,7 +1664,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 )
                 continue
 
-            if phone.knot.date_end and timezone.now() > phone.knot.date_end:
+            if phone.knot.is_blocked():
                 send_waba_error(
                     crm,
                     user_identy,
@@ -1685,7 +1699,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             )
             return None
 
-        if phone.knot.date_end and timezone.now() > phone.knot.date_end:
+        if phone.knot.is_blocked():
             send_waba_error(
                 crm,
                 user_identy,
@@ -1730,7 +1744,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
         if not crm:
             return "WABA phone is not connected to Bitrix line"
 
-        if phone.knot.date_end and timezone.now() > phone.knot.date_end:
+        if phone.knot.is_blocked():
             if is_standby:
                 contacts = value.get('contacts') or []
                 contact = contacts[0] if contacts else {}
@@ -1744,6 +1758,8 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                     )
             return "subscription ended"
 
+        # Unpaid but not blocked: the hitchhiker tariff, files are left out.
+        text_only = phone.knot.is_expired()
         messages = value.get("messages", [])
         contacts = value.get("contacts") or []
         conversation_context = value.get("conversation_context") or {}
@@ -1839,7 +1855,8 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 caption = media_data.get("caption") or ""
                 caption = caption.strip() if caption else None
                 
-                file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
+                if not text_only:
+                    file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
 
             elif message_type == "location":
                 location = message.get("location", {})
@@ -1921,7 +1938,8 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                         message_manager_id = 0
                     elif interactive_type == "nfm_reply":
                         text = _format_nfm_reply(interactive)
-                        attach = _build_nfm_reply_attachment(crm, interactive, message_timestamp)
+                        if not text_only:
+                            attach = _build_nfm_reply_attachment(crm, interactive, message_timestamp)
                     elif interactive_type == "button_reply":
                         reply = interactive.get("button_reply", {})
                         title = reply.get("title")
@@ -1964,7 +1982,8 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                     filename = _media_filename(media_id, extension, original_filename)
                     caption = media_data.get("caption") or ""
                     caption = f"📝: {caption.strip()}" if caption.strip() else "📝"
-                    file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
+                    if not text_only:
+                        file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
                 else:
                     text = f"WhatsApp edit: {json.dumps(edit_data, ensure_ascii=False)}"
 
@@ -1983,7 +2002,9 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
             else:
                 text = f"WhatsApp {message_type}: {json.dumps(message.get(message_type) or message, ensure_ascii=False)}"
 
-            if message_type in ["image", "video", "audio", "document", "sticker"] and not file_url:
+            if filename and text_only:
+                text = _file_left_out(caption, message_type, filename)
+            elif message_type in ["image", "video", "audio", "document", "sticker"] and not file_url:
                 text = caption or f"WhatsApp {message_type}: {filename}"
             elif message_type == "edit" and filename and not file_url:
                 text = caption or f"WhatsApp edit: {filename}"
@@ -2070,6 +2091,11 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
 
                 if wamid in broadcast_recipient_wamids:
                     continue
+                # Free broadcasts go without the marker; their failures are not news for the CRM chats.
+                if text_only and fb_status in {"read", "failed"} and TemplateBroadcastRecipient.objects.filter(
+                    broadcast__phone=phone, broadcast__free=True, wamid=wamid,
+                ).exists():
+                    continue
 
                 if fb_status == "read" and crm and item.get("recipient_id"):
                     try:
@@ -2131,6 +2157,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
         if not crm:
             return "WABA phone is not connected to Bitrix line"
 
+        text_only = bool(phone.knot.hitchhiker_text())
         message_echoes = value.get("message_echoes") or []
         for message in message_echoes:
             if phone.skip_errors and (message.get("errors") or message.get("type") == "unsupported"):
@@ -2157,7 +2184,7 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 media_data = message.get(message_type)
                 media_id = media_data["id"]
                 media_url = media_data.get("url")
-                if not media_url:
+                if not media_url and not text_only:
                     try:
                         media_info = call_api(waba=phone.waba, endpoint=media_id)
                         media_url = media_info.get("url")
@@ -2172,7 +2199,9 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                 text = text.strip() if text else None
 
                 try:
-                    file_url = get_file(media_url, filename, crm, phone.waba, media_id=media_id, phone=phone)
+                    file_url = None if text_only else get_file(
+                        media_url, filename, crm, phone.waba, media_id=media_id, phone=phone
+                    )
                 except TRANSIENT_ERRORS:
                     raise
                 except Exception as e:
@@ -2190,6 +2219,8 @@ def _process_waba_change(data, entry, change, app_id, host, log_event=False):
                             "name": filename,
                         }
                     ]
+                elif text_only:
+                    text = _file_left_out(text, message_type, filename)
                 else:
                     text = text or f"WhatsApp {message_type}: {filename}"
             

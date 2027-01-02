@@ -26,6 +26,11 @@ WABA_AUDIO_MIME_TYPES = {"audio/aac", "audio/amr", "audio/mpeg", "audio/mp4"}
 WABA_VIDEO_MIME_TYPES = {"video/3gpp", "video/mp4"}
 WABA_STREAM_UPLOAD_ATTEMPTS = 3
 
+# "tariff expired" in the text: reported even to a number with skip_errors, never retried (is_tariff_expired_error).
+FILES_NOT_SENT = "tariff expired: files are not sent, only text"
+# The operator name Bitrix24 puts before the text of an open line message.
+OPERATOR_PREFIX = re.compile(r"^\s*\[b\][^\[\]\r\n]+:\[/b\]\s*(?:\[br\]\s*)*")
+
 
 def _normalize_phone_value(value):
     if not value:
@@ -750,6 +755,14 @@ def send_from_crm(task, phone, crm, msg):
                 crm.chat_notice(msg["chat_id"], f"[color=#ff0000]{error_text}[/color]")
             return {"error": True, "message": error_text}
 
+    files_left_out = None
+    if files and phone.knot.hitchhiker_text():
+        files_left_out = {"error": FILES_NOT_SENT, "message": FILES_NOT_SENT}
+        files = []
+        if not OPERATOR_PREFIX.sub("", msg["raw_text"] or "").strip():
+            waba.send_waba_error(crm, client, files_left_out, phone=phone)
+            return files_left_out
+
     message = {
         "messaging_product": "whatsapp",
         "biz_opaque_callback_data": {"bitrix_user_id": msg["crm_user_id"]},
@@ -775,6 +788,9 @@ def send_from_crm(task, phone, crm, msg):
     if not files:
         send_result = waba.send_message_from_phone(phone, message)
         handle_waba_send_error(task, send_result, crm, client, phone, message=message)
+        if files_left_out:
+            # After the text: a retry of a failed send does not repeat the notice.
+            waba.send_waba_error(crm, client, files_left_out, phone=phone)
         return send_result
 
     caption = text.strip() if text else ""

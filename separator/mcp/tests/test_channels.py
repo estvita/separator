@@ -53,7 +53,7 @@ class TemplateTests(ChannelCase):
             ]},
         ])
 
-        (row,) = self.ok("list_templates")["templates"]
+        (row,) = self.ok("template_list")["templates"]
 
         self.assertEqual(
             {key: row[key] for key in ("waba_id", "name", "lang", "category", "status")},
@@ -72,23 +72,23 @@ class TemplateTests(ChannelCase):
         self.template(components=[{"type": "BODY", "text": "Hi {{name}}", "example": {
             "body_text_named_params": [{"param_name": "name", "example": "Ann"}],
         }}])
-        (row,) = self.ok("list_templates")["templates"]
+        (row,) = self.ok("template_list")["templates"]
         self.assertEqual(row["components"][0]["params"], [{"name": "name", "example": "Ann"}])
 
     def test_filters_and_the_limit(self):
         self.template("T1", "sale_summer")
         second = Waba.objects.create(waba_id="200", owner=self.user, access_token="t")
         Template.objects.create(id="T2", waba=second, name="sale_winter", lang="ru", status="APPROVED")
-        names = lambda **arguments: [row["name"] for row in self.ok("list_templates", **arguments)["templates"]]  # noqa: E731
+        names = lambda **arguments: [row["name"] for row in self.ok("template_list", **arguments)["templates"]]  # noqa: E731
         self.assertEqual(names(), ["sale_summer", "sale_winter"])
         self.assertEqual(names(name="WINTER"), ["sale_winter"])
         self.assertEqual(names(waba_id="100"), ["sale_summer"])
-        self.refused("waba_not_found", "list_templates", waba_id="300")
+        self.refused("waba_not_found", "template_list", waba_id="300")
         Template.objects.bulk_create(
             Template(id=f"M{n}", waba=self.waba, name=f"many_{n:03d}", lang="ru", status="APPROVED")
             for n in range(TEMPLATES_LIMIT + 1)
         )
-        data = self.ok("list_templates", name="many_")
+        data = self.ok("template_list", name="many_")
         self.assertEqual((len(data["templates"]), data["truncated"]), (TEMPLATES_LIMIT, True))
 
     def meta(self, status=200, **body):
@@ -106,7 +106,7 @@ class TemplateTests(ChannelCase):
             {"id": "T3", "name": "new", "language": "ru", "category": "UTILITY", "status": "APPROVED", "components": []},
             {"id": "T4", "name": "draft", "language": "ru", "category": "UTILITY", "status": "PENDING", "components": []},
         ]) as request:
-            data = self.ok("sync_templates", waba_id="100")
+            data = self.ok("template_sync", waba_id="100")
 
         self.assertEqual(data, {"waba_id": "100", "templates_in_meta": 3, "templates_saved": 2})
         self.assertIn("/100/message_templates", request.call_args.args[0])
@@ -118,14 +118,14 @@ class TemplateTests(ChannelCase):
         self.template()
         error = {"message": "Invalid OAuth access token.", "code": 190}
         with self.meta(status=401, error=error):
-            data = self.refused("meta_api_error", "sync_templates", waba_id="100")
+            data = self.refused("meta_api_error", "template_sync", waba_id="100")
         self.assertEqual(data["details"], {"error": error})
         self.assertEqual((Template.objects.count(), LogEntry.objects.count()), (1, 0))
 
     def test_an_account_without_an_app(self):
         Waba.objects.update(app=None)
         with self.meta() as request:
-            self.refused("app_not_connected", "sync_templates", waba_id="100")
+            self.refused("app_not_connected", "template_sync", waba_id="100")
         request.assert_not_called()
 
 
@@ -141,7 +141,7 @@ class TemplateChangeTests(ChannelCase):
         return patcher.start()
 
     def create(self, call=None, **arguments):
-        return (call or self.ok)("create_template", **{
+        return (call or self.ok)("template_create", **{
             "waba_id": "100", "name": "sale", "language": "ru", "category": "UTILITY", "components": [self.BODY], **arguments,
         })
 
@@ -175,11 +175,11 @@ class TemplateChangeTests(ChannelCase):
         self.assertIn("language", self.create(partial(self.refused, "invalid_arguments"), language="xx")["fields"])
         self.create(partial(self.refused, "waba_not_found"), waba_id="300")
         self.template(status="PENDING")
-        self.refused("invalid_arguments", "edit_template", template_id="T1", components=[self.BODY])
-        self.refused("template_not_found", "edit_template", template_id="T7", components=[self.BODY])
+        self.refused("invalid_arguments", "template_edit", template_id="T1", components=[self.BODY])
+        self.refused("template_not_found", "template_edit", template_id="T7", components=[self.BODY])
         Waba.objects.update(app=None)
         self.create(partial(self.refused, "app_not_connected"))
-        self.refused("app_not_connected", "delete_template", template_id="T1")
+        self.refused("app_not_connected", "template_delete", template_id="T1")
         send.assert_not_called()
         self.assertEqual((Template.objects.count(), LogEntry.objects.count()), (1, 0))
 
@@ -188,16 +188,16 @@ class TemplateChangeTests(ChannelCase):
         new = {"type": "BODY", "text": "New"}
         send = self.meta({"success": True}, {"id": "T1", "name": "sale", "language": "ru", "category": "UTILITY",
                                              "status": "PENDING", "components": [new]})
-        self.refused("invalid_arguments", "edit_template", template_id="T1", components=[new], category="MARKETING")
-        data = self.ok("edit_template", template_id="T1", components=[new])
+        self.refused("invalid_arguments", "template_edit", template_id="T1", components=[new], category="MARKETING")
+        data = self.ok("template_edit", template_id="T1", components=[new])
         self.assertEqual(send.call_args_list[0].kwargs["payload"], {"components": [new]})
         self.assertEqual((data["status"], data["meta_components"]), ("PENDING", [new]))
 
     def test_delete(self):
         self.template()
         self.meta({"success": True})
-        self.assertEqual(self.ok("delete_template", template_id="T1"),
+        self.assertEqual(self.ok("template_delete", template_id="T1"),
                          {"deleted": True, "waba_id": "100", "template_id": "T1"})
         self.assertFalse(Template.objects.exists())
         self.assertEqual(LogEntry.objects.get().get_edited_object(), self.waba)
-        self.refused("template_not_found", "delete_template", template_id="T1")
+        self.refused("template_not_found", "template_delete", template_id="T1")

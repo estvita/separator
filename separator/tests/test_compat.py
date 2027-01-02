@@ -459,7 +459,7 @@ def _home_permission(permission):
 
 def mcp_contract(home=True):
     """Protocol version and tool input schemas the MCP server offers to agents of staff; home=False: without the tools
-    and get_client sections of separator.home."""
+    and client_read sections of separator.home."""
     from separator.mcp import data, server
     from separator.mcp.tools import ADDED_TOOLS
 
@@ -478,7 +478,7 @@ def mcp_contract(home=True):
     if not home:
         permissions = {section.name: section.permission for section in data.SECTIONS}
         permissions |= {name: permission for name, (permission, _) in data.BUILT_SECTIONS.items()}
-        sections = tools["get_client"]["arguments"]["sections"]
+        sections = tools["client_read"]["arguments"]["sections"]
         sections["enum"] = [name for name in sections["enum"] if not _home_permission(permissions[name])]
     return {"protocol": server.PROTOCOL_VERSIONS[0], "tools": tools}
 

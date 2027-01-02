@@ -108,7 +108,7 @@ class LoginCase(TestCase):
 
 class DiscoveryTests(LoginCase):
     def test_an_agent_finds_the_login_from_the_address_alone(self):
-        refused = Agent().post("tools/call", {"name": "get_client", "arguments": {}})
+        refused = Agent().post("tools/call", {"name": "client_read", "arguments": {}})
         self.assertEqual(refused.status_code, 401)
         header = refused.headers["WWW-Authenticate"]
         self.assertIn('scope="mcp"', header)
@@ -157,7 +157,7 @@ class LoginTests(LoginCase):
         tokens = self.exchange(client_id, answer["code"]).json()
 
         self.assertEqual(self.status(tokens["access_token"]), 200)
-        data, error = Agent(authorization=f"Bearer {tokens['access_token']}").call("get_client", sections=["user"])
+        data, error = Agent(authorization=f"Bearer {tokens['access_token']}").call("client_read", sections=["user"])
         self.assertEqual((error, data["user"]["email"]), (False, "owner@example.com"))
 
         renewed = self.token(grant_type="refresh_token", client_id=client_id, refresh_token=tokens["refresh_token"],
@@ -343,9 +343,9 @@ class BotTests(LoginCase):
         self.assertEqual(response.status_code, 200, response.content)
         agent = Agent(authorization=f"Bearer {response.json()['access_token']}")
         with_a_client = {name for name, tool in agent.tools().items() if "telegram_id" in tool["inputSchema"]["properties"]}
-        self.assertEqual(with_a_client, {"get_client"})
+        self.assertEqual(with_a_client, {"client_read"})
         with self.assertLogs("django", "INFO") as logs:
-            agent.call("get_client", telegram_id="1")
+            agent.call("client_read", telegram_id="1")
         self.assertIn(f"user={self.bot_user.pk} agent='Bot'", "".join(logs.output))
 
         User.objects.filter(pk=self.bot_user.pk).update(is_active=False)
@@ -439,15 +439,15 @@ class AgentsPageTests(LoginCase):
         stranger = Agent(User.objects.create(email="stranger@example.com"), name="Stranger")
         agent = Agent(authorization=f"Bearer {tokens['access_token']}")
 
-        data, error = agent.call("get_client", sections=["ai_agents"])
+        data, error = agent.call("client_read", sections=["ai_agents"])
         self.assertFalse(error, data)
         self.assertEqual([row["name"] for row in data["ai_agents"]], ["Second", "Any agent"])
         self.assertEqual({key for row in data["ai_agents"] for key in row}, {"name", "last_login"})
-        data, _ = stranger.call("get_client", sections=["ai_agents"])
+        data, _ = stranger.call("client_read", sections=["ai_agents"])
         self.assertEqual([row["name"] for row in data["ai_agents"]], ["Stranger"])
 
         self.client.post(reverse("agents"), {"client_id": Client.objects.get(name="Second").pk})
-        data, _ = agent.call("get_client", sections=["ai_agents"])
+        data, _ = agent.call("client_read", sections=["ai_agents"])
         self.assertEqual([row["name"] for row in data["ai_agents"]], ["Any agent"])
 
     def test_the_page_needs_a_login(self):

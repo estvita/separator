@@ -23,7 +23,7 @@ Channel and CRM integrations go only through `separator/knot` (the channel ↔ C
 
 - Before any work on a channel (waba, waweb, olx, telegram, a new one) or a CRM (bitrix, amo, a new one), read `separator/knot/AGENTS.md`.
 - Channel modules do not import `separator.bitrix` / `separator.amo`; CRM modules do not import channel modules. They connect through `knot.crm.target()`, `knot.channels`, `knot.lines`.
-- A channel's tariff is only `knot.date_end` / `knot.is_expired()`, plus `knot.broadcast_limit` (free WABA broadcasts with an unpaid knot); never add subscription fields to a channel model.
+- A channel's tariff is only `knot.date_end` / `knot.is_expired()`, plus `knot.broadcast_limit` (free WABA broadcasts with an unpaid knot) and the hitchhiker tariff (`knot.hitchhiker_text()`: an unpaid WABA knot carries signed text); never add subscription fields to a channel model.
 - `separator/knot/tests/test_boundaries.py` checks the boundaries; never add new violations to its exception lists.
 - Before changing or adding a Bitrix24 placement (a page inside Bitrix24: CRM card or chat widget, connector settings, deal billing tab), read [placements.md](placements.md).
 - An expired subscription is not a programming error. It must not trigger retry or raise in Celery: only notify the client in the CRM (`crm.send_error()`) and finish processing normally.
@@ -38,7 +38,7 @@ Check tests of webhook handling against the documentation of the service that se
 
 `/mcp` ([mcp.md](mcp.md)) serves AI agents of clients (own data only) and staff (Django permissions): client sections in `separator/mcp/data.py`, channels and templates in `separator/mcp/channels.py`, broadcasts in `separator/mcp/broadcasts.py`, what a tool is made of in `separator/mcp/tools.py`. The private `separator/home/mcp/` adds billing (tools in `billing.py`, sections in `sections.py`) and registers the public prices, search and pages tools from `separator/mcp/site.py`. `separator/mcp` never imports `separator.home`: another app adds its tools and sections in `AppConfig.ready()`.
 
-- Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `get_client` section.
+- Every task that adds model fields, a model, a module, a channel or a CRM integration includes an MCP check: read these files and see whether the new data or state is reachable through an existing tool or `client_read` section.
 - If it is not, propose MCP changes in the same reply as the main plan, without waiting to be asked:
   - a new field in an existing section or tool result;
   - a new section;

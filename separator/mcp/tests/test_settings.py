@@ -1,7 +1,9 @@
 """Settings of the MCP server in the admin (separator/mcp/models.py, admin.py): which tools the agents of a site get."""
 
+from importlib import import_module
 from unittest import mock
 
+from django.apps import apps
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
 from django.contrib.sites.models import Site
@@ -17,7 +19,7 @@ from ..tools import Tool
 from .testing import Agent, make_token
 
 
-TOOL = "get_phone_status"
+TOOL = "phone_check"
 CALL = {"phone": "+77000000001"}
 
 
@@ -26,7 +28,7 @@ class SettingsCase(TestCase):
         self.site = Site.objects.create(domain="testserver", name="testserver")
         self.user = User.objects.create(email="client@example.com")
         self.staff = User.objects.create(email="staff@example.com", is_staff=True)
-        public = Tool(lambda call, arguments: {"ok": True}, None, "Tells the site.", {})
+        public = Tool(lambda call, arguments: {"ok": True}, None, "Tells the site.", {}, title="Site: tell")
         patch = mock.patch.dict(server.TOOLS, tell_site=public)
         patch.start()
         self.addCleanup(patch.stop)
@@ -54,7 +56,7 @@ class ToolAccessTests(SettingsCase):
         for user in (self.user, self.staff):
             self.assertClosed(Agent(user), TOOL, **CALL)
         self.assertNotIn(TOOL, Agent().tools())
-        self.assertIn("get_waba_status", Agent(self.user).tools())
+        self.assertIn("waba_check", Agent(self.user).tools())
 
     def test_staff_only(self):
         self.access(**{TOOL: Access.STAFF})
@@ -63,12 +65,21 @@ class ToolAccessTests(SettingsCase):
         self.assertClosed(Agent(self.user), TOOL, **CALL)
         self.assertNotIn(TOOL, Agent().tools())
 
+    def test_a_closed_tool_stays_closed_under_its_new_name(self):
+        self.access(get_phone_status=Access.OFF, create_template=Access.STAFF)
+        import_module("separator.mcp.migrations.0003_tool_names").copy_access(apps, None)
+        self.assertClosed(Agent(self.staff), "phone_check", **CALL)
+        self.assertNotIn("template_create", Agent(self.user).tools())
+        self.assertIn("template_create", Agent(self.staff).tools())
+        # The previous release still reads the old names.
+        self.assertEqual(Settings.objects.get(site=self.site).data["tools"]["get_phone_status"], Access.OFF)
+
     def test_an_unknown_value_closes_the_tool(self):
         self.access(**{TOOL: "everybody"})
         self.assertClosed(Agent(self.staff), TOOL, **CALL)
 
     def test_a_closed_tool_does_not_run(self):
-        with mock.patch.dict(server.TOOLS, {TOOL: Tool(mock.Mock(), "waba.view_phone", "Text.", {})}):
+        with mock.patch.dict(server.TOOLS, {TOOL: Tool(mock.Mock(), "waba.view_phone", "Text.", {}, title="Text")}):
             self.access(**{TOOL: Access.OFF})
             self.assertClosed(Agent(self.user), TOOL)
             server.TOOLS[TOOL].run.assert_not_called()
@@ -88,7 +99,7 @@ class ToolAccessTests(SettingsCase):
 
     def test_the_order_of_a_broadcast_goes_with_its_tool(self):
         self.assertIn(BROADCAST_INSTRUCTIONS, Agent(self.user).rpc("server/discover")["instructions"])
-        self.access(launch_broadcast=Access.STAFF)
+        self.access(broadcast_launch=Access.STAFF)
         self.assertNotIn(BROADCAST_INSTRUCTIONS, Agent(self.user).rpc("server/discover")["instructions"])
         self.assertIn(BROADCAST_INSTRUCTIONS, Agent(self.staff).rpc("server/discover")["instructions"])
 

@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -11,6 +12,7 @@ from separator.telegram.models import Bot, BusinessConnection, Chat
 from separator.telegram.tasks import handle_deleted
 from separator.twenty.models import TwentyAccount
 from separator.twenty.target import TwentyTarget
+from separator.users.models import Message
 from separator.waba.models import Phone, Template, Waba
 
 RECEIVER = "https://crm.example.com/webhooks/server/registration/resolver"
@@ -66,6 +68,29 @@ class TwentyApiTests(TestCase):
                                                        "message_id": "wamid.in"})
         self.assertEqual(response.json(), {"read": False})
         delay.assert_not_called()
+
+    def test_hitchhiker_channel_sends_signed_text(self):
+        self.user.site = Site.objects.create(domain="free.example", name="free")
+        self.user.save(update_fields=["site"])
+        Message.objects.create(code="hitchhiker", message="free integration").sites.add(self.user.site)
+        self.knot.date_end = timezone.now() - timedelta(days=1)
+        self.knot.save(update_fields=["date_end"])
+        self.assertEqual(self.post("/api/twenty/connect/status/", {}).json()["expired"], [])
+
+        message = {"knot": self.knot.pk, "thread": "77009998877", "text": "Hello", "idempotency_key": "h1"}
+        with patch("separator.waba.utils.call_api", return_value={"messages": [{"id": "wamid.out"}]}) as call_api:
+            self.assertEqual(self.post("/api/twenty/send/", message).json()["external_id"], "wamid.out")
+            self.assertEqual(call_api.call_args.kwargs["payload"]["text"], {"body": "Hello\n\nfree integration", "preview_url": False})
+
+            call_api.reset_mock()
+            with patch("separator.twenty.target.push_messages.delay"):
+                response = self.post("/api/twenty/send/", {
+                    **message, "text": "", "idempotency_key": "h2",
+                    "files": [{"link": "https://crm.example.com/file/a.jpg", "name": "a.jpg", "mime": "image/jpeg"}],
+                })
+            call_api.assert_not_called()
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("files are not sent", response.json()["error"])
 
     def test_read_refuses_knot_of_another_connection(self):
         other = Phone.objects.create(phone_id="twenty-other", phone="+77000000002", owner=self.user).knot

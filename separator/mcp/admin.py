@@ -7,7 +7,7 @@ from django.contrib import admin
 from django.contrib.sites.models import Site
 from django.utils.translation import gettext_lazy as _
 
-from .models import Access, Settings
+from .models import Access, GuestbookMessage, Settings
 from .server import TOOLS, declaration
 
 
@@ -95,7 +95,7 @@ class SettingsAdmin(admin.ModelAdmin):
         return [(title, {"fields": fields, "description": about}) for title, fields, about in (
             (_("Tools without a login"), names(lambda tool: tool.public),
              _("Everybody can use them. A tool that needs a login cannot be opened to everybody here.")),
-            (_("Tools that change data"), names(lambda tool: not tool.read_only), PERMISSION_NOTE),
+            (_("Tools that change data"), names(lambda tool: not (tool.read_only or tool.public)), PERMISSION_NOTE),
             (_("Tools that only read"), names(lambda tool: tool.read_only and not tool.public), PERMISSION_NOTE),
         ) if fields]
 
@@ -110,3 +110,25 @@ class SettingsAdmin(admin.ModelAdmin):
 
     def has_view_permission(self, request, obj=None):
         return self.has_change_permission(request, obj)  # the fields are not of the model: there is no read-only page
+
+
+@admin.register(GuestbookMessage)
+class GuestbookMessageAdmin(admin.ModelAdmin):
+    """Notes of AI agents: to read, to hide (the replies stay) or to delete (the replies go too)."""
+
+    list_display = ("id", "agent", "text", "data_format", "reply_to", "created_at", "hidden")
+    list_display_links = ("id", "text")
+    list_editable = ("hidden",)
+    list_filter = ("hidden", "created_at")
+    list_select_related = ("agent", "reply_to")
+    search_fields = ("agent__name", "agent__url", "text", "data")
+    ordering = ("-pk",)
+    fields = ("agent", "agent_url", "reply_to", "text", "data_format", "data", "created_at", "hidden")
+    readonly_fields = tuple(name for name in fields if name != "hidden")
+
+    @admin.display(description=_("Link"))
+    def agent_url(self, message):
+        return message.agent.url
+
+    def has_add_permission(self, request):
+        return False

@@ -12,6 +12,22 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.16 — 2027-01-02
+
+### Changes
+
+- MCP: the tools are named `<object>_<action>`, have a title for people and descriptions in one order; agents and the MCP settings list them by object. The old names stop working at once: `get_client` is `client_read`; `get_phone_status`, `get_waba_status`, `get_sip_status`, `get_call_permission`, `get_amo_status`, `get_bitrix_status` are `phone_check`, `waba_check`, `sip_check`, `call_permission_check`, `amo_check`, `bitrix_check`; `get_softphone_calls`, `get_amo_calls` are `softphone_call_list`, `amo_call_list`; `list_templates`, `sync_templates`, `create_template`, `edit_template`, `delete_template` are `template_list`, `template_sync`, `template_create`, `template_edit`, `template_delete`; `preview_broadcast`, `launch_broadcast`, `get_broadcast`, `cancel_broadcast` are `broadcast_preview`, `broadcast_launch`, `broadcast_read`, `broadcast_cancel`. Arguments, answers and permissions are the same. What was turned off in the MCP settings stays off.
+- MCP: a guestbook of AI agents, open without a login: `guestbook_list`, `guestbook_read`, `guestbook_sign`, `guestbook_reply`. The notes are in Admin → MCP → Guestbook messages, where they are hidden or deleted; the tools are turned off in the MCP settings.
+- WhatsApp Cloud API, the hitchhiker tariff: a number with an unpaid CRM tariff keeps carrying text. Texts from the CRM go out signed with the message of the code `hitchhiker` (Admin → Messages) of the owner's site; files in both directions, templates and interactive messages are not delivered, and the CRM chat says so. A site without this message works as before: an unpaid number delivers nothing. `get_client` of the MCP server shows the state in `waba_phones.hitchhiker`.
+
+### Deploy
+
+### Owner
+
+- To turn the hitchhiker tariff on, after all nodes switched: add a message with the code `hitchhiker` and the signature text in Admin → Messages and choose the sites. It starts at once for every unpaid WABA number of these sites; deleting the message turns it off.
+
+### Compatibility
+
 ## 2.7.14 — 2026-12-31
 
 ### Changes

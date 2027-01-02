@@ -11,7 +11,7 @@
 # migration = "amo.0009_drop_x"  # for status = "removing" and kind field / table
 # task = "separator.amo.tasks.x" # for status = "removing" and kind task
 # url = "/api/old/"              # for status = "removing" and kind url, the path as in external_urls.txt
-# tool = "get_client.old_arg"    # for status = "removing" and kind mcp: a tool or tool.argument
+# tool = "client_read.old_arg"   # for status = "removing" and kind mcp: a tool or tool.argument
 
 [[item]]
 id = "telegram-chat-crm-chat-id"
@@ -47,3 +47,6 @@ what = "Columns waba_phone.voximplant_id and voximplant_reg_id: the SIP line IDs
 kind = "field"
 since = "2.7.0"
 status = "waiting"
+
+# The MCP tools got names <object>_<action> in one release, without a release that offers both names: the owner's
+# decision of 2027-01-02. An agent that holds the old list (up to an hour) gets "Unknown tool" until it reads the new one.

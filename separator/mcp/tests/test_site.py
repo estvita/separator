@@ -69,13 +69,13 @@ class SiteToolTests(TestCase):
     # Prices
 
     def test_prices_are_those_of_the_site(self):
-        data, error = self.agent.call("get_prices")
+        data, error = self.agent.call("price_list")
         self.assertFalse(error, data)
         self.assertEqual(data["prices"], [{
             "service": "Channel", "service_code": "help-channel", "price": "11000.00", "currency": "KZT", "duration": 1,
             "period": "month", "is_trial": False, "self_hosted": False, "description": "Monthly",
         }])
-        self.assertEqual([row["price"] for row in self.agent_of(FOREIGN_HOST).call("get_prices")[0]["prices"]], ["30.00"])
+        self.assertEqual([row["price"] for row in self.agent_of(FOREIGN_HOST).call("price_list")[0]["prices"]], ["30.00"])
 
     # Search
 

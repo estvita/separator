@@ -93,7 +93,7 @@ class TwentyStatusView(APIView):
         return Response({
             "active": account.active,
             "knots": len(knots),
-            "expired": [knot.label for knot in knots if knot.is_expired()],
+            "expired": [knot.label for knot in knots if knot.is_blocked()],
         })
 
 
@@ -112,7 +112,7 @@ class TwentyReadView(APIView):
             return Response({"error": "Invalid thread"}, status=400)
         if message_id is not None and not isinstance(message_id, str):
             return Response({"error": "Invalid message id"}, status=400)
-        if knot.is_expired():
+        if knot.is_blocked():
             return Response({"read": False})
         return Response({"read": knot_channels.mark_read(knot, thread, message_id)})
 
@@ -160,7 +160,7 @@ class TwentySendView(APIView):
             return Response({"error": "Invalid idempotency key"}, status=400)
         if not isinstance(files, list) or len(files) > 10:
             return Response({"error": "Invalid files"}, status=400)
-        if knot.is_expired():
+        if knot.is_blocked():
             knot_crm.target(knot).send_error(thread, "Subscription has expired")
             return Response({"error": "Subscription has expired"}, status=403)
         parsed_ingest = urlsplit(account.ingest_url)

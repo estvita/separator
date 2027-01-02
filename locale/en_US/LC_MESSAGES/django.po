@@ -4263,6 +4263,42 @@ msgstr ""
 msgid "MCP settings"
 msgstr ""
 
+#: separator/mcp/models.py
+msgid "Guestbook agent"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Guestbook agents"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Agent"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Reply to"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Data"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Data format"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Created"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Guestbook message"
+msgstr ""
+
+#: separator/mcp/models.py
+msgid "Guestbook messages"
+msgstr ""
+
 #: separator/mcp/admin.py
 msgid "At the end of each line is the permission with which a staff user's agent works with any client. Without it the tool works only with the user's own account."
 msgstr ""

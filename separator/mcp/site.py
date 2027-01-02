@@ -145,7 +145,7 @@ def _fetch(call, arguments):
         }
 
 
-def _get_prices(call, arguments):
+def _price_list(call, arguments):
     Tariff = apps.get_model("home", "Tariff")
     site = Site.find_for_request(call.request)
     tariffs = Tariff.objects.filter(site__domain=site.hostname if site else None, service__isnull=False)
@@ -161,32 +161,35 @@ def _get_prices(call, arguments):
 
 
 SITE_TOOLS = {
-    "get_prices": Tool(
-        _get_prices, None,
-        "Use this when the user asks what the services cost: the public price list of this site, whole. It needs no "
-        "sign-in.\n"
+    "price_list": Tool(
+        _price_list, None,
+        "List the public prices of this site, all of them. It needs no sign-in.\n"
+        "Use this when the user asks what the services cost. These are list prices: what a signed-in client pays is in "
+        "client_read billing_connections and invoices. Prices of Meta for messages and of Bitrix24 are not here.\n"
         "Returns prices: service, price, currency (null for a free trial), duration and period (1 month, 1 year, 7 day; "
         "no period or duration 0: a one-time service), is_trial (free trial), self_hosted (a version for the client's "
-        "own server), description. These are list prices: what a signed-in client pays is in get_client "
-        "billing_connections and invoices. Prices of Meta for messages and of Bitrix24 are not here.",
-        {},
+        "own server), description.\n"
+        "Errors: invalid_arguments.",
+        {}, title="Prices: list",
     ),
     "search": Tool(
         _search, None,
-        "Use this when the user asks how to connect, set up or use a service, what it can do, or about the company: "
-        "searches the help articles, service pages and company pages of this site. It needs no sign-in. The pages of "
-        "gulin.kz are in Russian: search in Russian there.\n"
-        f"Returns results, the best first, {SEARCH_LIMIT} at most: id (for fetch), title, url, snippet. Read the page "
-        "with fetch before you answer, and give the user its url.",
+        "Search the help articles, service pages and company pages of this site. It needs no sign-in.\n"
+        "Use this when the user asks how to connect, set up or use a service, what it can do, or about the company. The "
+        "pages of gulin.kz are in Russian: search in Russian there. Read the page with fetch before you answer, and give "
+        "the user its url.\n"
+        f"Returns results, the best first, {SEARCH_LIMIT} at most: id (for fetch), title, url, snippet.\n"
+        "Errors: invalid_arguments.",
         {"query": string("Words to look for", max_length=300)},
-        required=("query",),
+        required=("query",), title="Site pages: search",
     ),
     "fetch": Tool(
         _fetch, None,
-        "Use this to read a page found by search: its whole text as Markdown. It needs no sign-in.\n"
+        "Read a page of this site: its whole text as Markdown. It needs no sign-in.\n"
+        "Use this for a page found by search.\n"
         "Returns id, title, text, url, metadata (language, updated_at).\n"
         "Errors: invalid_arguments, page_not_found.",
         {"id": string("id of a search result", max_length=9, pattern="^[0-9]+$")},
-        required=("id",),
+        required=("id",), title="Site pages: read",
     ),
 }

@@ -94,7 +94,7 @@ def process_chat_hook(self, scope_id, data):
                 source=source, conversation_id=client_id, defaults={"amo_conversation_id": conversation["id"]}
             )
     text = body.get("text") or ""
-    if knot.is_expired():
+    if knot.is_blocked():
         # Not an error: tell the manager in amoCRM and finish (AGENTS.md).
         expired = SUBSCRIPTION_EXPIRED.format(app=source.installation.app.name)
         crm.send_error(client_id, expired, sync=True)

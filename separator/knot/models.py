@@ -4,9 +4,14 @@ from django.db.models.functions import Coalesce
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from separator.users.models import Message
+
 CHANNEL_SERVICES = {"waba_phone": "waba", "waweb_session": "waweb", "olx_user": "olx", "telegram_bot": "telegram"}
 CHANNEL_FIELDS = tuple(CHANNEL_SERVICES)
 CRM_FIELDS = ("line", "amo_source", "twenty_account")
+# Channels that carry text with an unpaid knot (the hitchhiker tariff), and the code of users.Message with its signature.
+HITCHHIKER_SERVICES = {"waba"}
+HITCHHIKER_CODE = "hitchhiker"
 
 
 def exactly_one_channel():
@@ -141,3 +146,18 @@ class Knot(models.Model):
 
     def is_expired(self):
         return bool(self.date_end and timezone.now() > self.date_end)
+
+    def hitchhiker_text(self):
+        """The hitchhiker tariff: an unpaid knot carries text, signed with this text when it goes from the CRM.
+        "" when the knot is paid, the channel has no such tariff or the owner's site has no signature."""
+        if not self.is_expired() or self.service not in HITCHHIKER_SERVICES:
+            return ""
+        owner = self.owner
+        if not owner or not owner.site_id:
+            return ""
+        texts = Message.objects.filter(code=HITCHHIKER_CODE, sites=owner.site_id).order_by("pk")
+        return (texts.values_list("message", flat=True).first() or "").strip()
+
+    def is_blocked(self):
+        """Unpaid and without the hitchhiker tariff: nothing is delivered in either direction."""
+        return self.is_expired() and not self.hitchhiker_text()

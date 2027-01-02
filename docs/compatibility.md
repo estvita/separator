@@ -148,7 +148,7 @@ URLs called from outside are listed in `separator/tests/compat/external_urls.txt
 
 The released contract is in `separator/tests/compat/mcp.json`, with the billing part of `separator/home` in `separator/home/compat/mcp.json`: protocol version, tool names, arguments with their types and allowed values, required arguments. It is taken for a staff user with every permission; a client's agent gets the same tools without the arguments that name the client. The guard fails when:
 
-- a tool, an argument or an allowed value (for example a `get_client` section) is gone;
+- a tool, an argument or an allowed value (for example a `client_read` section) is gone;
 - an argument changed type;
 - an existing tool got a new required argument;
 - the protocol version changed;
@@ -160,7 +160,7 @@ Rules:
 - Result fields are only added; a field never changes meaning or type. A format change needs a new field or a new tool.
 - A released read-only tool stays read-only: agents call it without asking anybody. A change of data is a new tool with `readOnlyHint: false`, `destructiveHint` and `idempotentHint`; each one needs the owner's approval, and `WRITE_TOOLS` in `separator/mcp/tests/test_security.py` lists them (those of billing: `separator/home/tests/mcp_world.py`).
 - A tool works only with the data of `call.owner`: every query goes through `call.owned()` or the owner. With the tool's Django permission a staff user's agent works with any client and every call names the client (`Tool.client_key`, `telegram_id`); without it the tool has no such arguments and works with the user's own account (`any_client()`). Our bots fill the client in by code and hide a tool without these arguments. `McpClientModeTests` in `separator/mcp/tests/test_security.py` calls every tool with another client's ids.
-- A public tool (`permission=None`) works without a login: it only reads, takes nothing that names a client and shows only what every visitor of the site sees. Each one needs the owner's approval; `PUBLIC_TOOLS` in the same tests lists them. A tool that needs a login never becomes public, a public one may get more optional arguments.
+- A public tool (`permission=None`) works without a login: it only reads, takes nothing that names a client and shows only what everybody may see. Each one needs the owner's approval; `PUBLIC_TOOLS` in the same tests lists them. The only public tools that change data are `guestbook_sign` and `guestbook_reply` (approved by the owner on 2027-01-02, `PUBLIC_WRITE_TOOLS`): they write only to the tables of the guestbook, and since nobody is logged in, the note itself is the record of the change instead of `audit()`. A tool that needs a login never becomes public, a public one may get more optional arguments.
 - `Settings.data` (`separator/mcp/models.py`) is JSON that both releases read during a deploy: keys are only added, and a missing key means the old behavior.
 - A tool that changes data goes through the services of the client's own page, needs the Django add/change/delete permission of the model from a staff user and leaves an entry in the admin history (`audit()`).
 - Repeating a call after a lost answer must do no harm: the tool sets a state instead of switching it, or finds what the first call did. Where that is impossible, the description says to call it once.
@@ -212,7 +212,7 @@ status = "waiting"             # waiting | removing
 # migration = "amo.0009_drop_token_v1"   # kind field / table
 # task = "separator.amo.tasks.old_name"  # kind task
 # url = "/api/old/"                      # kind url, the path as in external_urls.txt
-# tool = "get_client.old_argument"       # kind mcp: a tool or tool.argument
+# tool = "client_read.old_argument"      # kind mcp: a tool or tool.argument
 ```
 
 Every piece of code kept for the old release carries the marker `# compat: <id>` (`{# compat: <id> #}` in templates, `// compat: <id>` in JS): a task alias, an old URL, reading an old key, handling an old format. `field` and `table` items need no marker: the migration tracks them.

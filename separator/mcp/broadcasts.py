@@ -1,7 +1,7 @@
 """Broadcast tools of the MCP server: check, launch, state and cancellation of a WhatsApp template broadcast.
 
 A broadcast cannot be taken back and the client pays Meta for it, so there are two steps with the same arguments:
-preview_broadcast sends and saves nothing, launch_broadcast checks everything again and starts. The rules of the limit,
+broadcast_preview sends and saves nothing, broadcast_launch checks everything again and starts. The rules of the limit,
 the start and the cancellation are those of the site's page (separator/waba/broadcasts.py).
 """
 
@@ -47,7 +47,7 @@ def _broadcast(call, arguments, lock=False):
     broadcast = rows.filter(pk=arguments["broadcast_id"]).first()
     if not broadcast:
         raise Refused(
-            "broadcast_not_found", "The client has no broadcast with this id. See id in get_client waba_broadcasts.",
+            "broadcast_not_found", "The client has no broadcast with this id. See id in client_read waba_broadcasts.",
         )
     return broadcast
 
@@ -91,17 +91,17 @@ def _broadcast_state(broadcast):
     }
 
 
-def _get_broadcast(call, arguments):
+def _broadcast_read(call, arguments):
     return _broadcast_state(_broadcast(call, arguments))
 
 
-def _cancel_broadcast(call, arguments):
+def _broadcast_cancel(call, arguments):
     broadcast = _broadcast(call, arguments, lock=True)
     if not broadcasts.cancel(broadcast):
         raise Refused(
             "not_pending", "Only a broadcast that has not started can be cancelled.", status=broadcast.status,
         )
-    audit(call, "cancel_broadcast", broadcast, arguments)
+    audit(call, "broadcast_cancel", broadcast, arguments)
     return _broadcast_state(broadcast)
 
 
@@ -147,7 +147,7 @@ def _sendable_template(phone, arguments):
     if not template:
         raise Refused(
             "template_not_found", "The account of this number has no template with this name and lang. See "
-            "list_templates with this waba_id; a new one appears after sync_templates.", waba_id=phone.waba.waba_id,
+            "template_list with this waba_id; a new one appears after template_sync.", waba_id=phone.waba.waba_id,
         )
     if template.status != "APPROVED":
         raise Refused("template_not_approved", "Meta sends only approved templates.", status=template.status)
@@ -264,7 +264,7 @@ def _client(call):
     return {"client": {"name": owner.name, **contact}}
 
 
-def _preview_broadcast(call, arguments):
+def _broadcast_preview(call, arguments):
     plan = _plan(call, arguments)
     _check_limit(call, plan)
     if "media_url" in arguments:
@@ -312,7 +312,7 @@ def _upload_media(plan, arguments):
     return media
 
 
-def _launch_broadcast(call, arguments):
+def _broadcast_launch(call, arguments):
     scheduled_at = _start_time(arguments)
     plan = _plan(call, arguments)
     what = (call.owner, plan.phone, plan.template)
@@ -330,7 +330,7 @@ def _launch_broadcast(call, arguments):
         except broadcasts.LimitExceeded as exc:
             raise _over_limit(exc, plan) from None
     if created:
-        audit(call, "launch_broadcast", broadcast, {**arguments, "recipients": len(plan.values)}, ADDITION)
+        audit(call, "broadcast_launch", broadcast, {**arguments, "recipients": len(plan.values)}, ADDITION)
     return {**_client(call), "created": created, **_broadcast_state(broadcast), **plan.skipped_state()}
 
 
@@ -340,46 +340,52 @@ def _launch_broadcast(call, arguments):
 # For the agent's instructions (server.py): what it says before it asks the user for anything.
 BROADCAST_INSTRUCTIONS = (
     " When the user asks how to send a WhatsApp broadcast, or wants to send one, go in this order. "
-    "1) get_client waba_phones: tell the user at once which numbers they have and how many broadcast messages each may "
+    "1) client_read waba_phones: tell the user at once which numbers they have and how many broadcast messages each may "
     "still send this month (broadcasts_left; null: no limit), and ask which one to send from; with one number just name "
     "its limit. A number with 0 left can send again from the 1st of the next month or after its tariff is renewed: say "
-    "so, and ask for no recipients. 2) list_templates of the number's waba_id: the user chooses the template. "
+    "so, and ask for no recipients. 2) template_list of the number's waba_id: the user chooses the template. "
     "3) Recipients and values of the variables, no more recipients than the number has messages left. "
-    "4) preview_broadcast: show its text, the number of recipients and those skipped. "
-    "5) After an explicit yes, launch_broadcast."
+    "4) broadcast_preview: show its text, the number of recipients and those skipped. "
+    "5) After an explicit yes, broadcast_launch."
 )
 STAFF_BROADCAST_INSTRUCTIONS = (
     " Before that yes also name the client whose account sends the broadcast and will hold it: name and email, or phone "
-    "(client in the answer of preview_broadcast)."
+    "(client in the answer of broadcast_preview)."
 )
 _SAME_ERRORS = (
     "phone_not_found, app_not_connected, template_not_found, template_not_approved, unsupported_template, invalid_header, "
     "invalid_variables (missing, unknown), no_recipients (skipped), limit_exceeded (broadcasts_left), media_error"
 )
-PREVIEW_BROADCAST_DESCRIPTION = (
-    "Check a WhatsApp template broadcast before launch_broadcast, with the same arguments. Sends and saves nothing. "
-    "Before asking the user for recipients, tell them how many messages the number may still send (get_client "
-    "waba_phones, broadcasts_left).\n"
+BROADCAST_PREVIEW_DESCRIPTION = (
+    "Check a WhatsApp template broadcast before the launch; it sends and saves nothing.\n"
+    "Use this before every broadcast_launch, with the same arguments. Before asking the user for recipients, tell them how "
+    "many messages the number may still send (client_read waba_phones, broadcasts_left). A list longer than "
+    f"{RECIPIENTS_LIMIT}: the page /waba/broadcast/ of the site takes a CSV file.\n"
+    "Returns:\n"
     "- client (only when the call names one): whose account sends it; name it to the user.\n"
     "- text: what the first recipient gets; show it to the user.\n"
     "- recipients_count: who gets the message; skipped: phone and reason of the first "
     f"{SKIPPED_SHOWN} of skipped_count (invalid or repeated phone, no value of a variable).\n"
     "- broadcasts_left: messages the number may send this month, this broadcast not counted; null: no limit. Meta "
     "charges the client for the messages by its own price list.\n"
-    f"A list longer than {RECIPIENTS_LIMIT}: the page /waba/broadcast/ of the site takes a CSV file.\n"
     f"Errors: invalid_arguments, {_SAME_ERRORS}."
 )
-LAUNCH_BROADCAST_DESCRIPTION = (
-    "Send a WhatsApp template broadcast now, or at scheduled_at. Sent messages cannot be taken back, and Meta charges the "
-    "client for them. Before calling, show the user the text, the number of recipients, the sender and the time from "
-    "preview_broadcast, and get an explicit yes to exactly this broadcast; pass the same arguments.\n"
-    "Returns the broadcast as get_broadcast does, with its id. created=false: the same broadcast (number, template, "
+BROADCAST_LAUNCH_DESCRIPTION = (
+    "Send a WhatsApp template broadcast now, or at scheduled_at.\n"
+    "Use this only after broadcast_preview, with the same arguments. Sent messages cannot be taken back, and Meta charges "
+    "the client for them. broadcast_read shows the progress; broadcast_cancel works until the sending starts.\n"
+    "Before calling, show the user the text, the number of recipients, the sender and the time from broadcast_preview, and "
+    "get an explicit yes to exactly this broadcast.\n"
+    "Returns the broadcast, as in broadcast_read, with its id. created=false: the same broadcast (number, template, "
     f"values, recipients, time) was launched less than {REPEATED_WITHIN.seconds // 60} minutes ago, this is it and "
-    "nothing was sent again. get_broadcast shows the progress; cancel_broadcast works until the sending starts.\n"
+    "nothing was sent again.\n"
     f"Errors: invalid_arguments, invalid_time, {_SAME_ERRORS}."
 )
-BROADCAST_DESCRIPTION = (
-    "One template broadcast by its id from get_client waba_broadcasts.\n"
+BROADCAST_READ_DESCRIPTION = (
+    "Read one WhatsApp template broadcast: its status, recipients and errors.\n"
+    "Use this to see how a broadcast goes or went. Its id is in client_read waba_broadcasts, which lists the "
+    "broadcasts.\n"
+    "Returns the broadcast:\n"
     "- status: pending (not started: scheduled_at is ahead, or it is in the queue), sent, delivered, failed (the last "
     "handled recipient failed, see recipients), cancelled.\n"
     "- recipients: how many are in each status: pending, sending (the request to Meta is under way or its outcome is "
@@ -388,15 +394,17 @@ BROADCAST_DESCRIPTION = (
     f"- errors: the {BROADCAST_ERRORS_LIMIT} most frequent errors with Meta's code, message and the number of recipients.\n"
     "Errors: invalid_arguments, broadcast_not_found."
 )
-CANCEL_BROADCAST_DESCRIPTION = (
-    "Cancel a template broadcast that has not started (status pending), as the button on its page does. A cancelled "
-    "broadcast cannot be resumed. Before calling, tell the user the broadcast's template, recipients and time, and get "
-    "an explicit yes. Returns the broadcast as get_broadcast does.\n"
+BROADCAST_CANCEL_DESCRIPTION = (
+    "Cancel a WhatsApp template broadcast that has not started.\n"
+    "Use this only while its status is pending, as the button on its page does. A cancelled broadcast cannot be "
+    "resumed.\n"
+    "Before calling, tell the user the broadcast's template, recipients and time, and get an explicit yes.\n"
+    "Returns the broadcast, as in broadcast_read.\n"
     "Errors: invalid_arguments, broadcast_not_found, not_pending (it has started or is already cancelled: status)."
 )
 
 BROADCAST_ID = {"broadcast_id": {
-    "type": "integer", "minimum": 1, "maximum": MAX_BIGINT, "description": "id from get_client waba_broadcasts",
+    "type": "integer", "minimum": 1, "maximum": MAX_BIGINT, "description": "id from client_read waba_broadcasts",
 }}
 
 
@@ -409,8 +417,8 @@ def _variables(description):
 
 MESSAGE = {
     "phone": _number("Sender: the client's WhatsApp Cloud API number in international format"),
-    "template": string("Template name from list_templates", max_length=255),
-    "lang": string("Template language from list_templates", max_length=10),
+    "template": string("Template name from template_list", max_length=255),
+    "lang": string("Template language from template_list", max_length=10),
     "recipients": {
         "type": "array", "minItems": 1, "maxItems": RECIPIENTS_LIMIT,
         "items": {
@@ -421,7 +429,7 @@ MESSAGE = {
             },
         },
     },
-    "variables": _variables("Values for all recipients by the names of `variables` in list_templates"),
+    "variables": _variables("Values for all recipients by the names of `variables` in template_list"),
     "media_url": string("File of an IMAGE, VIDEO or DOCUMENT header: a public https link to the file itself, up to 25 MB",
                         max_length=2048),
     "location": {
@@ -438,23 +446,27 @@ MESSAGE = {
 MESSAGE_REQUIRED = ("phone", "template", "lang", "recipients")
 
 BROADCAST_TOOLS = {
-    "preview_broadcast": Tool(
-        run=_preview_broadcast, permission=LAUNCH_PERMISSION, description=PREVIEW_BROADCAST_DESCRIPTION,
+    "broadcast_preview": Tool(
+        run=_broadcast_preview, permission=LAUNCH_PERMISSION, title="Broadcasts: preview",
+        description=BROADCAST_PREVIEW_DESCRIPTION,
         properties=MESSAGE, required=MESSAGE_REQUIRED, annotations=READS_OUTSIDE,
     ),
-    "launch_broadcast": Tool(
-        run=_launch_broadcast, permission=LAUNCH_PERMISSION, description=LAUNCH_BROADCAST_DESCRIPTION,
+    "broadcast_launch": Tool(
+        run=_broadcast_launch, permission=LAUNCH_PERMISSION, title="Broadcasts: launch",
+        description=BROADCAST_LAUNCH_DESCRIPTION,
         properties={**MESSAGE, "scheduled_at": string(
             "When to send, ISO 8601 with the UTC offset, at most 28 days ahead; omit to send now",
         )},
         required=MESSAGE_REQUIRED, annotations=writes(destructive=True, idempotent=False, outside=True),
     ),
-    "get_broadcast": Tool(
-        run=_get_broadcast, permission="waba.view_templatebroadcast", description=BROADCAST_DESCRIPTION,
+    "broadcast_read": Tool(
+        run=_broadcast_read, permission="waba.view_templatebroadcast", title="Broadcasts: read",
+        description=BROADCAST_READ_DESCRIPTION,
         properties=BROADCAST_ID, required=("broadcast_id",),
     ),
-    "cancel_broadcast": Tool(
-        run=_cancel_broadcast, permission="waba.change_templatebroadcast", description=CANCEL_BROADCAST_DESCRIPTION,
+    "broadcast_cancel": Tool(
+        run=_broadcast_cancel, permission="waba.change_templatebroadcast", title="Broadcasts: cancel",
+        description=BROADCAST_CANCEL_DESCRIPTION,
         properties=BROADCAST_ID, required=("broadcast_id",),
         annotations=writes(destructive=True, idempotent=False),
     ),

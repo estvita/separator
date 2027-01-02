@@ -4,13 +4,16 @@
 at most one CRM target (`line` — a Bitrix24 open line, `amo_source` — an amoCRM source) and `date_end` — paid until.
 `broadcast_limit` — free WABA broadcast messages per calendar month while the knot is unpaid; empty means
 `SiteProfile.broadcast_limit` of the owner's site, 0 means unlimited; a paid knot has no limit (`waba.utils.broadcast_quota`).
+Hitchhiker tariff: an unpaid knot of a channel in `HITCHHIKER_SERVICES` (WABA) keeps carrying text while the owner's site has
+a `users.Message` with the code `hitchhiker`, its signature. CRM texts go out signed; files in both directions, templates and
+interactive messages are left out and the CRM chat says so. Without the message an unpaid knot delivers nothing.
 Channels and CRMs do not know about each other: all communication goes through this module.
 
 ## Files
 
 | File | What it provides |
 |---|---|
-| `models.py` | `Knot`, `CHANNEL_SERVICES` (field → service code), `Knot.objects.owned(owner=...)`, `of_service(code)`, `with_owner_id()`, `knot.channel/owner/service/label`, `crm_connected`, `attach_line()`, `is_expired()` |
+| `models.py` | `Knot`, `CHANNEL_SERVICES` (field → service code), `Knot.objects.owned(owner=...)`, `of_service(code)`, `with_owner_id()`, `knot.channel/owner/service/label`, `crm_connected`, `attach_line()`, `is_expired()`, `hitchhiker_text()`, `is_blocked()` |
 | `crm.py` | channel → CRM: `target(knot, host=None)` returns `BitrixTarget` / `amo.target.AmoChatTarget` or `None` (no CRM linked) |
 | `channels.py` | CRM → channel: `send_from_crm(task, knot, crm, msg)`, `send_sms(...)` — dispatch by `knot.service` |
 | `media.py` | files passed to CRMs by link, all at `/media/temp/`: `proxy_url(host, kind, filename, **payload)` — a channel file fetched on request by the channel's `open_media(payload)` (`waba.utils`, `telegram.services`), so any node serves it; `serve` — the view, also for local temp files of `bitrix.utils.save_temp_file` |
@@ -26,7 +29,8 @@ Channels and CRMs do not know about each other: all communication goes through t
 - Inbound, channel → CRM: `crm = knot_crm.target(knot)`; `None` means no CRM is linked: skip. After that only the target's methods
   (`send_message`, `send_file`, `send_error`, ...), no direct calls to `separator.bitrix` / `separator.amo`.
 - Outbound, CRM → channel: the CRM module finds the `Knot` by its line or source and calls `knot_channels.send_from_crm`.
-- Tariff: check `knot.is_expired()` before delivery in either direction. An expired subscription is not an error: report it through
+- Tariff: check `knot.is_blocked()` before delivery in either direction (unpaid and no hitchhiker tariff); `is_expired()` alone is
+  for what the hitchhiker tariff does not open, such as the broadcast limit. An expired subscription is not an error: report it through
   `crm.send_error(...)` and finish the task normally, without retry or raise. Example: `separator/amo/tasks.py:process_chat_hook`.
 - Trial: `separator.home.utils.get_trial(owner, service)` → `knot.date_end`, only under
   `if "separator.home" in settings.INSTALLED_APPS` (`home` is a private module).
@@ -42,7 +46,7 @@ Channels and CRMs do not know about each other: all communication goes through t
 4. `channels.py`: a `knot.service == "<code>"` branch in `send_from_crm` (and in `send_sms` if the channel supports SMS).
 5. `models.py`: a branch in `Knot.label`. `admin.py`: the field in `KnotAdmin.fields` / `search_fields` / `autocomplete_fields`; `KnotInline` in the channel's admin.
 6. Channel views: linking through `knot_lines`, the list through `knot_search.channel_page`.
-7. Inbound: `knot_crm.target(knot)` + the `is_expired()` check.
+7. Inbound: `knot_crm.target(knot)` + the `is_blocked()` check.
 8. Tests on `RoutingTestCase`; the webhook format follows the service's documentation, not the existing code.
 
 ## New CRM — checklist
@@ -55,7 +59,7 @@ Channels and CRMs do not know about each other: all communication goes through t
    `crm_connected`.
 3. `crm.py`: a branch in `target()`.
 4. `search.py`: the fields in `LINE_FIELDS` and in the "free" filter.
-5. Inbound from the CRM: find the `Knot` → `is_expired()` → `knot_channels.send_from_crm`.
+5. Inbound from the CRM: find the `Knot` → `is_blocked()` → `knot_channels.send_from_crm`.
 
 ## Boundaries
 

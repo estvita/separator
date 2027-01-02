@@ -58,8 +58,8 @@ class BroadcastStateTests(ChannelCase):
             recipient.error_json = error
             recipient.save()
 
-        (listed,) = self.ok("get_client", sections=["waba_broadcasts"])["waba_broadcasts"]
-        data = self.ok("get_broadcast", broadcast_id=listed["id"])
+        (listed,) = self.ok("client_read", sections=["waba_broadcasts"])["waba_broadcasts"]
+        data = self.ok("broadcast_read", broadcast_id=listed["id"])
 
         self.assertEqual((data["status"], data["template"], data["phone"]), ("sent", "sale", "+77000000001"))
         self.assertEqual(data["recipients"], {"failed": 4, "read": 2, "sent": 1})
@@ -74,30 +74,30 @@ class BroadcastStateTests(ChannelCase):
         for recipient in broadcast.recipients.all():
             recipient.error_json = {"error": f"Error {recipient.pk}"}
             recipient.save()
-        self.assertEqual(len(self.ok("get_broadcast", broadcast_id=broadcast.pk)["errors"]), BROADCAST_ERRORS_LIMIT)
+        self.assertEqual(len(self.ok("broadcast_read", broadcast_id=broadcast.pk)["errors"]), BROADCAST_ERRORS_LIMIT)
 
     def test_cancel_stops_the_schedule_and_the_recipients(self):
         clocked = ClockedSchedule.objects.create(clocked_time=timezone.now() + timedelta(days=1))
         task = PeriodicTask.objects.create(name="waba-broadcast-1", task="x", clocked=clocked, one_off=True)
         broadcast = self.broadcast("pending", "pending", scheduled_task_id=str(task.pk))
 
-        data = self.ok("cancel_broadcast", broadcast_id=broadcast.pk)
+        data = self.ok("broadcast_cancel", broadcast_id=broadcast.pk)
 
         self.assertEqual((data["status"], data["recipients"]), ("cancelled", {"cancelled": 2}))
         task.refresh_from_db()
         self.assertFalse(task.enabled)
         self.assertEqual(LogEntry.objects.get().get_edited_object(), broadcast)
-        data = self.refused("not_pending", "cancel_broadcast", broadcast_id=broadcast.pk)
+        data = self.refused("not_pending", "broadcast_cancel", broadcast_id=broadcast.pk)
         self.assertEqual(data["status"], "cancelled")
         self.assertEqual(LogEntry.objects.count(), 1)
 
     def test_a_started_broadcast_goes_on(self):
         broadcast = self.broadcast("sent", "pending", status="sent")
-        self.refused("not_pending", "cancel_broadcast", broadcast_id=broadcast.pk)
+        self.refused("not_pending", "broadcast_cancel", broadcast_id=broadcast.pk)
         self.assertEqual(broadcast.recipients.filter(status="pending").count(), 1)
 
     def test_a_missing_broadcast(self):
-        for name in ("get_broadcast", "cancel_broadcast"):
+        for name in ("broadcast_read", "broadcast_cancel"):
             self.refused("broadcast_not_found", name, broadcast_id=12345)
             self.refused("invalid_arguments", name, broadcast_id=2**63)
 
@@ -130,14 +130,14 @@ class LaunchCase(ChannelCase):
 
     def launch(self, *phones, **extra):
         with self.captureOnCommitCallbacks(execute=True):
-            return self.ok("launch_broadcast", **self.message(*phones, **extra))
+            return self.ok("broadcast_launch", **self.message(*phones, **extra))
 
 
 class LimitBeforeTheBroadcastTests(LaunchCase):
     """The agent names the limit of every number before the user prepares anything."""
 
     def left(self):
-        (row,) = self.ok("get_client", sections=["waba_phones"])["waba_phones"]
+        (row,) = self.ok("client_read", sections=["waba_phones"])["waba_phones"]
         return row["broadcasts_left"]
 
     def test_messages_left_of_a_number(self):
@@ -153,7 +153,7 @@ class LimitBeforeTheBroadcastTests(LaunchCase):
 
     def test_the_number_is_the_one_of_the_preview(self):
         self.unpaid(limit=345)
-        self.assertEqual(self.ok("preview_broadcast", **self.message())["broadcasts_left"], 345)
+        self.assertEqual(self.ok("broadcast_preview", **self.message())["broadcasts_left"], 345)
 
     def test_the_order_is_in_the_instructions(self):
         self.assertIn(BROADCAST_INSTRUCTIONS, instructions(self.user, TOOLS))
@@ -177,7 +177,7 @@ class StaffTests(LaunchCase):
     def test_the_client_is_named_by_email_or_phone(self):
         for client in ({"name": "Owner", "email": "owner@example.com"}, {"name": "Owner", "phone": "+77015550001"}):
             with self.subTest(client):
-                self.assertEqual(self.ok("preview_broadcast", **self.message())["client"], client)
+                self.assertEqual(self.ok("broadcast_preview", **self.message())["client"], client)
                 self.assertEqual(self.launch()["client"], client)
             User.objects.filter(pk=self.user.pk).update(email=None)
         self.assertEqual(TemplateBroadcast.objects.get().owner, self.user)
@@ -190,17 +190,17 @@ class StaffTests(LaunchCase):
 
     def test_without_the_permission_the_own_account_sends_it(self):
         self.staff.user_permissions.clear()
-        self.refused("invalid_arguments", "launch_broadcast", **self.message())
-        self.refused("phone_not_found", "launch_broadcast", **super().message())
+        self.refused("invalid_arguments", "broadcast_launch", **self.message())
+        self.refused("phone_not_found", "broadcast_launch", **super().message())
         Phone.objects.update(owner=self.staff)
         Waba.objects.update(owner=self.staff)
-        self.assertNotIn("client", self.ok("preview_broadcast", **super().message()))
+        self.assertNotIn("client", self.ok("broadcast_preview", **super().message()))
 
 
 class PreviewTests(LaunchCase):
     def test_nothing_is_saved_or_sent(self):
         with self.captureOnCommitCallbacks(execute=True):
-            data = self.ok("preview_broadcast", **self.message())
+            data = self.ok("broadcast_preview", **self.message())
         self.assertEqual(data, {
             "phone": "+77000000001", "template": "sale", "category": "MARKETING", "text": "Hi friend, 20% off",
             "recipients_count": 2, "broadcasts_left": None, "skipped_count": 0, "skipped": [],
@@ -210,7 +210,7 @@ class PreviewTests(LaunchCase):
     def test_the_text_is_that_of_the_first_recipient(self):
         message = self.message(variables={"2": "20%"})
         message["recipients"] = [{"phone": ANN, "variables": {"1": "Ann"}}, {"phone": BOB, "variables": {"1": "Bob"}}]
-        self.assertEqual(self.ok("preview_broadcast", **message)["text"], "Hi Ann, 20% off")
+        self.assertEqual(self.ok("broadcast_preview", **message)["text"], "Hi Ann, 20% off")
 
     def test_who_is_skipped_and_why(self):
         message = self.message(variables={"2": "20%"})
@@ -220,32 +220,32 @@ class PreviewTests(LaunchCase):
             {"phone": "12345", "variables": {"1": "Eve"}},
             {"phone": BOB, "variables": {"1": "  "}},
         ]
-        data = self.ok("preview_broadcast", **message)
+        data = self.ok("broadcast_preview", **message)
         self.assertEqual((data["recipients_count"], data["skipped_count"]), (1, 3))
         self.assertEqual(data["skipped"], [
             {"phone": ANN, "reason": "repeated phone number"},
             {"phone": "12345", "reason": "invalid phone number"},
             {"phone": BOB, "reason": "no value of 1"},
         ])
-        data = self.refused("no_recipients", "preview_broadcast", **self.message(*["1"] * (SKIPPED_SHOWN + 5)))
+        data = self.refused("no_recipients", "broadcast_preview", **self.message(*["1"] * (SKIPPED_SHOWN + 5)))
         self.assertEqual((data["skipped_count"], len(data["skipped"])), (SKIPPED_SHOWN + 5, SKIPPED_SHOWN))
 
     def test_variables_that_do_not_fit_the_template(self):
-        data = self.refused("invalid_variables", "preview_broadcast", **self.message(variables={"1": "x", "name": "y"}))
+        data = self.refused("invalid_variables", "broadcast_preview", **self.message(variables={"1": "x", "name": "y"}))
         self.assertEqual((data["variables"], data["missing"], data["unknown"]), (["1", "2"], ["2"], ["name"]))
 
     def test_a_template_that_cannot_be_sent(self):
-        self.refused("template_not_found", "preview_broadcast", **self.message(lang="en"))
+        self.refused("template_not_found", "broadcast_preview", **self.message(lang="en"))
         self.template("T2", "paused", status="PAUSED")
-        self.refused("template_not_approved", "preview_broadcast", **self.message(template="paused"))
+        self.refused("template_not_approved", "broadcast_preview", **self.message(template="paused"))
         self.template("T3", "cards", components=[BODY, {"type": "CAROUSEL", "cards": []}])
         self.template("T4", "coupon", components=[BODY, {"type": "BUTTONS", "buttons": [{"type": "COPY_CODE"}]}])
         for name in ("cards", "coupon"):
-            self.refused("unsupported_template", "preview_broadcast", **self.message(template=name))
+            self.refused("unsupported_template", "broadcast_preview", **self.message(template=name))
 
     def test_over_the_limit(self):
         self.unpaid(limit=1)
-        for name in ("preview_broadcast", "launch_broadcast"):
+        for name in ("broadcast_preview", "broadcast_launch"):
             data = self.refused("limit_exceeded", name, **self.message())
             self.assertEqual((data["broadcasts_left"], data["limit"], data["recipients_count"]), (1, 1, 2))
         self.assertFalse(TemplateBroadcast.objects.exists())
@@ -256,10 +256,10 @@ class PreviewTests(LaunchCase):
             {"recipients": [{"phone": ANN}] * 1001}, {"variables": {"1": 5}}, {"scheduled_at": "tomorrow"},
         ):
             with self.subTest(str(extra)[:60]):
-                self.refused("invalid_arguments", "preview_broadcast", **self.message(**extra))
-        self.refused("phone_not_found", "preview_broadcast", **self.message(phone="+77000000009"))
+                self.refused("invalid_arguments", "broadcast_preview", **self.message(**extra))
+        self.refused("phone_not_found", "broadcast_preview", **self.message(phone="+77000000009"))
         type(self.waba).objects.update(app=None)
-        self.refused("app_not_connected", "preview_broadcast", **self.message())
+        self.refused("app_not_connected", "broadcast_preview", **self.message())
 
 
 class LaunchTests(LaunchCase):
@@ -281,7 +281,7 @@ class LaunchTests(LaunchCase):
         message["recipients"] = [{"phone": ANN, "variables": {"1": "Ann"}},
                                  {"phone": BOB, "variables": {"1": "Bob", "2": "30%"}}]
         with self.captureOnCommitCallbacks(execute=True):
-            self.ok("launch_broadcast", **message)
+            self.ok("broadcast_launch", **message)
         self.assertEqual({row.recipient_phone: row.param_texts for row in TemplateBroadcastRecipient.objects.all()},
                          {ANN: ["Ann", "20%"], BOB: ["Bob", "30%"]})
         self.assertIsNone(self.delay.call_args.kwargs["components"])
@@ -293,13 +293,13 @@ class LaunchTests(LaunchCase):
         self.assertEqual((again["created"], again["id"]), (False, first["id"]))
         self.assertEqual((self.delay.call_count, LogEntry.objects.count()), (1, 1))
         TemplateBroadcast.objects.update(created_at=timezone.now() - timedelta(minutes=11))
-        self.refused("limit_exceeded", "launch_broadcast", **self.message())
+        self.refused("limit_exceeded", "broadcast_launch", **self.message())
 
     def test_other_values_make_another_broadcast(self):
         message = self.message(ANN, variables={"2": "20%"})
         for name in ("Ann", "Anna"):
             message["recipients"] = [{"phone": ANN, "variables": {"1": name}}]
-            self.assertTrue(self.ok("launch_broadcast", **message)["created"])
+            self.assertTrue(self.ok("broadcast_launch", **message)["created"])
 
     def test_scheduled_and_cancelled(self):
         start = (timezone.now() + timedelta(days=1)).replace(microsecond=0)
@@ -310,7 +310,7 @@ class LaunchTests(LaunchCase):
         self.assertEqual(json.loads(task.args), ["T1", [ANN, BOB], self.phone.pk])
         self.assertFalse(self.delay.called)
 
-        self.ok("cancel_broadcast", broadcast_id=data["id"])
+        self.ok("broadcast_cancel", broadcast_id=data["id"])
 
         task.refresh_from_db()
         self.assertFalse(task.enabled)
@@ -321,7 +321,7 @@ class LaunchTests(LaunchCase):
         for value in ("tomorrow", (now + timedelta(days=1)).replace(tzinfo=None).isoformat(),
                       (now - timedelta(minutes=1)).isoformat(), (now + timedelta(days=29)).isoformat()):
             with self.subTest(value):
-                self.refused("invalid_time", "launch_broadcast", **self.message(scheduled_at=value))
+                self.refused("invalid_time", "broadcast_launch", **self.message(scheduled_at=value))
         self.assertFalse(TemplateBroadcast.objects.exists())
 
 
@@ -358,7 +358,7 @@ class HeaderTests(LaunchCase):
         return self.answers[url]
 
     def test_the_file_is_uploaded_once_at_the_launch(self):
-        self.ok("preview_broadcast", **self.message(media_url=LINK))
+        self.ok("broadcast_preview", **self.message(media_url=LINK))
         self.assertFalse(self.upload.called)
         self.launch(media_url=LINK)
         self.assertEqual(self.upload.call_args.args[1:3], (b"jpeg", "image/jpeg"))
@@ -370,7 +370,7 @@ class HeaderTests(LaunchCase):
     def test_addresses_of_the_internal_network_are_not_read(self):
         self.answers["https://files.example/moved"] = self.answer(status=302, Location="https://inside.example/x")
         for url in ("https://inside.example/x", "http://files.example/sale.jpg", "https://files.example/moved"):
-            for name in ("preview_broadcast", "launch_broadcast"):
+            for name in ("broadcast_preview", "broadcast_launch"):
                 with self.subTest(url, tool=name):
                     self.requested.clear()
                     self.refused("media_error", name, **self.message(media_url=url))
@@ -382,21 +382,21 @@ class HeaderTests(LaunchCase):
         for answer in (self.answer(kind="text/html; charset=utf-8"), self.answer(kind="application/pdf"),
                        self.answer(status=404), self.answer(**{"Content-Length": str(26 * 2**20)})):
             self.answers[LINK] = answer
-            self.refused("media_error", "preview_broadcast", **self.message(media_url=LINK))
+            self.refused("media_error", "broadcast_preview", **self.message(media_url=LINK))
 
     def test_a_refusal_of_meta(self):
         self.upload.return_value = {"error": True, "message": "Unsupported file"}
-        data = self.refused("media_error", "launch_broadcast", **self.message(media_url=LINK))
+        data = self.refused("media_error", "broadcast_launch", **self.message(media_url=LINK))
         self.assertIn("Unsupported file", data["message"])
         self.assertFalse(TemplateBroadcast.objects.exists())
 
     def test_the_header_and_the_arguments_must_match(self):
         place = {"latitude": 43.2, "longitude": 76.9, "name": "Office", "address": "Abay 1"}
-        self.refused("invalid_header", "preview_broadcast", **self.message())
-        self.refused("invalid_header", "preview_broadcast", **self.message(media_url=LINK, location=place))
+        self.refused("invalid_header", "broadcast_preview", **self.message())
+        self.refused("invalid_header", "broadcast_preview", **self.message(media_url=LINK, location=place))
         self.sale.components = [{"type": "HEADER", "format": "LOCATION"}, BODY]
         self.sale.save()
-        self.refused("invalid_header", "preview_broadcast", **self.message(media_url=LINK))
+        self.refused("invalid_header", "broadcast_preview", **self.message(media_url=LINK))
         self.launch(location=place)
         (parameter,) = self.delay.call_args.kwargs["components"][0]["parameters"]
         self.assertEqual(parameter["location"], {"latitude": "43.2", "longitude": "76.9", "name": "Office", "address": "Abay 1"})

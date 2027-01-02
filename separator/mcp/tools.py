@@ -50,8 +50,18 @@ class Call:
 class Tool:
     """run(call, arguments) returns the answer or raises Refused.
 
+    The name is <object>_<action>, so the tools of one object stand together: template_list, template_create. Only search
+    and fetch are named as ChatGPT requires. title: the same for people, "Templates: create".
+    The parts of a description, each from a new line (test_data.py checks the first and the last two):
+    1. what the tool does, in one sentence; the admin shows it too;
+    2. "Use this ...": when to call it, which similar tool to take instead, what to know before;
+    3. for a tool that changes data: what to show the user before the call, and that it needs an explicit yes;
+    4. "Returns ...";
+    5. "Errors: ...".
+
     permission: the Django permission that lets a staff user's agent work with any client (any_client()). None: a public
-    tool, it works without a login and shows only what everybody sees on the site.
+    tool, it works without a login and shows only what everybody may see; the only public tools that change data are those
+    of the guestbook (guestbook.py).
     client_key: the argument that names this client by phone, besides telegram_id. Our bots fill it in by code and hide
     a tool without it.
     description and properties may be functions of the user."""
@@ -63,6 +73,7 @@ class Tool:
     required: tuple = ()
     annotations: dict = field(default_factory=lambda: READS)
     client_key: str = "client_phone"
+    title: str = field(kw_only=True)
 
     @property
     def read_only(self):

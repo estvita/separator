@@ -92,7 +92,7 @@ def _waba(call, arguments, *related):
     return waba
 
 
-def _get_phone_status(call, arguments):
+def _phone_check(call, arguments):
     phone = _phone(call, arguments, "waba__app__fallback_app")
     waba = phone.waba
     return {
@@ -104,11 +104,11 @@ def _get_phone_status(call, arguments):
     }
 
 
-def _get_waba_status(call, arguments):
+def _waba_check(call, arguments):
     return _waba_parts(_waba(call, arguments, "app__fallback_app"))
 
 
-def _get_call_permission(call, arguments):
+def _call_permission_check(call, arguments):
     phone = _phone(call, arguments, "waba__app")
     user_phone = f"+{digits(arguments['user_phone'])}"
     return {
@@ -127,7 +127,7 @@ def _get_call_permission(call, arguments):
 # SIP ----------------------------------------------------------------------------------------------
 
 
-def _get_sip_status(call, arguments):
+def _sip_check(call, arguments):
     phone = _phone(call, arguments, "knot__line__portal", "sip_extensions__server", "waba__app__fallback_app")
     return {
         "subscription": _subscription(phone),
@@ -240,7 +240,7 @@ def _web_calls(phone, limit):
     return [_web_call(call) for call in calls.order_by("-created_at")[:limit]]
 
 
-def _get_amo_calls(call, arguments):
+def _amo_call_list(call, arguments):
     phone = _phone(call, arguments, "knot")
     route = AmoRoute.objects.select_related("installation__account", "phone").filter(phone=phone).first()
     routed = route if route and phone.call_dest == "amo" else None
@@ -254,7 +254,7 @@ def _get_amo_calls(call, arguments):
     }
 
 
-def _get_softphone_calls(call, arguments):
+def _softphone_call_list(call, arguments):
     phone = _phone(call, arguments, "knot")
     amo_route = AmoRoute.objects.select_related("installation__account", "phone").filter(phone=phone).first()
     twenty_route = TwentyCallRoute.objects.select_related("account").filter(phone=phone).first()
@@ -323,7 +323,7 @@ def _amo_installation_status(installation):
     return item
 
 
-def _get_amo_status(call, arguments):
+def _amo_check(call, arguments):
     domain = _domain(arguments["account"])
     installations = call.owned(AmoInstallation.objects.select_related("account", "app"))
     installations = list(installations.filter(account__domain=domain).order_by("app__name"))
@@ -386,7 +386,7 @@ def _bitrix_channel(portal, knot, working):
     }
 
 
-def _get_bitrix_status(call, arguments):
+def _bitrix_check(call, arguments):
     domain = _domain(arguments["portal"])
     # The same address may be stored twice: a portal deleted and created again has another member_id.
     portals = list(call.owned(Bitrix.objects.filter(domain__iexact=domain)).order_by("pk"))
@@ -460,7 +460,7 @@ def _template(template):
     }
 
 
-def _list_templates(call, arguments):
+def _template_list(call, arguments):
     templates = call.owned(Template.objects.select_related("waba"), owner="waba__owner")
     if "waba_id" in arguments:
         templates = templates.filter(waba=_waba(call, arguments))
@@ -503,28 +503,28 @@ def _submit_template(call, arguments, waba, template=None):
     if not form.is_valid():
         raise Refused("invalid_arguments", "Invalid template.", fields=form.errors.get_json_data())
     saved = _change_template(waba, template_management.submit_template, waba, form)
-    audit(call, "edit_template" if template else "create_template", saved, arguments, CHANGE if template else ADDITION)
+    audit(call, "template_edit" if template else "template_create", saved, arguments, CHANGE if template else ADDITION)
     return _template(saved)
 
 
-def _create_template(call, arguments):
+def _template_create(call, arguments):
     return _submit_template(call, arguments, _waba(call, arguments, "app"))
 
 
-def _edit_template(call, arguments):
+def _template_edit(call, arguments):
     template = _owned_template(call, arguments)
     return _submit_template(call, arguments, template.waba, template)
 
 
-def _delete_template(call, arguments):
+def _template_delete(call, arguments):
     template = _owned_template(call, arguments)
     waba = template.waba
     _change_template(waba, template_management.delete_template, template)
-    audit(call, "delete_template", waba, arguments)
+    audit(call, "template_delete", waba, arguments)
     return {"deleted": True, "waba_id": waba.waba_id, "template_id": arguments["template_id"]}
 
 
-def _sync_templates(call, arguments):
+def _template_sync(call, arguments):
     waba = _waba(call, arguments, "app")
     if not waba.app:
         raise Refused("app_not_connected", "App is not connected to this WABA account.")
@@ -532,16 +532,18 @@ def _sync_templates(call, arguments):
     count = _meta_part(waba_utils.save_approved_templates, waba.pk)
     if isinstance(count, dict):
         raise Refused(count["error"], "Meta did not give the templates, nothing was changed.", details=count["details"])
-    audit(call, "sync_templates", waba, arguments)
+    audit(call, "template_sync", waba, arguments)
     return {"waba_id": waba.waba_id, "templates_in_meta": count, "templates_saved": waba.templates.count()}
 
 
 # Declarations -------------------------------------------------------------------------------------
 
 
+# The order of a description is in tools.py, Tool.
+
 PARTS_NOTE = (
-    "External responses are returned as received, without interpretation. A part that failed holds "
-    "{error, message} or {error, [status,] details}; the other parts are still returned.\n"
+    " External responses are as received, without interpretation. A part that failed holds {error, message} or "
+    "{error, [status,] details}; the other parts are still returned.\n"
 )
 ROUTING_ROLES_NOTE = (
     "- routing_roles: Meta GET /{phone_number_id}/routing_roles (Conversation Routing), our only interpreted "
@@ -570,9 +572,13 @@ META_FIELDS_NOTE = (
     "- ownership_type: SELF_OWNED, CLIENT_OWNED (the client owns the WABA, we work as a partner), AGENCY_OWNED.\n"
     "- owner_business_info: business portfolio that owns the WABA.\n"
 )
-PHONE_STATUS_DESCRIPTION = (
-    "State of one WhatsApp Cloud API number (phone) of a client in Meta: use it when the number does not send or receive "
-    "messages. A problem of the whole account: get_waba_status; of calls over SIP: get_sip_status. " + PARTS_NOTE +
+CLOUD_NOTE = "It makes sense only for numbers with type=cloud in client_read waba_phones.\n"
+
+PHONE_CHECK_DESCRIPTION = (
+    "Check the live state of a WhatsApp Cloud API number in Meta.\n"
+    "Use this when the number does not send or receive messages. A problem of the whole account: waba_check; of calls "
+    "over SIP: sip_check.\n"
+    "Returns parts." + PARTS_NOTE +
     "- subscription: our paid period (date_end, expired; date_end=null means no limit).\n"
     "- phone: Meta GET /{phone_number_id}.\n"
     + ROUTING_ROLES_NOTE +
@@ -585,18 +591,31 @@ PHONE_STATUS_DESCRIPTION = (
     "Errors: invalid_arguments, phone_not_found. Part errors: no_waba, app_not_connected, meta_api_error (details = "
     "Meta error)."
 )
-SIP_STATUS_DESCRIPTION = (
-    "SIP registration of a client's WhatsApp Cloud API number: use it when its calls do not reach a PBX, a SIP extension or "
-    "Bitrix24 telephony. Calls in the browser: get_softphone_calls; messages: get_phone_status. "
-    "The check makes sense only for numbers with type=cloud in get_client waba_phones. " + PARTS_NOTE +
+WABA_CHECK_DESCRIPTION = (
+    "Check the live state of a WhatsApp Business account in Meta.\n"
+    "Use this for what concerns the whole account: review, business verification, webhooks. One number: phone_check, "
+    "which holds the state of its account too.\n"
+    "Returns parts." + PARTS_NOTE +
+    "- waba: Meta GET /{waba_id}.\n"
+    "- our_app: our Meta app ids for this WABA; expected_subscribed_app_id is the app that must receive "
+    "the WABA webhooks (null when no app is connected).\n"
+    "- subscribed_apps: Meta GET /{waba_id}/subscribed_apps.\n"
+    + META_FIELDS_NOTE +
+    "Errors: invalid_arguments, waba_not_found. Part errors: app_not_connected, meta_api_error (details = Meta error)."
+)
+SIP_CHECK_DESCRIPTION = (
+    "Check the SIP registration of a WhatsApp Cloud API number.\n"
+    "Use this when calls of the number do not reach a PBX, a SIP extension or Bitrix24 telephony. Calls in the browser: "
+    "softphone_call_list; messages: phone_check. " + CLOUD_NOTE +
+    "Returns parts." + PARTS_NOTE +
     "- subscription: our paid period (date_end, expired).\n"
     "- call_dest: where calls of the number go in our settings: b24, ext, pbx, amo or twenty (browser softphone "
-    "of that CRM; SIP is not used, see get_softphone_calls), disabled.\n"
+    "of that CRM; SIP is not used, see softphone_call_list), disabled.\n"
     "- meta: Meta GET /{phone_number_id}/settings (calling status, SIP servers, call hours; no credentials).\n"
     + ROUTING_ROLES_NOTE +
     "- proxy: our SIP server GET https://{server}/status.php?user={extension}@{server} for the number's extension.\n"
     "- bitrix: Bitrix24 REST voximplant.sip.status for the number's SIP line in the telephony of the portal its "
-    "calls go to (get_client bitrix_call_routes; not the portal of its open line).\n"
+    "calls go to (client_read bitrix_call_routes; not the portal of its open line).\n"
     "- bitrix_connector: Bitrix24 REST voximplant.sip.connector.status, the SIP connector of that "
     "Bitrix24 portal: PAID (the connector is paid), PAID_DATE_END (end of the paid period, only when PAID=true), "
     "FREE_MINUTES (free test minutes left). PAID=false and FREE_MINUTES=0: the SIP connector is not paid and its "
@@ -608,78 +627,38 @@ SIP_STATUS_DESCRIPTION = (
     "do not go to a Bitrix24 portal), not_registered (no Bitrix24 SIP line id in our database), bitrix_api_error; "
     "bitrix_connector: no_bitrix_route, bitrix_api_error."
 )
-CALL_PERMISSION_DESCRIPTION = (
-    "Call permission of a WhatsApp user (user_phone) for a client's WhatsApp Cloud API number (phone). "
-    "The check makes sense only for numbers with type=cloud in get_client waba_phones. " + PARTS_NOTE +
+CALL_PERMISSION_CHECK_DESCRIPTION = (
+    "Check whether a WhatsApp number may call a WhatsApp user.\n"
+    "Use this when a call from the client's number (phone) to a user (user_phone) is refused, or before the first one. "
+    + CLOUD_NOTE +
+    "Returns parts." + PARTS_NOTE +
     "- subscription: our paid period (date_end, expired).\n"
     "- calling: our number settings: calling, callback_permission_status, call_dest.\n"
     "- permission: Meta GET /{phone_number_id}/call_permissions?user_wa_id={user_phone}.\n"
     "Errors: invalid_arguments, phone_not_found. Part errors: no_waba, app_not_connected, meta_api_error (details = "
     "Meta error)."
 )
-WABA_STATUS_DESCRIPTION = (
-    "State of a client's WhatsApp Business account (waba_id) in Meta: use it for what concerns the whole account (review, "
-    "business verification, webhooks). One number: get_phone_status, which holds the state of its account too. "
-    + PARTS_NOTE +
-    "- waba: Meta GET /{waba_id}.\n"
-    "- our_app: our Meta app ids for this WABA; expected_subscribed_app_id is the app that must receive "
-    "the WABA webhooks (null when no app is connected).\n"
-    "- subscribed_apps: Meta GET /{waba_id}/subscribed_apps.\n"
-    + META_FIELDS_NOTE +
-    "Errors: invalid_arguments, waba_not_found. Part errors: app_not_connected, meta_api_error (details = Meta error)."
-)
-
-WEB_CALL_FIELDS_NOTE = (
-    "direction inbound/outbound; status ringing, answering, answered, completed, missed, rejected, failed; client "
-    "(masked caller); operator (who answered or placed it: user:<id> our cabinet, amo:<installation>:<amoCRM user>, "
-    "twenty:<connection>) and operator_name; duration seconds; note (result text, e.g. a Meta refusal); finished "
-    "(the call log was handed to the CRMs of the number); recording (a recording is kept, 2 days)."
-)
-AMO_CALLS_DESCRIPTION = (
-    "WhatsApp calls of a client's WhatsApp Cloud API number in the amoCRM widget: use it when calls do not ring in amoCRM. "
-    "Any other question about calls in the browser: get_softphone_calls.\n"
-    "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
-    "- call_dest: amo means the calls ring in the amoCRM widget of route's account and on the owner's softphone "
-    "page; other values mean amoCRM gets no calls.\n"
-    "- route: amoCRM account and call settings of the number (routing all/responsible, responsible_timeout seconds, "
-    "recording, unknown_number nothing/contact/unsorted); null when the number is not connected to amoCRM.\n"
-    "- widget_online: amoCRM user ids with the widget open right now. Empty: amoCRM users have nobody to ring "
-    "(the owner's softphone page and other CRMs still may). null: no route, call_dest is not amo, or presence "
-    "unknown.\n"
-    f"- calls: latest {AMO_CALLS_LIMIT} softphone calls of the number, newest first (empty without a route): "
-    + WEB_CALL_FIELDS_NOTE + "\nErrors: invalid_arguments, phone_not_found."
-)
-SOFTPHONE_CALLS_DESCRIPTION = (
-    "Browser softphone of a client's WhatsApp Cloud API number (call_dest amo or twenty: calls ring on the "
-    "owner's page /waba/phone/ and in the amoCRM widget or the Twenty app): use it for its latest calls and for who can "
-    "answer now. Calls do not ring in amoCRM: get_amo_calls; calls over SIP: get_sip_status.\n"
-    "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
-    "- call_dest: the softphone works only with amo (amoCRM widget) or twenty (Twenty app); a number goes to one "
-    "CRM at a time.\n"
-    "- web_recording: answered calls are recorded.\n"
-    "- amo_route: amoCRM account and call settings (null: not connected to amoCRM); used while call_dest is amo.\n"
-    "- twenty_route: Twenty workspace whose members answer the calls (null: not connected to Twenty); used while "
-    "call_dest is twenty.\n"
-    "- online: operators with a softphone open right now (user:<id>, amo:<installation>:<user>, twenty:<connection>). "
-    "Empty: an incoming call has nobody to ring.\n"
-    f"- calls: latest {SOFTPHONE_CALLS_LIMIT} calls, newest first: " + WEB_CALL_FIELDS_NOTE
-    + "\nErrors: invalid_arguments, phone_not_found."
-)
-AMO_STATUS_DESCRIPTION = (
-    "Live state of the client's apps in one amoCRM account, from the amoCRM API with the installation's token; only "
-    "apps the client installed are checked. " + PARTS_NOTE +
-    "One item per installed app (app, service, active) with parts:\n"
+AMO_CHECK_DESCRIPTION = (
+    "Check the live state of our apps in an amoCRM account.\n"
+    "Use this to see whether the apps have access to the account and whether the widget and the lead sources are in "
+    "place. Calls do not ring in amoCRM: amo_call_list. Only apps the client installed are checked, each with its own "
+    "token.\n"
+    "Returns installations, one per installed app: app, service, active and parts." + PARTS_NOTE +
     "- account: amoCRM GET /api/v4/account; an error with status 401/403 means the token no longer works "
     "(the app must be reinstalled).\n"
     "- widget: amoCRM GET /api/v4/widgets/{widget_code}: whether the widget is installed and its settings.\n"
-    "- sources: amoCRM GET /api/v4/sources: lead sources that exist in amoCRM (compare with get_client "
+    "- sources: amoCRM GET /api/v4/sources: lead sources that exist in amoCRM (compare with client_read "
     "amo_sources).\n"
-    "Errors: invalid_arguments, installation_not_found (no app of this client in this account). Part errors: inactive (app disconnected), "
-    "no_widget (the app has no widget), amo_api_error (status and details = amoCRM error, or message)."
+    "Errors: invalid_arguments, installation_not_found (no app of this client in this account). Part errors: inactive "
+    "(app disconnected), no_widget (the app has no widget), amo_api_error (status and details = amoCRM error, or "
+    "message)."
 )
-BITRIX_STATUS_DESCRIPTION = (
-    "Live state of a client's Bitrix24 portal: whether our apps have access to it and whether the client's channels are "
-    "connected to its open lines. Only portals of get_client bitrix_portals. " + PARTS_NOTE +
+BITRIX_CHECK_DESCRIPTION = (
+    "Check the live state of our apps and the client's channels in a Bitrix24 portal.\n"
+    "Use this when messages do not pass between a channel and its open line, or to see whether our apps have access to "
+    "the portal. Only portals of client_read bitrix_portals. The paid period of a channel is not here: date_end in "
+    "client_read.\n"
+    "Returns parts." + PARTS_NOTE +
     "- apps: one item per our app installed on the portal; app_info: Bitrix24 REST app.info. An answer means that the "
     "app has access. result.INSTALLED=false: the installation is not finished, and the portal sends the app no events, "
     "so operators' messages do not reach the channel; an administrator has to open the app or install it again. "
@@ -693,55 +672,106 @@ BITRIX_STATUS_DESCRIPTION = (
     "connector: Bitrix24 REST imconnector.status, our connector on this line: STATUS=true: the line accepts the "
     "channel's messages; CONFIGURED=false: the connector is not connected or is switched off on the line; ERROR=true: "
     "Bitrix24 marked the connector as not working. With STATUS=false the client connects the line again on the channel's "
-    "page. The paid period of a channel is not here: date_end in get_client.\n"
+    "page.\n"
     "Errors: invalid_arguments, portal_not_found. Part errors: portal_unreachable (no answer from the portal; the "
     "requests after it are not sent), no_active_users (no administrator's access is left: an administrator has to open "
     "the app in Bitrix24), bitrix_api_error (message = the refusal of Bitrix24: an expired plan, a deleted app, a wrong "
     "connector); open_lines: no_app; connector: no_connector, no_app, app_unavailable (see app_info of its app)."
 )
-TEMPLATES_DESCRIPTION = (
-    "WhatsApp message templates saved in our database (the approved ones, those created with create_template or on the "
-    "site, and those whose status changed later): template_id, waba_id, name, lang, category, status and components with "
-    f"their text; at most {TEMPLATES_LIMIT}, by name (truncated=true: narrow with name or waba_id).\n"
+
+WEB_CALL_FIELDS_NOTE = (
+    "direction inbound/outbound; status ringing, answering, answered, completed, missed, rejected, failed; client "
+    "(masked caller); operator (who answered or placed it: user:<id> our cabinet, amo:<installation>:<amoCRM user>, "
+    "twenty:<connection>) and operator_name; duration seconds; note (result text, e.g. a Meta refusal); finished "
+    "(the call log was handed to the CRMs of the number); recording (a recording is kept, 2 days).\n"
+)
+SOFTPHONE_CALL_LIST_DESCRIPTION = (
+    "List the latest browser softphone calls of a WhatsApp Cloud API number, and who can answer now.\n"
+    "Use this for calls of a number with call_dest amo or twenty: they ring on the owner's page /waba/phone/ and in the "
+    "amoCRM widget or the Twenty app. Calls do not ring in amoCRM: amo_call_list; calls over SIP: sip_check.\n"
+    "Returns:\n"
+    "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
+    "- call_dest: the softphone works only with amo (amoCRM widget) or twenty (Twenty app); a number goes to one "
+    "CRM at a time.\n"
+    "- web_recording: answered calls are recorded.\n"
+    "- amo_route: amoCRM account and call settings (null: not connected to amoCRM); used while call_dest is amo.\n"
+    "- twenty_route: Twenty workspace whose members answer the calls (null: not connected to Twenty); used while "
+    "call_dest is twenty.\n"
+    "- online: operators with a softphone open right now (user:<id>, amo:<installation>:<user>, twenty:<connection>). "
+    "Empty: an incoming call has nobody to ring.\n"
+    f"- calls: latest {SOFTPHONE_CALLS_LIMIT} calls, newest first: " + WEB_CALL_FIELDS_NOTE +
+    "Errors: invalid_arguments, phone_not_found."
+)
+AMO_CALL_LIST_DESCRIPTION = (
+    "List the latest WhatsApp calls of a number in the amoCRM widget, and who has the widget open.\n"
+    "Use this when calls do not ring in amoCRM. Any other question about calls in the browser: softphone_call_list.\n"
+    "Returns:\n"
+    "- subscription: messaging paid period (date_end, expired); calls_date_end: paid period of calls.\n"
+    "- call_dest: amo means the calls ring in the amoCRM widget of route's account and on the owner's softphone "
+    "page; other values mean amoCRM gets no calls.\n"
+    "- route: amoCRM account and call settings of the number (routing all/responsible, responsible_timeout seconds, "
+    "recording, unknown_number nothing/contact/unsorted); null when the number is not connected to amoCRM.\n"
+    "- widget_online: amoCRM user ids with the widget open right now. Empty: amoCRM users have nobody to ring "
+    "(the owner's softphone page and other CRMs still may). null: no route, call_dest is not amo, or presence "
+    "unknown.\n"
+    f"- calls: latest {AMO_CALLS_LIMIT} softphone calls of the number, newest first (empty without a route): "
+    + WEB_CALL_FIELDS_NOTE +
+    "Errors: invalid_arguments, phone_not_found."
+)
+
+TEMPLATE_LIST_DESCRIPTION = (
+    "List the client's WhatsApp message templates with their text, variables and buttons.\n"
+    "Use this to choose a template or to see its text or status. These are the templates saved in our database: the "
+    "approved ones, those created with template_create or on the site, and those whose status changed later. One is "
+    "missing or has an old text: template_sync.\n"
+    f"Returns templates, at most {TEMPLATES_LIMIT}, by name (truncated=true: narrow with name or waba_id): template_id, "
+    "waba_id, name, lang, category, status and:\n"
     "- components: type HEADER, BODY, FOOTER, BUTTONS, CAROUSEL...; format of a header (TEXT, IMAGE, VIDEO, DOCUMENT, "
     "LOCATION); text with {{parameters}}; params: name (the number of a positional parameter) and example; buttons: "
     "type, text, url, dynamic (the url takes a parameter).\n"
-    "- variables: the names preview_broadcast and launch_broadcast take the values of the parameters by: header_ and "
+    "- variables: the names broadcast_preview and broadcast_launch take the values of the parameters by: header_ and "
     "button_ stand before those of the header and of a button (its number from 1).\n"
-    "- meta_components: the same in the format of Meta, for edit_template; without the sample files of media headers.\n"
-    "A template missing here, or with an old text: sync_templates.\n"
+    "- meta_components: the same in the format of Meta, for template_edit; without the sample files of media headers.\n"
     "Errors: invalid_arguments, waba_not_found."
 )
-SYNC_TEMPLATES_DESCRIPTION = (
-    "Reload the message templates of a WhatsApp Business account from Meta into our database, as the button on the "
-    "number's page does: approved templates are added, known ones are updated, those deleted in Meta are removed. "
-    "Nothing changes in Meta. Returns templates_in_meta (all statuses) and templates_saved.\n"
+TEMPLATE_SYNC_DESCRIPTION = (
+    "Reload the message templates of a WhatsApp Business account from Meta.\n"
+    "Use this when a template is missing in template_list or its text or status is old. It does what the button on the "
+    "number's page does: in our database approved templates are added, known ones are updated, those deleted in Meta are "
+    "removed. Nothing changes in Meta.\n"
+    "Returns templates_in_meta (all statuses) and templates_saved.\n"
     "Errors: invalid_arguments, waba_not_found, app_not_connected, meta_api_error (details = Meta error)."
 )
 _TEMPLATE_ERRORS = (
     "media_error (the sample file of a media header), app_not_connected, meta_api_error (message; details = Meta error)"
 )
-CREATE_TEMPLATE_DESCRIPTION = (
-    "Create a WhatsApp message template in one language and send it to Meta for review. Before calling, show the user the "
-    "name, language, category and the whole text with buttons, and get an explicit yes. Call it once: Meta refuses a second "
-    "template with the same name and language.\n"
-    "Returns the template as list_templates does. status PENDING: in review, usually minutes, up to 24 hours; list_templates "
+TEMPLATE_CREATE_DESCRIPTION = (
+    "Create a WhatsApp message template in one language and send it to Meta for review.\n"
+    "Use this for a new template or for another language of one. To change a template: template_edit. Call it once: Meta "
+    "refuses a second template with the same name and language.\n"
+    "Before calling, show the user the name, language, category and the whole text with buttons, and get an explicit "
+    "yes.\n"
+    "Returns the template, as in template_list. status PENDING: in review, usually minutes, up to 24 hours; template_list "
     "shows the new status. Only an APPROVED template can be sent.\n"
     f"Errors: invalid_arguments (fields), waba_not_found, {_TEMPLATE_ERRORS}."
 )
-EDIT_TEMPLATE_DESCRIPTION = (
-    "Change a WhatsApp message template in Meta and send it for review again. Only an APPROVED, REJECTED or PAUSED one; an "
-    "approved one at most once a day and 10 times in 30 days. The name and language never change, the category only while the "
-    "template is not approved.\n"
-    "components replace all the old ones: take meta_components from list_templates, change what is needed and pass the whole "
-    "list; what is left out is deleted. A media header without a sample keeps the current one. Before calling, show the user "
-    "the new text and get an explicit yes. Returns the template as list_templates does.\n"
+TEMPLATE_EDIT_DESCRIPTION = (
+    "Change a WhatsApp message template in Meta and send it for review again.\n"
+    "Use this for an APPROVED, REJECTED or PAUSED template; an approved one at most once a day and 10 times in 30 days. "
+    "The name and language never change, the category only while the template is not approved: otherwise "
+    "template_create.\n"
+    "components replace all the old ones: take meta_components from template_list, change what is needed and pass the whole "
+    "list; what is left out is deleted. A media header without a sample keeps the current one.\n"
+    "Before calling, show the user the new text and get an explicit yes.\n"
+    "Returns the template, as in template_list.\n"
     f"Errors: invalid_arguments (fields), template_not_found, {_TEMPLATE_ERRORS}."
 )
-DELETE_TEMPLATE_DESCRIPTION = (
-    "Delete a WhatsApp message template in Meta and in our database, only in the language of this template_id. It cannot be "
-    "restored, and after an approved template its name cannot be used again for 30 days. Before calling, name the template "
-    "and its language to the user and get an explicit yes.\n"
+TEMPLATE_DELETE_DESCRIPTION = (
+    "Delete one language of a WhatsApp message template, in Meta and in our database.\n"
+    "Use this only for the language of this template_id. It cannot be restored, and after an approved template its name "
+    "cannot be used again for 30 days.\n"
+    "Before calling, name the template and its language to the user and get an explicit yes.\n"
+    "Returns deleted, waba_id and template_id.\n"
     "Errors: invalid_arguments, template_not_found (also: already deleted), app_not_connected, meta_api_error (message; "
     "details = Meta error)."
 )
@@ -755,7 +785,7 @@ def _number(description):
 PHONE = {"phone": _number("Client's WhatsApp Cloud API number in international format")}
 WABA_ID = {"waba_id": string("WhatsApp Business account id")}
 
-TEMPLATE_ID = {"template_id": string("template_id from list_templates", max_length=255)}
+TEMPLATE_ID = {"template_id": string("template_id from template_list", max_length=255)}
 TEMPLATE_CONTENT = {
     "category": {"type": "string", "enum": [key for key, _label in template_management.CATEGORIES]},
     "components": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["type"],
@@ -774,68 +804,78 @@ TEMPLATE_CONTENT = {
 }
 
 CHANNEL_TOOLS = {
-    "create_template": Tool(
-        run=_create_template, permission="waba.add_template",
-        description=CREATE_TEMPLATE_DESCRIPTION,
+    "phone_check": Tool(
+        run=_phone_check, permission="waba.view_phone", title="WhatsApp number: check",
+        description=PHONE_CHECK_DESCRIPTION,
+        properties=PHONE, required=("phone",), annotations=READS_OUTSIDE,
+    ),
+    "waba_check": Tool(
+        run=_waba_check, permission="waba.view_waba", title="WhatsApp account: check",
+        description=WABA_CHECK_DESCRIPTION,
+        properties=WABA_ID, required=("waba_id",), annotations=READS_OUTSIDE,
+    ),
+    "sip_check": Tool(
+        run=_sip_check, permission="waba.view_phone", title="SIP registration: check",
+        description=SIP_CHECK_DESCRIPTION,
+        properties=PHONE, required=("phone",), annotations=READS_OUTSIDE,
+    ),
+    "call_permission_check": Tool(
+        run=_call_permission_check, permission="waba.view_phone", title="Call permission: check",
+        description=CALL_PERMISSION_CHECK_DESCRIPTION,
+        properties={**PHONE, "user_phone": _number("WhatsApp user the client wants to call, in international format")},
+        required=("phone", "user_phone"), annotations=READS_OUTSIDE,
+    ),
+    "amo_check": Tool(
+        run=_amo_check, permission="amo.view_installation", title="amoCRM account: check",
+        description=AMO_CHECK_DESCRIPTION,
+        properties={"account": string("amoCRM account domain, e.g. example.amocrm.ru", max_length=255)},
+        required=("account",), annotations=READS_OUTSIDE,
+    ),
+    "bitrix_check": Tool(
+        run=_bitrix_check, permission="bitrix.view_appinstance", title="Bitrix24 portal: check",
+        description=BITRIX_CHECK_DESCRIPTION,
+        properties={"portal": string("Bitrix24 portal address, e.g. example.bitrix24.kz", max_length=255)},
+        required=("portal",), annotations=READS_OUTSIDE,
+    ),
+    "softphone_call_list": Tool(
+        run=_softphone_call_list, permission="waba.view_webcall", title="Softphone calls: list",
+        description=SOFTPHONE_CALL_LIST_DESCRIPTION,
+        properties=PHONE, required=("phone",),
+    ),
+    "amo_call_list": Tool(
+        run=_amo_call_list, permission="waba.view_webcall", title="amoCRM calls: list",
+        description=AMO_CALL_LIST_DESCRIPTION,
+        properties=PHONE, required=("phone",),
+    ),
+    "template_list": Tool(
+        run=_template_list, permission="waba.view_template", title="Templates: list",
+        description=TEMPLATE_LIST_DESCRIPTION,
+        properties={**WABA_ID, "name": string("Part of the template name", max_length=255)},
+    ),
+    "template_sync": Tool(
+        run=_template_sync, permission="waba.change_template", title="Templates: reload from Meta",
+        description=TEMPLATE_SYNC_DESCRIPTION,
+        properties=WABA_ID, required=("waba_id",),
+        annotations=writes(destructive=False, idempotent=True, outside=True),
+    ),
+    "template_create": Tool(
+        run=_template_create, permission="waba.add_template", title="Templates: create",
+        description=TEMPLATE_CREATE_DESCRIPTION,
         properties={**WABA_ID, **TEMPLATE_CONTENT, "name": string("Lowercase Latin letters, digits and underscores", max_length=255),
                     "language": string("WhatsApp language code, e.g. ru or en_US", max_length=10)},
         required=("waba_id", "name", "language", "category", "components"),
         annotations=writes(destructive=False, idempotent=False, outside=True),
     ),
-    "edit_template": Tool(
-        run=_edit_template, permission="waba.change_template",
-        description=EDIT_TEMPLATE_DESCRIPTION,
+    "template_edit": Tool(
+        run=_template_edit, permission="waba.change_template", title="Templates: edit",
+        description=TEMPLATE_EDIT_DESCRIPTION,
         properties={**TEMPLATE_ID, **TEMPLATE_CONTENT}, required=("template_id", "components"),
         annotations=writes(destructive=True, idempotent=False, outside=True),
     ),
-    "delete_template": Tool(
-        run=_delete_template, permission="waba.delete_template",
-        description=DELETE_TEMPLATE_DESCRIPTION,
+    "template_delete": Tool(
+        run=_template_delete, permission="waba.delete_template", title="Templates: delete",
+        description=TEMPLATE_DELETE_DESCRIPTION,
         properties=TEMPLATE_ID, required=("template_id",),
         annotations=writes(destructive=True, idempotent=True, outside=True),
-    ),
-    "get_phone_status": Tool(
-        run=_get_phone_status, permission="waba.view_phone", description=PHONE_STATUS_DESCRIPTION,
-        properties=PHONE, required=("phone",), annotations=READS_OUTSIDE,
-    ),
-    "get_waba_status": Tool(
-        run=_get_waba_status, permission="waba.view_waba", description=WABA_STATUS_DESCRIPTION,
-        properties=WABA_ID, required=("waba_id",), annotations=READS_OUTSIDE,
-    ),
-    "get_sip_status": Tool(
-        run=_get_sip_status, permission="waba.view_phone", description=SIP_STATUS_DESCRIPTION,
-        properties=PHONE, required=("phone",), annotations=READS_OUTSIDE,
-    ),
-    "get_call_permission": Tool(
-        run=_get_call_permission, permission="waba.view_phone", description=CALL_PERMISSION_DESCRIPTION,
-        properties={**PHONE, "user_phone": _number("WhatsApp user the client wants to call, in international format")},
-        required=("phone", "user_phone"), annotations=READS_OUTSIDE,
-    ),
-    "get_amo_calls": Tool(
-        run=_get_amo_calls, permission="waba.view_webcall", description=AMO_CALLS_DESCRIPTION,
-        properties=PHONE, required=("phone",),
-    ),
-    "get_softphone_calls": Tool(
-        run=_get_softphone_calls, permission="waba.view_webcall", description=SOFTPHONE_CALLS_DESCRIPTION,
-        properties=PHONE, required=("phone",),
-    ),
-    "get_amo_status": Tool(
-        run=_get_amo_status, permission="amo.view_installation", description=AMO_STATUS_DESCRIPTION,
-        properties={"account": string("amoCRM account domain, e.g. example.amocrm.ru", max_length=255)},
-        required=("account",), annotations=READS_OUTSIDE,
-    ),
-    "get_bitrix_status": Tool(
-        run=_get_bitrix_status, permission="bitrix.view_appinstance", description=BITRIX_STATUS_DESCRIPTION,
-        properties={"portal": string("Bitrix24 portal address, e.g. example.bitrix24.kz", max_length=255)},
-        required=("portal",), annotations=READS_OUTSIDE,
-    ),
-    "list_templates": Tool(
-        run=_list_templates, permission="waba.view_template", description=TEMPLATES_DESCRIPTION,
-        properties={**WABA_ID, "name": string("Part of the template name", max_length=255)},
-    ),
-    "sync_templates": Tool(
-        run=_sync_templates, permission="waba.change_template", description=SYNC_TEMPLATES_DESCRIPTION,
-        properties=WABA_ID, required=("waba_id",),
-        annotations=writes(destructive=False, idempotent=True, outside=True),
     ),
 }

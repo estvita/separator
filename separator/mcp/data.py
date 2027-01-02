@@ -1,4 +1,4 @@
-"""get_client of the MCP server: data by sections, each with the Django permission that opens it for any client."""
+"""client_read of the MCP server: data by sections, each with the Django permission that opens it for any client."""
 
 import datetime
 import re
@@ -17,7 +17,7 @@ from .tools import READS, Refused, Tool, any_client
 
 
 SECTION_LIMIT = 100
-CLIENT_PERMISSION = "users.view_user"  # opens get_client for any client
+CLIENT_PERMISSION = "users.view_user"  # opens client_read for any client
 TELEGRAM_ID_RE = re.compile(r"[0-9]{1,19}")
 MAX_BIGINT = 2**63 - 1
 
@@ -180,7 +180,11 @@ def _channel_crm(channels, owner):
 
 def _phone_state(phones, owner):
     left = messages_left(phones, owner.site_id)
-    return [{"broadcasts_left": left[phone.id], "crm": _crm(phone)} for phone in phones]
+    unpaid = [phone for phone in phones if phone.knot.is_expired()]
+    # The signature belongs to the owner's site: one query for all the numbers.
+    signed = bool(unpaid and unpaid[0].knot.hitchhiker_text())
+    return [{"broadcasts_left": left[phone.id], "hitchhiker": signed and phone in unpaid, "crm": _crm(phone)}
+            for phone in phones]
 
 
 def _asterx_connection(servers, owner):
@@ -294,7 +298,7 @@ CRM_NOTE = (
 )
 
 
-# One line per section for the description of get_client: enough to choose the sections. Claude Code cuts a description of a
+# One line per section for the description of client_read: enough to choose the sections. Claude Code cuts a description of a
 # tool that loads upfront at DESCRIPTION_LIMIT characters (tools.py).
 SECTION_DESCRIPTIONS = {
     "user": "profile: name, email, phone, phone_verified, site",
@@ -303,7 +307,7 @@ SECTION_DESCRIPTIONS = {
     "waba_accounts": "WhatsApp Business accounts (waba_id)",
     "waba_phones": "WhatsApp Cloud API numbers: type, paid periods, where calls go, broadcasts_left, CRM",
     "voip_extensions": "SIP extensions: number, server",
-    "waba_templates": "WhatsApp templates: name, lang, category, status (with the text: list_templates)",
+    "waba_templates": "WhatsApp templates: name, lang, category, status (with the text: template_list)",
     "waba_broadcasts": "template broadcasts: id, status, recipients, delivered",
     "waba_interactives": "interactive WhatsApp messages: name, type, hashtag, portal",
     "waba_partner_apps": "partner apps for WhatsApp onboarding",
@@ -318,11 +322,11 @@ SECTION_DESCRIPTIONS = {
     "asterx_settings": "AsterX call handling settings by portal",
     "asterx_contexts": "AsterX dial contexts and their include/exclude rules",
     "bitrix_portals": "Bitrix24 portals: address, license",
-    "bitrix_apps": "apps installed on the Bitrix24 portals (live state: get_bitrix_status)",
+    "bitrix_apps": "apps installed on the Bitrix24 portals (live state: bitrix_check)",
     "bitrix_users": "Bitrix24 users linked to the client",
     "bitrix_lines": "Bitrix24 open lines: portal, line id, name, connector",
     "bitrix_features": "paid features of the Bitrix24 portals, end dates",
-    "amo_installations": "amoCRM accounts with our apps (live state: get_amo_status)",
+    "amo_installations": "amoCRM accounts with our apps (live state: amo_check)",
     "amo_users": "amoCRM users linked to the client",
     "amo_sources": "amoCRM lead sources and the channels that write to them",
     "amo_routes": "WhatsApp numbers whose calls ring in the amoCRM widget",
@@ -351,10 +355,15 @@ SECTION_NOTES = {
         "(Coexistence: the number also works in the WhatsApp Business app; calls work only in the WhatsApp app "
         "and cannot be connected to CRM, PBX or SIP, whatever calling and call_dest say). "
         "date_end is the messaging subscription; calls_date_end is the paid period of calls "
-        "for any call_dest. When call_dest is ext or b24, calls are routed to voip_extension; with b24 the extension "
+        "for any call_dest. "
+        "hitchhiker: date_end has passed, but the number keeps working for free in text mode: texts from the CRM reach "
+        "the client with our signature, texts of clients reach the CRM; files in both directions, templates and "
+        "interactive messages from the CRM are not delivered until the tariff is renewed. With date_end passed and "
+        "hitchhiker false no messages pass between WhatsApp and the CRM. "
+        "When call_dest is ext or b24, calls are routed to voip_extension; with b24 the extension "
         "is a SIP line of the portal in bitrix_call_routes. call_dest amo or "
         "twenty: calls ring in the browser softphone (/waba/phone/ and the amoCRM widget or the Twenty app; see "
-        "get_softphone_calls); "
+        "softphone_call_list); "
         "web_recording: the softphone records answered calls. "
         "broadcasts_left: how many broadcast messages the number may still send this calendar month (null: no limit); "
         "name it before the user prepares a broadcast. "
@@ -363,7 +372,7 @@ SECTION_NOTES = {
         + CRM_NOTE + "; calls go by call_dest, not by crm"
     ),
     "waba_broadcasts": (
-        "id: for get_broadcast and cancel_broadcast. free: sent within the free limit with an unpaid number, without "
+        "id: for broadcast_read and broadcast_cancel. free: sent within the free limit with an unpaid number, without "
         "delivery tracking (delivered_count stays 0)"
     ),
     "waweb_sessions": CRM_NOTE,
@@ -384,7 +393,7 @@ SECTION_NOTES = {
     ),
     "amo_installations": (
         "expires_at: access token expiry; the token is renewed at the next request, so a past date alone is not a "
-        "fault (get_amo_status shows whether the token works). chats: Chats API scope; empty means the chat channel "
+        "fault (amo_check shows whether the token works). chats: Chats API scope; empty means the chat channel "
         "is not connected"
     ),
     "amo_sources": (
@@ -458,9 +467,13 @@ def client_data(call, arguments):
 def _description(user):
     lines = "\n".join(f"- {name}: {SECTION_DESCRIPTIONS[name]}" for name in permitted_sections(user))
     return (
-        "Data of the client. Request only the sections you need in `sections`; omit it to get every section below. "
-        "`notes` of the answer explains the fields of these sections: read it before you draw conclusions.\n"
-        "Error: invalid_arguments.\nSections:\n" + lines
+        "Read the client's data by sections.\n"
+        "Use this first: the other tools take ids and numbers from it. Request only the sections you need in `sections`; "
+        "omit it to get every section below.\n"
+        "Returns the sections, truncated (those cut to the limit) and notes, which explain the fields: read them before "
+        "you draw conclusions.\n"
+        "Sections:\n" + lines + "\n"
+        "Errors: invalid_arguments."
     )
 
 
@@ -474,8 +487,8 @@ def _properties(user):
 
 
 DATA_TOOLS = {
-    "get_client": Tool(
+    "client_read": Tool(
         run=client_data, permission=CLIENT_PERMISSION, description=_description, properties=_properties,
-        annotations=READS, client_key="phone",
+        annotations=READS, client_key="phone", title="Client: read the data",
     ),
 }
