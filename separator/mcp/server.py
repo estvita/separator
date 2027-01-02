@@ -117,7 +117,8 @@ def declaration(name, tool, user):
         input_schema={
             "type": "object", "properties": properties, "required": list(tool.required), "additionalProperties": False,
         },
-        annotations=types.ToolAnnotations(**tool.annotations),
+        # The directory of Claude reads the title only here, MCP itself has it above.
+        annotations=types.ToolAnnotations(title=tool.title, **tool.annotations),
         # Which tools need a login: a draft of MCP (SEP-1488), ChatGPT asks to sign in only for the tools that say so.
         meta={"securitySchemes": [{"type": "noauth"} if tool.public else {"type": "oauth2", "scopes": SCOPES}]},
     )

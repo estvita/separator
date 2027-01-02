@@ -43,6 +43,7 @@ class McpDescriptionTests(SimpleTestCase):
                 if name not in ("search", "fetch"):  # named by ChatGPT
                     self.assertRegex(name, r"^[a-z]+(_[a-z]+)+$")
                 self.assertRegex(declared.title, r"^[^:]+: [^:]+$")
+                self.assertEqual(declared.annotations.title, declared.title)
                 first, second, *_, last = declared.description.split("\n")
                 self.assertLessEqual(len(first), 130)
                 self.assertRegex(first, r"\.$")

@@ -67,7 +67,7 @@ Read the Docs builds `docs/*.md` with Sphinx and MyST (`.readthedocs.yaml`, `doc
 
 ## Before finishing a task
 
-Run the checks in [compatibility.md](compatibility.md), "Before finishing a task". After the owner orders a push, the work is done when CI (`.github/workflows/ci.yml`) is green for its commit: `gh run list --commit <sha>`.
+Run the checks in [compatibility.md](compatibility.md), "Before finishing a task": only the tests of what changed, never the full suite. After the owner orders a push, the work is done when CI (`.github/workflows/ci.yml`) is green for its commit: `gh run list --commit <sha>`.
 
 ## Repository
 

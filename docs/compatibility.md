@@ -194,7 +194,7 @@ Rules:
 - Do not upgrade other packages. Upgrades are a separate task on the owner's command (`pip-compile --upgrade-package <name>`), with a check of stored formats (pickle in the cache, Celery messages, session serialization).
 - A package needed by a new migration ships in the same release as the migration.
 - Development tools are in `requirements/dev.txt`; they never reach the nodes.
-- Once a month: `pip-audit -r requirements/lock.txt --require-hashes --disable-pip`. A vulnerability with a fixed version becomes a proposed upgrade task for the owner.
+- Once a month: `pip-audit -r requirements/lock.txt --require-hashes --disable-pip`. A vulnerability with a fixed version becomes a proposed upgrade task for the owner. Every release repeats the check before its first step ("Release preparation").
 - A lock change needs no "Deploy" entry: the build installs it into a new venv. A "Deploy" entry is needed only for system packages (apt) and anything installed outside the lock.
 
 ## Deferred removals
@@ -253,11 +253,23 @@ Leave an empty subsection empty. For the deploy agent, no entries means no actio
 
 ## Before finishing a task
 
+Run only the tests of what changed, once, when the change is finished. The full suite belongs to the release: its preparation runs it, and CI of both repositories runs it again before the tag.
+
 ```bash
+# the test files that cover the change
+DJANGO_SETTINGS_MODULE=config.settings.vendor python manage.py test separator.<app>.tests.test_<topic>
+# only when a model changed
 DJANGO_SETTINGS_MODULE=config.settings.vendor python manage.py makemigrations --check --dry-run
+# the guards, only when the change touches what they check: migrations, Celery tasks, external URLs, required variables,
+# MCP tools, imports between channels and CRMs
 DJANGO_SETTINGS_MODULE=config.settings.vendor python manage.py test separator.tests separator.knot.tests.test_boundaries
-DJANGO_SETTINGS_MODULE=config.settings.vendor python manage.py test separator.<app>   # every app the task touched
 ```
+
+- All tests of an app or the full suite: only on the owner's command.
+- No tests after a change of texts, translations, comments, styles or documentation.
+- When the owner says "without tests", run none.
+- Search the tests for the changed function, field or text and correct their expectations in the same task, also when no tests are run: an outdated expectation stops the release.
+- The report names the tests that ran and says that the rest waits for the release.
 
 `config.settings.vendor` needs the private `separator/home`; without it run the same checks with `config.settings.production`.
 
@@ -276,6 +288,8 @@ Only on the owner's command. `/release [version]` (`separator/home/.claude/skill
 
 Only a repository changed since its own last release tag (later commits or uncommitted paths) gets the version: the section in `CHANGELOG.md`, the commit and the tag. The other one gets nothing and takes part in the release with its last release.
 
+Before step 1, while no file is changed, `prepare` runs `pip-audit` on `requirements/lock.txt` and `requirements/webhook-buffer.lock`, so that a vulnerable package is found before the push. A finding stops the release: the package is upgraded ("Dependencies") and `prepare` runs again. The line names the newest version on PyPI: `pip-audit` often does not know that it holds the fix, so read its release notes. Only without a fixed version may the owner accept the findings: `prepare <version> --accept-audit`.
+
 1. In `docs/compat-pending.toml` and `separator/home/compat-pending.toml`:
    - delete the `removing` items shipped in this release;
    - set `since` of the `since = "unreleased"` items to the release version.
@@ -289,8 +303,8 @@ Only a repository changed since its own last release tag (later commits or uncom
 
    The command rewrites `migrations.sha256`, `celery_tasks.txt`, `required_env.txt` and `mcp.json`. The lines of `separator/home` go to `separator/home/compat/`, the rest to `separator/tests/compat/`; the whole `mcp.json` goes to `separator/home/compat/` with `DJANGO_SETTINGS_MODULE=config.settings.vendor`, the public one never holds the billing part. `mcp.json` comes from the imported code, so run the command in a checkout of the release commit.
 5. In `CHANGELOG.md` of each changed repository rename `## Unreleased` to `## <version> — <date>` and add a new empty `## Unreleased` with the four subsections above it. A release needs entries in at least one of the two files.
-6. Guards and the full test suite are green locally.
+6. Guards and the full test suite are green locally. The suite runs with `--noinput --parallel 4`, in about two minutes; more processes run the owner's laptop out of memory.
 7. On the owner's command:
    1. commit and `git push origin main` in the changed repositories, this one first, then `separator/home`: its CI tests its commit with the public `main`;
-   2. CI for the commit is green in both (`gh run list --commit <sha>`), that of `separator/home` in a run started after the public push, also when only the public code changed (`gh workflow run ci.yml --ref main` starts it without a push); the findings of its `audit` job (`pip-audit`) are shown to the owner;
+   2. CI for the commit is green in both (`gh run list --commit <sha>`), that of `separator/home` in a run started after the public push, also when only the public code changed (`gh workflow run ci.yml --ref main` starts it without a push); the findings of its `audit` job (`pip-audit`) that the owner did not accept before step 1 are shown to the owner;
    3. an annotated tag `<version>` (SemVer, no `v`) on that commit and `git push origin <version>`, in the changed repositories, only after CI of both is green.

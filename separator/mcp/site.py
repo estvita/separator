@@ -91,7 +91,10 @@ def page_text(page, request):
             html.append(value.render_as_block({"request": request, "page": page}))
         elif value:
             html.append(expand_db_html(value))
-    return to_markdown("\n".join(html), page.get_full_url(request))
+    html = "\n".join(html)
+    if hasattr(page, "with_prices"):  # home/prices.py: marks of prices in the texts
+        html = page.with_prices(html)
+    return to_markdown(html, page.get_full_url(request))
 
 
 # Tools --------------------------------------------------------------------------------------------

@@ -12,6 +12,21 @@ Format and rules: docs/compatibility.md, "CHANGELOG.md".
 
 ### Compatibility
 
+## 2.7.17 — 2027-01-02
+
+### Changes
+
+- MCP: the title of a tool is also in its `annotations.title`, where the connector directory of Claude looks for it.
+- Pillow 13.1.0: fixes CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) and other vulnerabilities in reading and saving images.
+- MCP: `fetch` and `search` show the prices that stand in site pages as marks.
+- Development rules: a task runs only the tests of what changed; the full suite runs at the release preparation, which starts with `pip-audit` of both lock files.
+
+### Deploy
+
+### Owner
+
+### Compatibility
+
 ## 2.7.16 — 2027-01-02
 
 ### Changes
